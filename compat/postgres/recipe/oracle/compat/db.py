@@ -30,6 +30,8 @@ class Subject:
     # Seconds before the harness drops a side-b connection that hasn't
     # answered, for a server that ignores statement_timeout and cancels.
     client_timeout_s: float = 0
+    # Side b's port. YugabyteDB's SQL port is 5433.
+    port_b: int = 5432
 
 
 # Doltgres rejects PST8PDT, the zone pg_regress sets. America/Los_Angeles has
@@ -58,6 +60,14 @@ SUBJECTS = {
         "doltgres_ref_a", "doltgres_ref_a2", "doltgres", "cmp_a", "cmp_a2", "cmp_b",
         session=DOLTGRES_SESSION, client_timeout_s=30,
     ),
+    # YugabyteDB is its own server, on its own port, with fresh PostgreSQL
+    # servers for sides a and a2. The harness sets no statement_timeout, so
+    # the client timeout keeps a statement it never answers from stopping
+    # the run.
+    "yugabyte.release": Subject(
+        "yugabyte_ref_a", "yugabyte_ref_a2", "yugabyte", "cmp_a", "cmp_a2", "cmp_b",
+        client_timeout_s=120, port_b=5433,
+    ),
 }
 
 SIDES = ("a", "a2", "b")
@@ -66,6 +76,10 @@ SIDES = ("a", "a2", "b")
 def host(subject: str, side: str) -> str:
     s = SUBJECTS[subject]
     return {"a": s.host_a, "a2": s.host_a2, "b": s.host_b}[side]
+
+
+def port(subject: str, side: str) -> int:
+    return SUBJECTS[subject].port_b if side == "b" else 5432
 
 
 def base_db(subject: str, side: str) -> str:
@@ -79,14 +93,14 @@ def setup(subject: str, side: str) -> list:
 
 def ensure_db(subject: str, side: str, dbname: str) -> None:
     """Create dbname on that side's server when it doesn't exist."""
-    with psycopg.connect(host=host(subject, side), user=USER, password=PASSWORD,
+    with psycopg.connect(host=host(subject, side), port=port(subject, side), user=USER, password=PASSWORD,
                          dbname="postgres", autocommit=True) as c:
         if not c.execute("SELECT 1 FROM pg_database WHERE datname = %s", (dbname,)).fetchone():
             c.execute(f'CREATE DATABASE "{dbname}"')
 
 
 def drop_db(subject: str, side: str, dbname: str) -> None:
-    with psycopg.connect(host=host(subject, side), user=USER, password=PASSWORD,
+    with psycopg.connect(host=host(subject, side), port=port(subject, side), user=USER, password=PASSWORD,
                          dbname="postgres", autocommit=True) as c:
         try:
             c.execute(f'DROP DATABASE IF EXISTS "{dbname}" WITH (FORCE)')
@@ -105,7 +119,7 @@ def connect(subject: str, side: str, dbname: str | None = None) -> psycopg.Conne
         raise ValueError(f"side {side!r} is not one of {SIDES}")
     dbname = dbname or base_db(subject, side)
     ensure_db(subject, side, dbname)
-    conn = psycopg.connect(host=host(subject, side), user=USER, password=PASSWORD,
+    conn = psycopg.connect(host=host(subject, side), port=port(subject, side), user=USER, password=PASSWORD,
                            dbname=dbname, autocommit=True)
     for stmt in setup(subject, side):
         conn.execute(stmt)

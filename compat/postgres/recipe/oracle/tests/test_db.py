@@ -87,3 +87,26 @@ def test_doltgres_reconnects_for_up_to_ten_minutes():
     from compat.replay import reconnect_wait_s
     assert reconnect_wait_s("doltgres.release") == 600
     assert reconnect_wait_s("pg_duckdb.release") == 90
+
+
+def test_yugabyte_side_b_listens_on_its_own_port():
+    # YugabyteDB's SQL port is 5433. Every other server listens on 5432.
+    s = SUBJECTS["yugabyte.release"]
+    assert s.host_b == "yugabyte" and s.port_b == 5433
+    assert len({s.host_a, s.host_a2, s.host_b}) == 3
+    assert {s.host_a, s.host_a2}.isdisjoint({SUBJECTS["postgres.reference"].host_a, SUBJECTS["postgres.reference"].host_a2})
+    assert all(SUBJECTS[k].port_b == 5432 for k in SUBJECTS if k != "yugabyte.release")
+    assert s.engine_check is None and s.session == ()
+
+
+def test_port_is_side_b_only():
+    from compat.db import port
+    assert port("yugabyte.release", "b") == 5433
+    assert port("yugabyte.release", "a") == 5432
+    assert port("yugabyte.release", "a2") == 5432
+
+
+def test_yugabyte_has_a_client_side_timeout():
+    # The harness sets no statement_timeout. A statement a distributed server
+    # never answers would otherwise stop the run.
+    assert SUBJECTS["yugabyte.release"].client_timeout_s == 120

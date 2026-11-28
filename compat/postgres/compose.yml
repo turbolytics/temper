@@ -31,6 +31,19 @@ x-doltgres: &doltgres
   # PostgreSQL servers survive it.
   mem_limit: 4g
 
+# YugabyteDB 2026.1.3.1, one yugabyted node, pinned to its multi-arch index.
+# Its SQL port is 5433. It trusts local connections, so the harness's
+# postgres/postgres login works without setup.
+x-yugabyte: &yugabyte
+  image: yugabytedb/yugabyte:2026.1.3.1-b6@sha256:d54820693f80a94c4ccf0ff10a86a34bc0065811c02412e62ed3686ec59d2cf0
+  command: [bin/yugabyted, start, --background=false]
+  healthcheck: {test: [CMD-SHELL, "bin/ysqlsh -h $$(hostname) -U postgres -tAc 'SELECT 1'"], interval: 3s, retries: 100}
+  # If a process dies, Docker restarts it. The data lives in the container,
+  # so it survives, and the oracle reconnects.
+  restart: on-failure
+  # The cap keeps an out-of-memory kill inside this container.
+  mem_limit: 4g
+
 services:
   reference: *reference        # postgres.reference side a; also names types for the oracle
   reference_a2: *reference
@@ -41,6 +54,9 @@ services:
   doltgres_ref_a: *reference   # doltgres.release sides a and a2: fresh PostgreSQL servers
   doltgres_ref_a2: *reference
   doltgres: *doltgres          # doltgres.release side b
+  yugabyte_ref_a: *reference   # yugabyte.release sides a and a2: fresh PostgreSQL servers
+  yugabyte_ref_a2: *reference
+  yugabyte: *yugabyte          # yugabyte.release side b
 
   oracle:
     build: recipe/oracle
@@ -66,6 +82,9 @@ services:
       doltgres_ref_a: {condition: service_healthy}
       doltgres_ref_a2: {condition: service_healthy}
       doltgres: {condition: service_healthy}
+      yugabyte_ref_a: {condition: service_healthy}
+      yugabyte_ref_a2: {condition: service_healthy}
+      yugabyte: {condition: service_healthy}
 
   # Capturing application traffic (recipe/capture.sh APP): a reference server
   # that logs every statement, and the application's own test suite run
