@@ -36,7 +36,16 @@ x-doltgres: &doltgres
 # postgres/postgres login works without setup.
 x-yugabyte: &yugabyte
   image: yugabytedb/yugabyte:2026.1.3.1-b6@sha256:d54820693f80a94c4ccf0ff10a86a34bc0065811c02412e62ed3686ec59d2cf0
-  command: [bin/yugabyted, start, --background=false]
+  # The regression suite's shared database keeps every table it creates, as
+  # pg_regress does, and each table and index takes a tablet. Yugabyte's
+  # tablet safety cap (536 under 4 GB) stopped every CREATE TABLE after
+  # statement 36,640 of 52,296. A per-GiB limit of 0 means no limit, and
+  # lifts only that cap; SQL behavior stays at Yugabyte's defaults.
+  # (enforce_tablet_replica_limits=false doesn't work: yugabyted sets it
+  # back to true on the master.)
+  command: [bin/yugabyted, start, --background=false,
+            --master_flags=tablet_replicas_per_gib_limit=0,
+            --tserver_flags=tablet_replicas_per_gib_limit=0]
   healthcheck: {test: [CMD-SHELL, "bin/ysqlsh -h $$(hostname) -U postgres -tAc 'SELECT 1'"], interval: 3s, retries: 100}
   # If a process dies, Docker restarts it. The data lives in the container,
   # so it survives, and the oracle reconnects.
