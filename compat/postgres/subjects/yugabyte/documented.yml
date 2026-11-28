@@ -1,0 +1,74 @@
+# Differences YugabyteDB's own docs already list. A statement whose difference
+# one of these rules matches is "documented", not "differs" or "refused": it
+# still counts against the score, in its own column. Each rule cites a row of
+# the "Unsupported PostgreSQL features" tables at
+# docs.yugabyte.com/stable/reference/configuration/postgresql-compatibility/
+# (read 2026-11-28), and matches the error yugabytedb/yugabyte:2026.1.3.1-b6
+# returned for that feature.
+#
+# A rule matches when every condition it gives holds:
+#   b_error:  regex on the subject's error message
+#   a_type / b_type:  result column type names on PostgreSQL / the subject
+#   b_rows:   regex on the subject's returned rows (as JSON)
+#   sql:      regex on the statement
+rules:
+  - id: "unsupported#exclusion constraints"
+    cite: "Unsupported PostgreSQL features: Exclusion constraints (#3944)"
+    b_error: "EXCLUDE constraint not supported"
+  - id: "unsupported#deferrable constraints"
+    cite: "Unsupported PostgreSQL features: Deferrable constraints (#1709)"
+    b_error: "(?i)deferrable.*not (yet )?supported"
+  - id: "unsupported#constraint triggers"
+    cite: "Unsupported PostgreSQL features: Constraint Triggers (#4700)"
+    b_error: "CREATE CONSTRAINT TRIGGER not supported"
+  - id: "unsupported#gist"
+    cite: "Unsupported PostgreSQL features: GiST indexes (#1337)"
+    b_error: "index method \"gist\" not supported"
+  - id: "unsupported#listen notify"
+    cite: "Unsupported PostgreSQL features: Events (Listen/Notify) (EA supported in v2025.2.3.0 and later) (#1872)"
+    b_error: "LISTEN/NOTIFY is disabled"
+  - id: "unsupported#xml functions"
+    cite: "Unsupported PostgreSQL features: XML Functions (#1043)"
+    sql: "(?i)xml"
+    b_error: "(?i)not (yet )?supported|unsupported"
+  - id: "unsupported#xa syntax"
+    cite: "Unsupported PostgreSQL features: XA syntax (#11084)"
+    b_error: "(PREPARE TRANSACTION|COMMIT PREPARED|ROLLBACK PREPARED) not supported"
+  - id: "unsupported#alter type"
+    cite: "Unsupported PostgreSQL features: Some ALTER TYPE variants (#1893)"
+    b_error: "ALTER TYPE .*not (yet )?supported"
+  - id: "unsupported#create conversion"
+    cite: "Unsupported PostgreSQL features: CREATE CONVERSION (#10866)"
+    b_error: "CREATE CONVERSION not supported"
+  - id: "unsupported#multi-column gin"
+    cite: "Unsupported PostgreSQL features: Multi-column GIN indexes (#10652)"
+    b_error: "access method \"ybgin\" does not support multicolumn indexes"
+  - id: "unsupported#create access method"
+    cite: "Unsupported PostgreSQL features: CREATE ACCESS METHOD (#10693)"
+    b_error: "ACCESS METHOD .*not (yet )?supported"
+  - id: "unsupported#gin desc hash"
+    cite: "Unsupported PostgreSQL features: DESC/HASH on GIN indexes (ASC supported) (#10653)"
+    b_error: "access method \"ybgin\" does not support ASC/DESC/HASH options"
+  - id: "unsupported#create schema with elements"
+    cite: "Unsupported PostgreSQL features: CREATE SCHEMA with elements (#10865)"
+    b_error: "CREATE SCHEMA with elements not supported"
+  - id: "unsupported#alter table"
+    cite: "Unsupported PostgreSQL features: Some ALTER TABLE variants (#1124)"
+    sql: "(?i)^\\s*alter\\s+table"
+    b_error: "(?i)not (yet )?supported"
+  - id: "unsupported#unlogged"
+    cite: "Unsupported PostgreSQL features: UNLOGGED table (#1129)"
+    sql: "(?i)unlogged"
+  - id: "unsupported#indexes on complex types"
+    cite: "Unsupported PostgreSQL features: Indexes on complex datatypes such as INET, CITEXT, JSONB, ARRAYs, and so on (#9698, #23829, #17017)"
+    b_error: "INDEX on column of type '[^']+' not yet supported"
+  - id: "unsupported#trigger referencing"
+    cite: "Unsupported PostgreSQL features: REFERENCING clause for triggers (#1668)"
+    b_error: "REFERENCING clause \\(transition tables\\) not supported"
+  - id: "does not apply#index storage parameters"
+    cite: "Features that do not apply to YugabyteDB: Storage parameters on indexes or constraints (#23467)"
+    sql: "(?i)with\\s*\\("
+    b_error: "unrecognized parameter"
+  - id: "does not apply#transaction ids"
+    cite: "Features that do not apply to YugabyteDB: transaction ids (xid). YugabyteDB uses Hybrid logical clocks instead of transaction ids (#15638)"
+    b_error: "system column \"(xmin|xmax|cmin|cmax)\" is not supported"
