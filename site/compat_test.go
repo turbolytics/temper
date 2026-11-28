@@ -201,12 +201,17 @@ func TestMethodPageVersionRulesAndSkew(t *testing.T) {
 	page := html.UnescapeString(read(t, filepath.Join(out, "compatibility", "method", "index.html")))
 	for _, want := range []string{
 		"Method version 1.0", "2026-11-26",
-		"at least 7 days", "only with the vendor's approval",
+		"we share them with the product's maintainers", "only with the vendor's approval",
 		"Django and psycopg make up 99.4% of the logged statements", "JDBC", "node-postgres",
 	} {
 		if !strings.Contains(page, want) {
 			t.Errorf("method page lacks %q", want)
 		}
+	}
+	// No fixed waiting period: results go out once the maintainers have seen
+	// them and their corrections are in.
+	if strings.Contains(page, "7 days") {
+		t.Error("method page still sets a 7-day review period")
 	}
 	inv := read(t, filepath.Join(out, "compatibility", "postgres-17", "index.html"))
 	if !strings.Contains(inv, "Method version 1.0") {
@@ -242,7 +247,7 @@ func TestMethodPageMatchesTheHarness(t *testing.T) {
 		"compat/postgres#outcomes",
 		// Scope and fairness.
 		"public documentation", "claiming less",
-		"We'll never change our answers based on payment.", `We test <a href="../../findings/">popular open-source projects</a>.`,
+		"We'll never change our answers based on payment.", "anyone can download and run, whether open source or source-available",
 		"dispute",
 		// A sample finding.
 		"Illustrative",
