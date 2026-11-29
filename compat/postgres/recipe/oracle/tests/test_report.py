@@ -83,3 +83,41 @@ def test_name_only_differences_are_listed_apart_and_count_as_matches():
     assert "SELECT abs(-1)" in names
     assert "SELECT abs(-1)" not in text[text.index("## Different result types"):text.index("## Different column names")]
     assert "| django | 1 of 1 | 100.0% |" in text
+
+
+def knock(root_line, sql="SELECT * FROM t"):
+    x = o(["sql.function/abs"], "drift", sql=sql)
+    x.update(root={"file": "regress:x", "line": root_line}, via=["public.t"],
+             isolated={"result": "knock_on", "why": "matches", "setup": 2, "copied": ["public.t"]})
+    return x
+
+
+def test_root_causes_ranked():
+    r1 = o(["sql.function/abs"], "differs", sql="INSERT INTO t VALUES (1)")
+    r1["line"] = 5
+    r2 = o(["sql.function/abs"], "refused", sql="ALTER TABLE u ADD c int")
+    r2["line"] = 9
+    outs = [r1, r2, knock(5), knock(5), knock(5), knock(9)]
+    text = render_report("s", decide(outs), outs, {}, set())
+    section = text.split("## Root causes", 1)[1].split("\n## ", 1)[0]
+    rows = [l for l in section.splitlines() if l.startswith("| regress:x:")]
+    assert rows[0].startswith("| regress:x:5 |") and "| 3 |" in rows[0]
+    assert rows[1].startswith("| regress:x:9 |") and "| 1 |" in rows[1]
+
+
+def test_unverified_counted():
+    u1 = o(["sql.function/abs"], "differs", sql="SELECT 1", a_rows=[["1"]], b_rows=[["2"]])
+    u1["isolated"] = {"result": "unverified", "why": "setup failed on PostgreSQL at regress:x:3: 42P01", "setup": 1, "copied": []}
+    u2 = o(["sql.function/abs"], "differs", sql="SELECT 2", a_rows=[["1"]], b_rows=[["2"]])
+    u2["isolated"] = {"result": "unverified", "why": "PostgreSQL's answer changed when run alone", "setup": 0, "copied": []}
+    text = render_report("s", decide([u1, u2]), [u1, u2], {}, set())
+    assert "2 differences were checked alone and could not be verified; they still count." in text
+    assert "setup failed on PostgreSQL at regress:x:3: 42P01" in text
+    assert "PostgreSQL's answer changed when run alone" in text
+
+
+def test_no_root_causes():
+    text = render_report("s", decide([]), [], {}, set())
+    section = text.split("## Root causes", 1)[1].split("\n## ", 1)[0]
+    assert "\nNone.\n" in section
+    assert "or an object an earlier statement changed differently" in text
