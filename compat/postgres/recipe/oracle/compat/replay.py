@@ -27,6 +27,8 @@ import psycopg
 from psycopg.adapt import Loader
 
 from compat import db, documented
+from compat.access import access
+from compat.graph import Diverged
 from compat.tag import is_query, ordered, plan_dependent, tag
 
 SESSION = [
@@ -287,6 +289,16 @@ def drift(a, b, tainted: bool) -> bool:
     return False
 
 
+def answer_key(r, is_ordered: bool):
+    """A short key for an answer, equal exactly when _same() would call two
+    answers the same (server-local values masked). None for no answer."""
+    if r is None:
+        return None
+    cols, rows, state = _canon(_masked(r), is_ordered)
+    key = {"sqlstate": state} if state else {"cols": cols, "rows": rows}
+    return hashlib.sha256(json.dumps(key, default=str).encode()).hexdigest()[:16]
+
+
 def _same_set(x, y) -> bool:
     return _canon(x, False) == _canon(y, False)
 
@@ -420,13 +432,49 @@ def _inventory():
         return {}
 
 
-def run(subject: str, files: list, ledger: Path, timeout_ms: int = 30000, inventory: dict | None = None) -> None:
+class _Db:
+    """What the knock-on graph knows about one database across statements."""
+
+    def __init__(self):
+        self.graph = Diverged()
+        self.path = ["public"]
+        self.temps = set()
+
+    def new_session(self):
+        # Each file opens a new session: its search path and temporary
+        # tables are gone.
+        self.path = ["public"]
+        self.temps = set()
+        self.graph.map = {k: v for k, v in self.graph.map.items() if not k.startswith("pg_temp.")}
+
+
+def _record(line: dict, acc, state: _Db) -> None:
+    """Add the statement's reads and writes to its ledger line, name a
+    candidate root for a difference that touches a diverged object, and
+    update the graph."""
+    line["reads"], line["writes"] = sorted(acc.reads), sorted(acc.writes)
+    line["creates"], line["uses"] = sorted(acc.creates), sorted(acc.uses)
+    line["session"], line["txn"] = acc.session, list(acc.txn) if acc.txn else None
+    if line["outcome"] in ("differs", "documented"):
+        touched = state.graph.touched(acc)
+        if touched:
+            line["candidate"] = {"root": next(iter(touched.values())), "via": sorted(touched)}
+    timed_out = bool((line.get("b") or {}).get("timeout"))
+    state.graph.after(acc, {"file": line["file"], "line": line["line"]}, "timeout" if timed_out else line["outcome"])
+    if acc.search_path:
+        state.path = acc.search_path
+    state.temps |= {n.split(".", 1)[1] for n in acc.creates if n.startswith("pg_temp.")}
+
+
+def run(subject: str, files: list, ledger: Path, timeout_ms: int = 30000, inventory: dict | None = None,
+        isolate: bool = True) -> None:
     subj = db.SUBJECTS[subject]
     inv = _inventory() if inventory is None else inventory
     rules = documented.load(subject)
     out_dir = Path(ledger) / subject
     out_dir.mkdir(parents=True, exist_ok=True)
     shared = None
+    shared_state = _Db()
     with open(out_dir / "outcomes.jsonl", "w") as out:
         for n, f in enumerate(files):
             if f.shared_db:
@@ -440,10 +488,17 @@ def run(subject: str, files: list, ledger: Path, timeout_ms: int = 30000, invent
                 sides = _Sides(subject, f"f{n}", timeout_ms)
                 sides.fresh()
             sides.tainted = False
+            if f.shared_db:
+                state = shared_state
+                state.new_session()
+            else:
+                state = _Db()
             try:
                 for stmt in f.statements:
+                    acc = access(stmt.sql, state.path, state.temps)
                     line = _one(subject, subj, sides, stmt, rules, inv)
                     line["refs"] = sorted(tag(stmt.sql, inv))
+                    _record(line, acc, state)
                     # After a crash, side b reconnects on the next statement: the
                     # server keeps its data, so the file goes on.
                     out.write(json.dumps(line) + "\n")
@@ -465,7 +520,7 @@ def _one(subject, subj, sides, stmt, rules, inv=None) -> dict:
         sql = f"SELECT compat_q.* FROM ({stmt.sql}) AS compat_q CROSS JOIN (VALUES (1)) AS compat_one(compat_x)"
         rewritten = True
     line = {"file": stmt.file, "line": stmt.line, "sql": stmt.sql, "rewritten": rewritten,
-            "outcome": None, "reason": "", "a": None, "b": None}
+            "outcome": None, "reason": "", "a": None, "b": None, "akey": None}
     if rewritten:
         line["sent"] = sql
     engine = None
@@ -486,7 +541,7 @@ def _one(subject, subj, sides, stmt, rules, inv=None) -> dict:
             if side != "b":
                 raise
             line.update(outcome="crash", reason=(str(e).splitlines() or [""])[0][:300],
-                        a=_shorten(results.get("a")))
+                        a=_shorten(results.get("a")), akey=answer_key(results.get("a"), ordered(stmt.sql)))
             sides.conns.pop("b", None)
             return line
         if RESETS.match(stmt.sql):
@@ -497,6 +552,7 @@ def _one(subject, subj, sides, stmt, rules, inv=None) -> dict:
     a, a2, b = results["a"], results["a2"], results["b"]
     is_ordered = ordered(stmt.sql)
     line["a"], line["b"] = _shorten(a), _shorten(b)
+    line["akey"] = answer_key(a, is_ordered)
     line["engine"] = engine
     if not _same(a, a2, is_ordered):
         line.update(outcome="noise", reason="PostgreSQL gave two different answers")
