@@ -296,3 +296,17 @@ main > section.studies { border-top: 0; padding-top: 0; }
 .offers { margin-top: 56px; }
 .offers > p { max-width: var(--measure); }
 .study h3 { margin: 0 0 8px; font-size: 1.15rem; }
+
+/* How it works: one test, both systems, the answers compared. */
+.flow { margin: 28px 0; max-width: 520px; }
+.flow svg { display: block; width: 100%; height: auto; }
+.flow .node { fill: var(--bg-raised); stroke: var(--border-strong); }
+.flow .node-back { fill: var(--bg-inset); }
+.flow .pill { fill: var(--bg-inset); stroke: var(--border-strong); }
+.flow .wire { fill: none; stroke: var(--text-faint); stroke-width: 1.5; }
+.flow marker path { fill: var(--text-faint); }
+.flow .title { fill: var(--text); font: 600 16px var(--font-display); }
+.flow .sub { fill: var(--text-faint); font: 14px var(--font-display); }
+.flow .code { fill: var(--accent); font: 14px var(--font-mono); }
+.flow .ok { fill: var(--ok); }
+.flow .warn { fill: var(--warn); }

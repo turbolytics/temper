@@ -239,10 +239,12 @@ func TestMethodPageMatchesTheHarness(t *testing.T) {
 		"scores five lists, less what your product doesn't claim:",
 		"<li>SQL commands</li>", "<li>Query syntax</li>", "<li>Functions</li>", "<li>Operators</li>", "<li>Data types</li>",
 		"The score always appears with its coverage and the counts of crashes and silent wrong answers.",
-		// The method in one paragraph: two PostgreSQL servers, noise dropped,
-		// clean against itself.
-		"two PostgreSQL 17.12 servers", "When the two PostgreSQL servers disagree, we drop the statement",
-		"Run against PostgreSQL itself, the harness finds no differences.",
+		// The method in a few lines: a rounded test count, a second PostgreSQL
+		// server as the control, noise dropped, clean against itself.
+		"We run over 50,000 compatibility tests.", "your product and to PostgreSQL 17.12",
+		"a second PostgreSQL server", "When the two disagree, the test isn't deterministic, so we drop it.",
+		"The tests are tested.", "PostgreSQL against PostgreSQL",
+		"so every difference in your report comes from your product.",
 		// The outcomes live in the harness's README, one link away.
 		"compat/postgres#outcomes",
 		// Scope and fairness.
@@ -374,5 +376,32 @@ func TestCompatibilityPageIsOneScreenForABuyer(t *testing.T) {
 	inv := read(t, filepath.Join(out, "compatibility", "postgres-17", "index.html"))
 	if !strings.Contains(inv, `href="../method/"`) {
 		t.Error("the inventory page does not link the method page")
+	}
+}
+
+// How it works shows one test going to the product and to PostgreSQL, and
+// the answers being compared, as a diagram a screen reader can name.
+func TestMethodPageDiagramsOneTest(t *testing.T) {
+	temper.Covers(t, "site.compatibility")
+	page := html.UnescapeString(read(t, filepath.Join(build(t, false), "compatibility", "method", "index.html")))
+	for _, want := range []string{
+		`<figure class="flow">`, `role="img"`,
+		"One test goes to your product and to PostgreSQL 17.12, and the answers are compared.",
+		">Your product<", ">system under test<", ">PostgreSQL 17.12<", ">Compare<",
+		">rows · column types · error codes<", ">Same answer<", ">Different answer<",
+	} {
+		if !strings.Contains(page, want) {
+			t.Errorf("method page lacks %q", want)
+		}
+	}
+}
+
+// over rounds a count down for prose, so "52,296" reads "over 50,000".
+func TestOverRoundsDown(t *testing.T) {
+	temper.Covers(t, "site.compatibility")
+	for n, want := range map[int]string{52296: "over 50,000", 50000: "50,000", 9876: "over 9,000", 400: "400"} {
+		if got := over(n); got != want {
+			t.Errorf("over(%d) = %q, want %q", n, got, want)
+		}
 	}
 }

@@ -359,6 +359,22 @@ func commas(n int) string {
 	return s
 }
 
+// over rounds a count down to its leading digit for prose: 52,296 reads
+// "over 50,000". Counts under 1,000, and counts already round, stay exact.
+func over(n int) string {
+	if n < 1000 {
+		return commas(n)
+	}
+	unit := 1
+	for unit*10 <= n {
+		unit *= 10
+	}
+	if r := n / unit * unit; r != n {
+		return "over " + commas(r)
+	}
+	return commas(n)
+}
+
 // AppNames names the captured applications, most statements first:
 // "Django, psycopg and pg_dump".
 func (inv inventory) AppNames() string {
