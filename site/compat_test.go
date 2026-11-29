@@ -242,8 +242,8 @@ func TestMethodPageMatchesTheHarness(t *testing.T) {
 		// The method in a few lines: a rounded test count, a second PostgreSQL
 		// server as the control, noise dropped, clean against itself.
 		"We run over 50,000 compatibility tests.", "your product and to PostgreSQL 17.12",
-		"a second PostgreSQL server", "When the two PostgreSQL servers disagree, we drop the statement",
-		"Run against PostgreSQL itself, the harness finds no differences.",
+		"a second PostgreSQL server", "When the two disagree, the test isn't deterministic, so we drop it.",
+		"We check ourselves too:", "with plain PostgreSQL in your product's place, we report zero differences.",
 		// The outcomes live in the harness's README, one link away.
 		"compat/postgres#outcomes",
 		// Scope and fairness.
