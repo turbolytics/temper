@@ -49,7 +49,7 @@ a count.
    databases, on all three servers, with only the setup it needs. That run,
    not the graph, decides whether it is a knock-on (see "Checking each
    difference alone").
-4. A knock-on ends as **Blocked**, with `root` (the root statement's file and
+4. A knock-on, confirmed by the isolated run, ends as **Blocked**, with `root` (the root statement's file and
    line, when the graph names one) and `via` (the diverged objects it
    touched) in its ledger line. A root difference keeps its outcome and
    counts as it does today, marked as confirmed alone.
@@ -99,37 +99,46 @@ flag after a refused state change) stay as they are, and run first.
 
 ## Checking each difference alone
 
-The graph is an inference from the SQL. Running the statement alone measures
-it, so a parser mistake can neither hide a bug nor invent a knock-on.
+The graph is an inference from the SQL. Running the statement alone, with
+PostgreSQL's inputs, measures it, so a parser mistake can neither hide a bug
+nor invent a knock-on.
 
-- **Which statements.** Every statement whose in-order outcome is different
-  answer or different type, after the existing Blocked rules. That is a few
-  thousand at most, not the whole corpus.
-- **Its setup.** The earlier statements, in their original order, that
-  created or wrote any object the statement depends on: the objects it reads,
-  the sources of any view it reads, and, recursively, what those writes read.
-  Add the CREATE statements for functions and types it uses, the session's
-  SET statements, and the earlier statements of its open transaction block,
-  if it is inside one. The ledger records each statement's reads and writes,
-  so a setup can be rebuilt from the ledger alone.
-- **Shared fixtures.** The regression suite's shared tables come from a
-  template database snapshotted after `test_setup` on each server, so each
-  isolated run starts from a copy instead of reloading them. Where a server
-  can't copy a template database, the setup replays `test_setup` instead.
-- **The decision**, comparing the isolated answers with the in-order ones:
+- **Which statements.** Every statement whose in-order outcome is `differs`,
+  after the existing Blocked rules. That is a few thousand at most, not the
+  whole corpus.
+- **Its setup.** Walking back from the statement, the earlier statements in
+  the same database that created or wrote an object it depends on: the
+  objects it reads or writes, the functions and types it uses, and,
+  recursively, what those statements read and use. A CREATE of an object ends
+  the walk for that object, since earlier history is gone. Statements that
+  errored on PostgreSQL in the in-order run are left out, since they changed
+  nothing there. Add the session's SET statements from the statement's file,
+  and the earlier statements of its open transaction block, if it is inside
+  one. The setup keeps the original order, and only pulls in the shared
+  fixtures (such as `tenk1`) the statement needs. The ledger records each
+  statement's reads and writes, so a setup can be rebuilt from the ledger and
+  the corpus alone.
+- **PostgreSQL's inputs.** Replaying the setup on the product repeats the
+  product's mistakes: a knock-on's root write is in its setup by
+  construction. So after the setup runs on all three servers, every table
+  the statement reads that the graph marks as diverged is overwritten on the
+  product with PostgreSQL's rows (`TRUNCATE`, then plain `INSERT`s of the
+  rows read from side a), and every diverged sequence gets PostgreSQL's value
+  with `setval`. Then the statement runs on all three servers.
+- **The decision:**
 
-  | PostgreSQL alone vs PostgreSQL in order | Product alone | Result |
-  |---|---|---|
-  | Different | any | **Inconclusive:** the setup missed something. Keep the in-order outcome. |
-  | Same | Same as PostgreSQL | **Knock-on:** Blocked, with the graph's root if it has one, else "matches when run alone". |
-  | Same | Different | **Root difference:** keeps its outcome, marked confirmed alone. |
+  | Check | Result |
+  |---|---|
+  | PostgreSQL's isolated answer differs from its in-order answer, a setup statement or the copy fails, or the two PostgreSQL servers disagree | **Unverified:** keep the in-order outcome; it still counts. |
+  | The product matches PostgreSQL | **Knock-on:** Blocked, with the graph's root if it has one, else "matches when run alone". |
+  | The product still differs | **Root difference:** keeps its outcome, marked confirmed alone. |
 
-  The first row is the guard: an isolated match only counts when PostgreSQL's
-  isolated answer reproduces its in-order answer, so a setup that leaves a
-  table empty can't make a bug look like a match. If the two PostgreSQL
-  servers disagree when run alone, the statement is noise, as in the main
-  run. A setup statement that errors on any side makes the check
-  inconclusive.
+  The first row is the guard. An isolated match only counts when
+  PostgreSQL's isolated answer reproduces its in-order answer, so a setup
+  that leaves a table empty can't make a bug look like a match. Unverified
+  statements keep counting, so the score can only be too harsh, never
+  flattering (decided 2026-11-29). The report lists them as possible
+  knock-ons, unverified.
 - **The runner is reused.** Layer 7 runs the same isolated check 10 times to
   confirm a finding.
 - **Cost.** One fresh database per checked statement and side, plus its
@@ -185,13 +194,15 @@ The score moves, so this is a method change:
 
 - Every ledger line gains `reads` and `writes` (schema-qualified names).
 - A checked statement gains `"isolated": {"result": "knock_on" | "root" |
-  "inconclusive" | "noise", "setup": <statement count>}`.
+  "unverified", "why": <text>, "setup": <statement count>, "copied": [<tables
+  and sequences>]}`.
 - A knock-on's ledger line: `"outcome": "drift"`, `"reason": "state diverged
   earlier: <object> at <file>:<line>"`, `"root": {"file": …, "line": …}`,
   `"via": ["public.t", …]`.
 - `report.py` adds a **Root causes** section after crashes and silent wrong
-  answers: root statement, outcome, knock-on count, objects. The existing
-  sentence counting knock-ons stays.
+  answers: root statement, outcome, knock-on count, objects. It also counts
+  the unverified statements, with samples. The existing sentence counting
+  knock-ons stays.
 
 ## Tests
 
@@ -214,12 +225,15 @@ product difference (the existing `lying` pattern in `test_replay.py`):
   (diverged) stays a different answer.
 - Isolated check, knock-on: rewrite the INSERT into `t` on the product's
   side only, so its stored rows really differ, then a differing SELECT from
-  `t`. Run alone, the SELECT matches: Blocked.
+  `t`. With PostgreSQL's rows copied in, the SELECT matches: Blocked.
 - Isolated check, root: plant a different answer on the SELECT itself. Run
   alone it still differs: it keeps its outcome, marked confirmed alone.
 - Isolated check, guard: a SELECT whose setup the extractor can't see (it
   reads `t` through a function). PostgreSQL's isolated answer differs from
-  its in-order one: inconclusive, outcome kept.
+  its in-order one: unverified, outcome kept.
+- Isolated check, copy: the product's INSERT into `t` is rewritten to store
+  different rows; the copy step gives it PostgreSQL's rows, and the SELECT
+  matches: Blocked, root at the INSERT.
 - Unit tests for the read/write extractor on each statement form listed
   above, including search_path and schema-qualified names.
 - The reference run against itself still has zero differences, and no
