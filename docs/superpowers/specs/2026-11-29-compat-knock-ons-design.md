@@ -44,10 +44,15 @@ a count.
 2. Keep a map of **diverged objects** for each database, with the statement
    that diverged each one. The shared regression database keeps its map across
    files; a file with its own database starts empty.
-3. A statement that does not match, and that reads or writes a diverged
-   object, ends as **Blocked**, with `root` (the root statement's file and
-   line) and `via` (the diverged objects it touched) in its ledger line.
-4. The root statement keeps its own outcome and counts as it does today.
+3. **Run each difference alone.** After the in-order run, every statement
+   that ended as a different answer or a different type runs again on fresh
+   databases, on all three servers, with only the setup it needs. That run,
+   not the graph, decides whether it is a knock-on (see "Checking each
+   difference alone").
+4. A knock-on ends as **Blocked**, with `root` (the root statement's file and
+   line, when the graph names one) and `via` (the diverged objects it
+   touched) in its ledger line. A root difference keeps its outcome and
+   counts as it does today, marked as confirmed alone.
 5. The report lists **root causes**: each root statement with its outcome and
    how many knock-ons it caused, most first.
 6. Knock-ons stay out of the score, as Blocked statements are today.
@@ -92,33 +97,78 @@ a count.
 The existing Blocked rules (aborted transaction, object errors, the tainted
 flag after a refused state change) stay as they are, and run first.
 
+## Checking each difference alone
+
+The graph is an inference from the SQL. Running the statement alone measures
+it, so a parser mistake can neither hide a bug nor invent a knock-on.
+
+- **Which statements.** Every statement whose in-order outcome is different
+  answer or different type, after the existing Blocked rules. That is a few
+  thousand at most, not the whole corpus.
+- **Its setup.** The earlier statements, in their original order, that
+  created or wrote any object the statement depends on: the objects it reads,
+  the sources of any view it reads, and, recursively, what those writes read.
+  Add the CREATE statements for functions and types it uses, the session's
+  SET statements, and the earlier statements of its open transaction block,
+  if it is inside one. The ledger records each statement's reads and writes,
+  so a setup can be rebuilt from the ledger alone.
+- **Shared fixtures.** The regression suite's shared tables come from a
+  template database snapshotted after `test_setup` on each server, so each
+  isolated run starts from a copy instead of reloading them. Where a server
+  can't copy a template database, the setup replays `test_setup` instead.
+- **The decision**, comparing the isolated answers with the in-order ones:
+
+  | PostgreSQL alone vs PostgreSQL in order | Product alone | Result |
+  |---|---|---|
+  | Different | any | **Inconclusive:** the setup missed something. Keep the in-order outcome. |
+  | Same | Same as PostgreSQL | **Knock-on:** Blocked, with the graph's root if it has one, else "matches when run alone". |
+  | Same | Different | **Root difference:** keeps its outcome, marked confirmed alone. |
+
+  The first row is the guard: an isolated match only counts when PostgreSQL's
+  isolated answer reproduces its in-order answer, so a setup that leaves a
+  table empty can't make a bug look like a match. If the two PostgreSQL
+  servers disagree when run alone, the statement is noise, as in the main
+  run. A setup statement that errors on any side makes the check
+  inconclusive.
+- **The runner is reused.** Layer 7 runs the same isolated check 10 times to
+  confirm a finding.
+- **Cost.** One fresh database per checked statement and side, plus its
+  setup. It grows with the number of differences, so a very compatible
+  product costs little extra and a poor one costs more.
+
 ## Non-goals
 
 - Comparing table contents after writes (approach B below). Revisit after the
   rerun shows how much is left unexplained.
 - Explaining root causes in prose (an LLM layer, reviewed, later).
 - Buckets (layer 5), the base-version run (layer 4), the control gate
-  (layer 0), the confirmation runner (layer 7), and the PDF.
+  (layer 0), and the PDF. The isolated runner built here is what layer 7
+  will repeat 10 times; the repetition and its report come later.
 
 ## Anti-goals
 
-- **Hiding a real bug.** A statement that touches no diverged object is never
-  Blocked by this rule. Every finding confirmed on a previous run (kept in
-  the private results repo) must still count after the change. If one turns
-  into a knock-on, the change is wrong until shown otherwise.
+- **Hiding a real bug.** A statement becomes a knock-on only when it matches
+  run alone, under a setup that reproduces PostgreSQL's in-order answer.
+  Every finding confirmed on a previous run (kept in the private results
+  repo) must still count after the change. If one turns into a knock-on, the
+  change is wrong until shown otherwise.
 - **Results in the public repo.** Tests use small synthetic SQL. The rerun's
   numbers stay in the private results repo.
 
 ## Approaches
 
-- **A. Track objects from the parse tree (chosen 2026-11-29).** No extra
+- **A. Track objects from the parse tree.** No extra
   queries and no slower runs; reproducible; gives the dependency graph
   directly. Misses divergence that a matching write leaves behind, such as an
   index that holds different entries.
 - **B. Checksum touched tables after each write.** Catches hidden divergence
   and recovery. Costs queries after every write, probably 30–50% longer runs.
-- **C. A, then B only for what A can't explain.** The likely next step if the
-  rerun leaves many unexplained differences.
+- **C. A, then B only for what A can't explain.**
+- **D. A, plus running each difference alone (chosen 2026-11-29).** The graph
+  names roots and builds each setup; the isolated run decides. Costs a few
+  thousand small reruns instead of the whole corpus, and gives layer 7 its
+  runner. Replaying every statement alone (about 52,000 fresh databases) was
+  rejected: much slower, and it loses bugs that only show up in a sequence.
 
 ## Method change
 
@@ -133,6 +183,9 @@ The score moves, so this is a method change:
 
 ## Ledger and report
 
+- Every ledger line gains `reads` and `writes` (schema-qualified names).
+- A checked statement gains `"isolated": {"result": "knock_on" | "root" |
+  "inconclusive" | "noise", "setup": <statement count>}`.
 - A knock-on's ledger line: `"outcome": "drift"`, `"reason": "state diverged
   earlier: <object> at <file>:<line>"`, `"root": {"file": …, "line": …}`,
   `"via": ["public.t", …]`.
@@ -159,6 +212,14 @@ product difference (the existing `lying` pattern in `test_replay.py`):
   databases do not share it.
 - Unknown: a differing statement that calls a user function reading `t`
   (diverged) stays a different answer.
+- Isolated check, knock-on: rewrite the INSERT into `t` on the product's
+  side only, so its stored rows really differ, then a differing SELECT from
+  `t`. Run alone, the SELECT matches: Blocked.
+- Isolated check, root: plant a different answer on the SELECT itself. Run
+  alone it still differs: it keeps its outcome, marked confirmed alone.
+- Isolated check, guard: a SELECT whose setup the extractor can't see (it
+  reads `t` through a function). PostgreSQL's isolated answer differs from
+  its in-order one: inconclusive, outcome kept.
 - Unit tests for the read/write extractor on each statement form listed
   above, including search_path and schema-qualified names.
 - The reference run against itself still has zero differences, and no
