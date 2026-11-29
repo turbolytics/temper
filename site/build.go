@@ -429,6 +429,7 @@ func matrixDoc(src []byte) (template.HTML, error) {
 
 var funcs = template.FuncMap{
 	"commas": commas,
+	"over":   over,
 	"join":   strings.Join,
 	// plural picks the word that fits n: 1 issue, 2 issues.
 	"plural": func(n int, one, many string) string {

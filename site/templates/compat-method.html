@@ -16,7 +16,48 @@
 
 <section>
 <h2>How it works</h2>
-<p>We run {{commas .Control.Statements}} real SQL statements on your product and on two PostgreSQL 17.12 servers, and compare every answer: the rows, the column types and the error codes. The statements come from PostgreSQL's own regression tests and documentation, and from the test suites of {{.AppNames}}. When the two PostgreSQL servers disagree, we drop the statement, so every difference we report is your product's. Run against PostgreSQL itself, the harness finds no differences. Each difference is traced to the PostgreSQL feature it exercises. The score is the share of tested features that pass, weighted by how often applications use them. The score always appears with its coverage and the counts of crashes and silent wrong answers. The harness is open source, and its <a href="https://github.com/turbolytics/temper/tree/main/compat/postgres#outcomes">README</a> lists every outcome a statement can end with.</p>
+<p>We run {{over .Control.Statements}} compatibility tests. Each test sends one SQL statement to your product and to PostgreSQL 17.12, then compares the answers.</p>
+<figure class="flow">
+<svg viewBox="0 0 480 388" role="img" aria-labelledby="flow-title">
+<title id="flow-title">One test goes to your product and to PostgreSQL 17.12, and the answers are compared.</title>
+<defs><marker id="flow-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z"/></marker></defs>
+<path class="wire" d="M240 64 V84 H120 V104" marker-end="url(#flow-arrow)"/>
+<path class="wire" d="M240 84 H360 V104" marker-end="url(#flow-arrow)"/>
+<path class="wire" d="M120 172 V214 H200 V236" marker-end="url(#flow-arrow)"/>
+<path class="wire" d="M360 172 V214 H280 V236" marker-end="url(#flow-arrow)"/>
+<path class="wire" d="M240 296 V312 H120 V328" marker-end="url(#flow-arrow)"/>
+<path class="wire" d="M240 312 H360 V328" marker-end="url(#flow-arrow)"/>
+<rect class="node" x="100" y="8" width="280" height="56" rx="8"/>
+<text class="sub" x="240" y="30" text-anchor="middle">One test</text>
+<text class="code" x="240" y="52" text-anchor="middle">SELECT length('héllo')</text>
+<rect class="node" x="20" y="108" width="200" height="64" rx="8"/>
+<text class="title" x="120" y="136" text-anchor="middle">Your product</text>
+<text class="sub" x="120" y="158" text-anchor="middle">system under test</text>
+<rect class="node node-back" x="266" y="102" width="200" height="64" rx="8"/>
+<rect class="node" x="260" y="108" width="200" height="64" rx="8"/>
+<text class="title" x="360" y="136" text-anchor="middle">PostgreSQL 17.12</text>
+<text class="sub" x="360" y="158" text-anchor="middle">two servers, one a control</text>
+<rect class="pill" x="80" y="182" width="80" height="24" rx="12"/>
+<text class="code" x="120" y="199" text-anchor="middle">6</text>
+<rect class="pill" x="320" y="182" width="80" height="24" rx="12"/>
+<text class="code" x="360" y="199" text-anchor="middle">5</text>
+<rect class="node" x="100" y="240" width="280" height="56" rx="8"/>
+<text class="title" x="240" y="264" text-anchor="middle">Compare</text>
+<text class="sub" x="240" y="284" text-anchor="middle">rows · column types · error codes</text>
+<rect class="node" x="30" y="332" width="180" height="48" rx="8"/>
+<text class="title ok" x="120" y="352" text-anchor="middle">Same answer</text>
+<text class="sub" x="120" y="372" text-anchor="middle">the feature passes</text>
+<rect class="node" x="270" y="332" width="180" height="48" rx="8"/>
+<text class="title warn" x="360" y="352" text-anchor="middle">Different answer</text>
+<text class="sub" x="360" y="372" text-anchor="middle">a finding, with a repro</text>
+</svg>
+</figure>
+<ul>
+<li><strong>Real workloads.</strong> The tests come from PostgreSQL's own regression tests and documentation, and from the test suites of {{.AppNames}}.</li>
+<li><strong>A control.</strong> Every test also runs on a second PostgreSQL server. When the two PostgreSQL servers disagree, we drop the statement, so every difference is your product's. Run against PostgreSQL itself, the harness finds no differences.</li>
+<li><strong>The score.</strong> The share of tested features that pass, weighted by how often applications use them. The score always appears with its coverage and the counts of crashes and silent wrong answers.</li>
+<li><strong>Open source.</strong> The harness's <a href="https://github.com/turbolytics/temper/tree/main/compat/postgres#outcomes">README</a> lists every outcome a test can end with.</li>
+</ul>
 <p>Version {{.Version}} scores five lists, less what your product doesn't claim:</p>
 <ul>
 <li>SQL commands</li>
