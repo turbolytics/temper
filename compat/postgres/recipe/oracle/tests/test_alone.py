@@ -73,3 +73,28 @@ def test_decide_table():
     assert decide(IN_ORDER, {"a": R2, "a2": R2, "b": R2, "error": None, "copied": []})["result"] == "unverified"
     assert decide(IN_ORDER, {"a": R1, "a2": R1, "b": R1, "error": None, "copied": ["public.t"]})["result"] == "knock_on"
     assert decide(IN_ORDER, {"a": R1, "a2": R1, "b": R2, "error": None, "copied": []})["result"] == "root"
+
+
+def test_setup_follows_foreign_keys_to_the_parents_rows():
+    L = [line(1, "CREATE parent", creates=["public.p"]),
+         line(2, "CREATE child", creates=["public.c"], reads=["public.p"]),
+         line(3, "INSERT parent", writes=["public.p"]),
+         line(4, "INSERT child", writes=["public.c"]),
+         line(5, "SELECT child", reads=["public.c"])]
+    assert sqls(setup_for(4, L, stmts(L), [False] * 5)) == ["CREATE parent", "CREATE child", "INSERT parent",
+                                                             "INSERT child"]
+
+
+def test_setup_creates_everything_an_included_statement_writes():
+    L = [line(1, "CREATE a", creates=["public.a"]), line(2, "CREATE b", creates=["public.b"]),
+         line(3, "INSERT a", writes=["public.a"]), line(4, "TRUNCATE a, b", writes=["public.a", "public.b"]),
+         line(5, "SELECT a", reads=["public.a"])]
+    assert sqls(setup_for(4, L, stmts(L), [False] * 5)) == ["CREATE a", "CREATE b", "INSERT a", "TRUNCATE a, b"]
+
+
+def test_setup_includes_a_cursors_declaration_and_its_tables():
+    L = [line(1, "CREATE t", creates=["public.t"]), line(2, "INSERT t", writes=["public.t"]),
+         line(3, "BEGIN", txn=["begin", None]),
+         line(4, "DECLARE c1", creates=["cursor:c1"], reads=["public.t"]),
+         line(5, "FETCH c1", uses=["cursor:c1"])]
+    assert sqls(setup_for(4, L, stmts(L), [False] * 5)) == ["CREATE t", "INSERT t", "BEGIN", "DECLARE c1"]

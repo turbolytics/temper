@@ -22,6 +22,7 @@ INTERNAL_TYPES = {"int2", "int4", "int8", "float4", "float8", "bool", "varchar",
                   "timestamp", "timestamptz", "time", "timetz", "interval", "date", "text", "bit", "varbit"}
 SEQUENCE_WRITES = {"nextval", "setval"}
 SEQUENCE_READS = {"currval"}
+SYSTEM_SCHEMAS = {"public", "pg_catalog", "pg_temp", "information_schema"}
 RELATION_KINDS = {"OBJECT_TABLE", "OBJECT_VIEW", "OBJECT_MATVIEW", "OBJECT_SEQUENCE", "OBJECT_INDEX",
                   "OBJECT_FOREIGN_TABLE"}
 _BUILTINS = None
@@ -66,11 +67,12 @@ class _Walk(Visitor):
         self.ctes = set()
 
     def rel(self, schema, name, temp=False) -> str:
-        if schema:
-            return f"{schema}.{name}"
-        if temp or name in self.temps:
-            return f"pg_temp.{name}"
-        return f"{self.path[0]}.{name}"
+        if not schema and (temp or name in self.temps):
+            schema = "pg_temp"
+        schema = schema or self.path[0]
+        if schema not in SYSTEM_SCHEMAS:
+            self.acc.uses.add(f"schema:{schema}")  # the schema must exist first
+        return f"{schema}.{name}"
 
     def rv(self, node: ast.RangeVar) -> str:
         self.skip.add(id(node))
@@ -92,6 +94,9 @@ class _Walk(Visitor):
         if not node.schemaname and node.relname in self.ctes:
             return
         self.acc.reads.add(self.rel(node.schemaname, node.relname))
+
+    def visit_CurrentOfExpr(self, ancestors, node):
+        self.acc.uses.add(f"cursor:{node.cursor_name}")
 
     def visit_FuncCall(self, ancestors, node):
         parts = _strs(node.funcname)
@@ -178,8 +183,18 @@ def _statement(stmt, w: _Walk) -> None:
         acc.creates.add(w.dotted(_strs(stmt.typeName), "type"))
     elif isinstance(stmt, ast.CreateDomainStmt):
         acc.creates.add(w.dotted(_strs(stmt.domainname), "type"))
+    elif isinstance(stmt, ast.CreateSchemaStmt):
+        acc.creates.add(f"schema:{stmt.schemaname}")
+    elif isinstance(stmt, ast.DeclareCursorStmt):
+        acc.creates.add(f"cursor:{stmt.portalname}")
+    elif isinstance(stmt, (ast.FetchStmt, ast.ClosePortalStmt)):
+        if stmt.portalname:
+            acc.uses.add(f"cursor:{stmt.portalname}")
+        return
     elif isinstance(stmt, ast.DropStmt):
         kind = _name(stmt.removeType)
+        if kind == "OBJECT_SCHEMA":
+            acc.drops |= {f"schema:{o.sval}" for o in stmt.objects or () if isinstance(o, ast.String)}
         for obj in stmt.objects or ():
             if kind in ("OBJECT_FUNCTION", "OBJECT_PROCEDURE", "OBJECT_ROUTINE") and isinstance(obj, ast.ObjectWithArgs):
                 acc.drops.add(w.dotted(_strs(obj.objname), "fn"))

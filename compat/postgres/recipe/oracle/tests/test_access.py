@@ -113,3 +113,20 @@ def test_drops_of_other_objects_are_ignored():
     # DROP CAST names types, not relations; only relation drops are tracked.
     assert a("DROP CAST (text AS mytype)").drops == set()
     assert a("DROP INDEX i").drops == {"public.i"}
+
+
+def test_schemas_are_tracked():
+    assert a("CREATE SCHEMA s").creates == {"schema:s"}
+    assert a("DROP SCHEMA s CASCADE").drops == {"schema:s"}
+    r = a("CREATE TABLE s.t (a int)")
+    assert "schema:s" in r.uses
+    assert "schema:s" in a("SELECT * FROM t", ["s", "public"]).uses
+    assert not any(u.startswith("schema:") for u in a("SELECT * FROM t").uses)
+
+
+def test_cursors_are_tracked():
+    r = a("DECLARE c1 CURSOR FOR SELECT * FROM t")
+    assert r.creates == {"cursor:c1"} and r.reads == {"public.t"}
+    assert a("FETCH 2 FROM c1").uses == {"cursor:c1"}
+    assert a("DELETE FROM t WHERE CURRENT OF c1").uses == {"cursor:c1"}
+    assert a("CLOSE c1").uses == {"cursor:c1"}

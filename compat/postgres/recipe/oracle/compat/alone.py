@@ -35,24 +35,33 @@ def _ok(line) -> bool:
     return not (line.get("a") or {}).get("sqlstate")
 
 
-def _setup_indices(target: int, lines: list, shared: list) -> list:
+def _index(lines: list) -> dict:
+    """name -> the indices of the statements that write or create it."""
+    idx = {}
+    for i, L in enumerate(lines):
+        for n in set(L.get("writes", ())) | set(L.get("creates", ())):
+            idx.setdefault(n, []).append(i)
+    return idx
+
+
+def _setup_indices(target: int, lines: list, shared: list, index: dict | None = None) -> list:
+    """The earlier statements the target needs: every statement since an
+    object's latest creation that wrote it, for every object the target or an
+    included statement reads, writes or uses, until nothing new is needed;
+    plus the target file's session statements and open transaction."""
     t = lines[target]
-    if shared[target]:
-        stream = [i for i in range(target) if shared[i]]
-    else:
-        stream = [i for i in range(target) if not shared[i] and lines[i]["file"] == t["file"]]
-    need = set(t.get("reads", ())) | set(t.get("writes", ())) | set(t.get("uses", ()))
-    keep = set()
-    for i in reversed(stream):
-        L = lines[i]
-        if not _ok(L):
-            continue  # it changed nothing on PostgreSQL
-        if (set(L.get("writes", ())) | set(L.get("creates", ()))) & need:
-            keep.add(i)
-            need |= set(L.get("reads", ())) | set(L.get("uses", ()))
-            need -= set(L.get("creates", ()))  # earlier history of a created object is gone
-    own = [i for i in stream if lines[i]["file"] == t["file"]]
-    keep |= {i for i in own if lines[i].get("session") and _ok(lines[i])}
+    index = _index(lines) if index is None else index
+
+    def in_stream(i):
+        if shared[target]:
+            return shared[i]
+        return not shared[i] and lines[i]["file"] == t["file"]
+
+    def deps(L):
+        return set(L.get("reads", ())) | set(L.get("uses", ())) | set(L.get("writes", ()))
+
+    own = [i for i in range(target) if in_stream(i) and lines[i]["file"] == t["file"]]
+    keep = {i for i in own if lines[i].get("session") and _ok(lines[i])}
     begin = None
     for i in own:
         txn = lines[i].get("txn")
@@ -62,6 +71,22 @@ def _setup_indices(target: int, lines: list, shared: list) -> list:
             begin = None
     if begin is not None:
         keep |= {i for i in own if i >= begin and _ok(lines[i])}
+    todo = list(deps(t))
+    for i in keep:
+        todo.extend(deps(lines[i]))
+    seen = set()
+    while todo:
+        n = todo.pop()
+        if n in seen:
+            continue
+        seen.add(n)
+        writers = [i for i in index.get(n, ()) if i < target and in_stream(i) and _ok(lines[i])]
+        created = [i for i in writers if n in lines[i].get("creates", ())]
+        since = created[-1] if created else -1  # earlier history of a created object is gone
+        for i in writers:
+            if i >= since and i not in keep:
+                keep.add(i)
+                todo.extend(deps(lines[i]))
     return sorted(keep)
 
 
@@ -227,10 +252,11 @@ def check(subject: str, files: list, ledger: Path, timeout_ms: int = 30000) -> N
             shared.append(f.shared_db)
     if len(stmts) != len(lines):
         raise RuntimeError(f"ledger has {len(lines)} lines for {len(stmts)} statements")
+    index = _index(lines)
     for i, line in enumerate(lines):
         if line["outcome"] not in CHECKED:
             continue
-        idx = _setup_indices(i, lines, shared)
+        idx = _setup_indices(i, lines, shared, index)
         setup_lines = [lines[j] for j in idx]
         alone = run_alone(subject, [stmts[j] for j in idx], stmts[i], _inputs(line, setup_lines),
                           timeout_ms, sql=line.get("sent"))
