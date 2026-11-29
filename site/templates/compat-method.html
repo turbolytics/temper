@@ -54,7 +54,8 @@
 </figure>
 <ul>
 <li><strong>Real workloads.</strong> The tests come from PostgreSQL's own regression tests and documentation, and from the test suites of {{.AppNames}}.</li>
-<li><strong>A control.</strong> Every test also runs on a second PostgreSQL server. When the two disagree, the test isn't deterministic, so we drop it. <strong>We check ourselves too:</strong> with plain PostgreSQL in your product's place, we report zero differences.</li>
+<li><strong>A control.</strong> Every test also runs on a second PostgreSQL server. When the two disagree, the test isn't deterministic, so we drop it.</li>
+<li><strong>The tests are tested.</strong> Before testing any product, we run every test with PostgreSQL in your product's place: PostgreSQL against PostgreSQL. That run finds zero differences, so every difference in your report comes from your product.</li>
 <li><strong>The score.</strong> The share of tested features that pass, weighted by how often applications use them. The score always appears with its coverage and the counts of crashes and silent wrong answers.</li>
 <li><strong>Open source.</strong> The harness's <a href="https://github.com/turbolytics/temper/tree/main/compat/postgres#outcomes">README</a> lists every outcome a test can end with.</li>
 </ul>
