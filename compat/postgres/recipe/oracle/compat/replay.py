@@ -507,6 +507,9 @@ def run(subject: str, files: list, ledger: Path, timeout_ms: int = 30000, invent
                     sides.drop()
         if shared is not None:
             shared.drop()
+    if isolate:
+        from compat import alone
+        alone.check(subject, files, ledger, timeout_ms)
 
 
 def _one(subject, subj, sides, stmt, rules, inv=None) -> dict:

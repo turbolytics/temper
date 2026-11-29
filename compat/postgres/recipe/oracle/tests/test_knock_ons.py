@@ -99,3 +99,98 @@ def test_reference_has_no_candidates(tmp_path):
     f = parse_file("t", "CREATE TABLE t(a int); INSERT INTO t VALUES (1),(2); SELECT a FROM t ORDER BY a; SELECT random();")
     replay.run(S, [f], tmp_path, isolate=False)
     assert not any("candidate" in l for l in outcomes(tmp_path))
+
+
+# The isolated check, end to end.
+
+SELECT_T = "SELECT a FROM t ORDER BY a"
+
+
+def test_knock_on_confirmed_alone(tmp_path, monkeypatch):
+    plant(monkeypatch, rewrites={INSERT: WRONG})
+    f = parse_file("t", f"CREATE TABLE t(a int); {INSERT}; {SELECT_T};")
+    replay.run(S, [f], tmp_path)
+    lines = outcomes(tmp_path)
+    ins, sel = by_sql(lines, INSERT), by_sql(lines, SELECT_T)
+    assert sel["outcome"] == "drift"
+    assert sel["isolated"]["result"] == "knock_on"
+    assert sel["isolated"]["copied"] == ["public.t"]
+    assert sel["root"] == {"file": "t", "line": ins["line"]}
+    assert sel["reason"] == f"state diverged earlier: public.t at t:{ins['line']}"
+    assert ins["outcome"] == "differs" and ins["isolated"]["result"] == "root"
+
+
+def test_knock_on_after_a_write_whose_output_matched(tmp_path, monkeypatch):
+    # A plain INSERT reports "INSERT 0 2" on both sides, so it matches; the
+    # stored rows still differ, and the copy step finds and repairs them.
+    plant(monkeypatch, rewrites={"INSERT INTO t VALUES (1),(2)": "INSERT INTO t VALUES (1),(3)"})
+    f = parse_file("t", f"CREATE TABLE t(a int); INSERT INTO t VALUES (1),(2); {SELECT_T};")
+    replay.run(S, [f], tmp_path)
+    lines = outcomes(tmp_path)
+    sel = by_sql(lines, SELECT_T)
+    assert sel["outcome"] == "drift", sel
+    assert sel["root"]["line"] == by_sql(lines, "INSERT INTO t VALUES (1),(2)")["line"]
+
+
+def test_root_confirmed_alone(tmp_path, monkeypatch):
+    plant(monkeypatch, lies={SELECT_T: [["7"]]})
+    f = parse_file("t", f"CREATE TABLE t(a int); INSERT INTO t VALUES (1); {SELECT_T};")
+    replay.run(S, [f], tmp_path)
+    sel = by_sql(outcomes(tmp_path), SELECT_T)
+    assert sel["outcome"] == "differs"
+    assert sel["isolated"]["result"] == "root"
+
+
+def test_guard_function_read_is_unverified(tmp_path, monkeypatch):
+    plant(monkeypatch, lies={"SELECT f()": [["9"]]})
+    f = parse_file("t", "CREATE TABLE t(a int); INSERT INTO t VALUES (1); "
+                        "CREATE FUNCTION f() RETURNS bigint LANGUAGE sql AS 'SELECT count(*) FROM t'; SELECT f();")
+    replay.run(S, [f], tmp_path)
+    sel = by_sql(outcomes(tmp_path), "SELECT f()")
+    assert sel["outcome"] == "differs"
+    assert sel["isolated"]["result"] == "unverified"
+
+
+def test_crash_alone_is_unverified(tmp_path, monkeypatch):
+    real = replay.execute
+
+    def crashing(conn, stmt, side, **kw):
+        if side == "b" and kw.get("alone") and stmt.sql == "SELECT 41 + 1":
+            raise replay.psycopg.OperationalError("server closed the connection unexpectedly")
+        r = real(conn, stmt, side, **kw)
+        if side == "b" and stmt.sql in ("SELECT 41 + 1", "SELECT 2 + 2"):
+            r["rows"] = [["0"]]
+        return r
+
+    monkeypatch.setattr(replay, "execute", crashing)
+    replay.run(S, [parse_file("t", "SELECT 41 + 1; SELECT 2 + 2;")], tmp_path)
+    lines = outcomes(tmp_path)
+    assert by_sql(lines, "SELECT 41 + 1")["isolated"]["result"] == "unverified"
+    assert by_sql(lines, "SELECT 2 + 2")["isolated"]["result"] == "root"
+
+
+def test_copy_from_in_setup(tmp_path, monkeypatch):
+    plant(monkeypatch, lies={"SELECT count(*) FROM t": [["5"]]})
+    f = parse_file("t", "CREATE TABLE t(a int);\nCOPY t FROM stdin;\n1\n2\n\\.\nSELECT count(*) FROM t;\n")
+    replay.run(S, [f], tmp_path)
+    sel = by_sql(outcomes(tmp_path), "SELECT count(*) FROM t")
+    assert sel["isolated"]["result"] == "root"
+    assert sel["isolated"]["setup"] == 2
+
+
+def test_copy_many_rows(tmp_path, monkeypatch):
+    big = "INSERT INTO t SELECT g FROM generate_series(1, 2000) g"
+    plant(monkeypatch, rewrites={big: "INSERT INTO t SELECT g FROM generate_series(1, 1999) g"})
+    f = parse_file("t", f"CREATE TABLE t(a int); {big}; SELECT count(*) FROM t;")
+    replay.run(S, [f], tmp_path)
+    sel = by_sql(outcomes(tmp_path), "SELECT count(*) FROM t")
+    assert sel["outcome"] == "drift"
+    assert sel["isolated"]["result"] == "knock_on"
+
+
+def test_reference_stays_clean(tmp_path):
+    f = parse_file("t", "CREATE TABLE t(a int); INSERT INTO t VALUES (1),(2); SELECT a FROM t ORDER BY a; SELECT random();")
+    replay.run(S, [f], tmp_path)
+    lines = outcomes(tmp_path)
+    assert not any("isolated" in l for l in lines)
+    assert [l["outcome"] for l in lines] == ["match", "match", "match", "noise"]

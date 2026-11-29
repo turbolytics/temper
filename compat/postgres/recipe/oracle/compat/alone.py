@@ -1,0 +1,241 @@
+"""Run each difference alone, with PostgreSQL's inputs.
+
+After the in-order replay, every statement that differed runs again on
+fresh databases with only the setup it needs: the earlier statements that
+created or wrote what it depends on (from the ledger's reads and writes),
+its session's SET statements and its open transaction. Replaying that setup
+on the product would repeat the product's mistakes, so every table and
+sequence the statement reads whose contents then differ is overwritten on
+the product with PostgreSQL's. Then:
+
+- PostgreSQL's isolated answer differs from its in-order one, a setup
+  statement fails on PostgreSQL, the copy fails, or the product crashes or
+  times out: unverified, and the statement keeps counting.
+- The product matches PostgreSQL: a knock-on.
+- The product still differs: a root difference.
+"""
+import json
+from pathlib import Path
+
+import psycopg
+from psycopg import sql as q
+
+from compat import db, replay
+from compat.tag import ordered
+
+CHECKED = ("differs", "documented")
+BATCH = 500
+
+
+class _Unverified(Exception):
+    pass
+
+
+def _ok(line) -> bool:
+    return not (line.get("a") or {}).get("sqlstate")
+
+
+def _setup_indices(target: int, lines: list, shared: list) -> list:
+    t = lines[target]
+    if shared[target]:
+        stream = [i for i in range(target) if shared[i]]
+    else:
+        stream = [i for i in range(target) if not shared[i] and lines[i]["file"] == t["file"]]
+    need = set(t.get("reads", ())) | set(t.get("writes", ())) | set(t.get("uses", ()))
+    keep = set()
+    for i in reversed(stream):
+        L = lines[i]
+        if not _ok(L):
+            continue  # it changed nothing on PostgreSQL
+        if (set(L.get("writes", ())) | set(L.get("creates", ()))) & need:
+            keep.add(i)
+            need |= set(L.get("reads", ())) | set(L.get("uses", ()))
+            need -= set(L.get("creates", ()))  # earlier history of a created object is gone
+    own = [i for i in stream if lines[i]["file"] == t["file"]]
+    keep |= {i for i in own if lines[i].get("session") and _ok(lines[i])}
+    begin = None
+    for i in own:
+        txn = lines[i].get("txn")
+        if txn and txn[0] == "begin":
+            begin = i
+        elif txn and txn[0] in ("commit", "rollback"):
+            begin = None
+    if begin is not None:
+        keep |= {i for i in own if i >= begin and _ok(lines[i])}
+    return sorted(keep)
+
+
+def setup_for(target: int, lines: list, stmts: list, shared: list) -> list:
+    """The earlier statements the target needs, in their original order."""
+    return [stmts[i] for i in _setup_indices(target, lines, shared)]
+
+
+def _inputs(target_line: dict, setup_lines: list) -> list:
+    """What the target reads, plus what any setup object it reads was built
+    from (a view's sources, a CREATE TABLE AS's inputs)."""
+    built = {}
+    for L in setup_lines:
+        for n in L.get("creates", ()):
+            built[n] = set(L.get("reads", ()))
+    out, todo = set(), list(target_line.get("reads", ()))
+    while todo:
+        n = todo.pop()
+        if n not in out:
+            out.add(n)
+            todo.extend(built.get(n, ()))
+    return sorted(n for n in out if not n.startswith(("fn:", "type:")))
+
+
+def _run(sides, stmt, side, subj, sql=None):
+    conn = sides.get(side)
+    try:
+        r = replay.execute(conn, stmt, side, sql=sql, alone=True,
+                           timeout_s=subj.client_timeout_s if side == "b" else 0)
+    except psycopg.OperationalError as e:
+        if side != "b":
+            raise
+        sides.conns.pop("b", None)
+        raise _Unverified(f"the product's connection dropped: {str(e).splitlines()[0][:200]}")
+    if r.get("timeout"):
+        sides.conns.pop(side, None)
+        raise _Unverified(f"timed out on side {side}")
+    return r
+
+
+def _ident(name: str):
+    schema, rel = name.split(".", 1)
+    return q.Identifier(schema, rel)
+
+
+FINGERPRINT = "SELECT count(*), md5(coalesce(string_agg(md5(x::text), ',' ORDER BY md5(x::text)), '')) FROM {} x"
+
+
+def _copy(sides, inputs: list) -> list:
+    """Give the product PostgreSQL's contents for every input that differs."""
+    a, b = sides.get("a"), sides.get("b")
+    copied = []
+    for name in inputs:
+        try:
+            kind = a.execute("SELECT relkind FROM pg_class WHERE oid = to_regclass(%s)", (name,)).fetchone()
+        except psycopg.Error as e:
+            raise _Unverified(f"couldn't look up {name} on PostgreSQL: {e}")
+        if not kind:
+            continue
+        try:
+            if kind[0] == "S":
+                want = a.execute(q.SQL("SELECT last_value, is_called FROM {}").format(_ident(name))).fetchone()
+                try:
+                    have = b.execute(q.SQL("SELECT last_value, is_called FROM {}").format(_ident(name))).fetchone()
+                except psycopg.Error:
+                    have = None
+                if have != want:
+                    b.execute("SELECT setval(%s, %s, %s)", (name, want[0], want[1] == "t" or want[1] is True))
+                    copied.append(name)
+            elif kind[0] in ("r", "p"):
+                fp = q.SQL(FINGERPRINT).format(_ident(name))
+                want = a.execute(fp).fetchone()
+                try:
+                    have = b.execute(fp).fetchone()
+                except psycopg.Error:
+                    have = None
+                if have != want:
+                    rows = a.execute(q.SQL("SELECT * FROM {}").format(_ident(name))).fetchall()
+                    b.execute(q.SQL("TRUNCATE {}").format(_ident(name)))
+                    if rows:
+                        ins = q.SQL("INSERT INTO {} VALUES ({})").format(
+                            _ident(name), q.SQL(", ").join(q.Placeholder() * len(rows[0])))
+                        with b.cursor() as cur:
+                            for i in range(0, len(rows), BATCH):
+                                cur.executemany(ins, rows[i:i + BATCH])
+                    copied.append(name)
+        except psycopg.OperationalError as e:
+            sides.conns.pop("b", None)
+            raise _Unverified(f"the product's connection dropped while copying {name}: {e}")
+        except psycopg.Error as e:
+            raise _Unverified(f"couldn't copy PostgreSQL's {name} into the product: {str(e).splitlines()[0][:200]}")
+    return copied
+
+
+def run_alone(subject: str, setup: list, target, inputs: list, timeout_ms: int = 30000, sql: str | None = None) -> dict:
+    subj = db.SUBJECTS[subject]
+    sides = replay._Sides(subject, "alone", timeout_ms)
+    out = {"a": None, "a2": None, "b": None, "error": None, "copied": [], "setup": len(setup)}
+    try:
+        sides.fresh()
+        for s in setup:
+            for side in ("a", "a2", "b"):
+                r = _run(sides, s, side, subj)
+                if r.get("sqlstate") and side != "b":
+                    # The product may fail a setup statement: that is its own
+                    # divergence, which the copy repairs. PostgreSQL may not.
+                    raise _Unverified(f"setup failed on PostgreSQL at {s.file}:{s.line}: {r['sqlstate']}")
+        out["copied"] = _copy(sides, inputs)
+        for side in ("a", "a2", "b"):
+            out[side] = _run(sides, target, side, subj, sql=sql)
+    except _Unverified as e:
+        out["error"] = str(e)
+    finally:
+        sides.drop()
+    return out
+
+
+def decide(line: dict, alone: dict) -> dict:
+    rec = {"setup": alone.get("setup", 0), "copied": alone.get("copied", [])}
+    is_ordered = ordered(line["sql"])
+    a, a2, b = alone.get("a"), alone.get("a2"), alone.get("b")
+    if alone.get("error"):
+        rec.update(result="unverified", why=alone["error"])
+    elif not replay._same(replay._masked(a), replay._masked(a2), is_ordered):
+        rec.update(result="unverified", why="PostgreSQL disagreed with itself when run alone")
+    elif replay.answer_key(a, is_ordered) != line.get("akey"):
+        rec.update(result="unverified", why="PostgreSQL's answer changed when run alone, so the setup missed something")
+    elif replay._same(replay._masked(a), replay._masked(b), is_ordered):
+        rec.update(result="knock_on", why="matches PostgreSQL when run alone with PostgreSQL's inputs")
+    else:
+        rec.update(result="root", why="still differs when run alone with PostgreSQL's inputs")
+    return rec
+
+
+def _blame(line: dict, rec: dict, setup_lines: list) -> None:
+    """Make a confirmed knock-on Blocked, pointing at its root."""
+    line["outcome"] = "drift"
+    cand = line.get("candidate")
+    if cand:
+        root, via = cand["root"], cand["via"]
+    else:
+        root, via = None, rec["copied"]
+        for L in reversed(setup_lines):
+            hit = sorted(set(L.get("writes", ())) & set(rec["copied"]))
+            if hit:
+                root, via = {"file": L["file"], "line": L["line"]}, hit
+                break
+    if root:
+        line["root"], line["via"] = root, via
+        line["reason"] = f"state diverged earlier: {via[0]} at {root['file']}:{root['line']}"
+    else:
+        line["reason"] = "matches when run alone"
+
+
+def check(subject: str, files: list, ledger: Path, timeout_ms: int = 30000) -> None:
+    """Run every difference in the ledger alone and rewrite the ledger."""
+    path = Path(ledger) / subject / "outcomes.jsonl"
+    lines = [json.loads(l) for l in path.read_text().splitlines()]
+    stmts, shared = [], []
+    for f in files:
+        for s in f.statements:
+            stmts.append(s)
+            shared.append(f.shared_db)
+    if len(stmts) != len(lines):
+        raise RuntimeError(f"ledger has {len(lines)} lines for {len(stmts)} statements")
+    for i, line in enumerate(lines):
+        if line["outcome"] not in CHECKED:
+            continue
+        idx = _setup_indices(i, lines, shared)
+        setup_lines = [lines[j] for j in idx]
+        alone = run_alone(subject, [stmts[j] for j in idx], stmts[i], _inputs(line, setup_lines),
+                          timeout_ms, sql=line.get("sent"))
+        rec = decide(line, alone)
+        line["isolated"] = rec
+        if rec["result"] == "knock_on":
+            _blame(line, rec, setup_lines)
+    path.write_text("".join(json.dumps(l) + "\n" for l in lines))

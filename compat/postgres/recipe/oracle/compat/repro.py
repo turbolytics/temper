@@ -66,7 +66,7 @@ def repro(subject: str, ref: str, ledger: Path, files: list | None = None, inven
         return 2
     files = files if files is not None else load(Path("/pg"), Path("/corpus"))
     with tempfile.TemporaryDirectory() as tmp:
-        replay.run(subject, _slice(files, target), Path(tmp), inventory=inventory)
+        replay.run(subject, _slice(files, target), Path(tmp), inventory=inventory, isolate=False)
         last = json.loads((Path(tmp) / subject / "outcomes.jsonl").read_text().splitlines()[-1])
     print(f"cell: {ref} on {subject}")
     print(f"statement: {target['file']}:{target['line']}")
