@@ -3,6 +3,7 @@
     oracle confirm SUBJECT --round [LEDGER] [REPORTS]
     oracle confirm SUBJECT --tally REPORTS [LEDGER]
     oracle confirm SUBJECT --bucket ID [LEDGER] [REPORTS]
+    oracle confirm SUBJECT --complete [LEDGER] [REPORTS]
 
 A round reruns every bucket in REPORTS/buckets.json once, the way the
 isolated check runs a statement: a fresh database, its setup, PostgreSQL's
@@ -12,6 +13,7 @@ stopped round resumes. `make confirm-compat-postgres` gives each round fresh
 servers. --tally counts the rounds into REPORTS/confirm.json. --bucket
 reproduces one bucket and prints it: exit 1 when it reproduces, 0 when not.
 """
+import hashlib
 import json
 import sys
 from pathlib import Path
@@ -37,18 +39,24 @@ def pick(bucket: dict, lines: list) -> int:
 def reproduces(line: dict, bucket: dict, alone_out: dict) -> tuple:
     """(True, "") when the run failed as the bucket did, else (False, why)."""
     err = alone_out.get("error")
-    if err:
-        if bucket["type"] == "crash" and err.startswith(DROPPED):
-            return True, ""
-        return False, err
-    if bucket["type"] == "crash":
-        return False, "the product's server didn't stop"
     a, a2, b = alone_out.get("a"), alone_out.get("a2"), alone_out.get("b")
+    if bucket["type"] == "crash":
+        # Only the statement itself stopping the server counts: the run must
+        # have reached it (PostgreSQL answered it on sides a and a2), and the
+        # connection must not have dropped while copying PostgreSQL's rows in.
+        if not err or not err.startswith(DROPPED) or "while copying" in err:
+            return False, err or "the product's server didn't stop"
+        if a is None or a2 is None:
+            return False, "the product's server stopped, but the run didn't reach the statement"
+    elif err:
+        return False, err
     is_ordered = ordered(line["sql"])
     if not replay._same(replay._masked(a), replay._masked(a2), is_ordered):
         return False, "PostgreSQL disagreed with itself"
     if replay.answer_key(a, is_ordered) != line.get("akey"):
         return False, "PostgreSQL's answer changed"
+    if bucket["type"] == "crash":
+        return True, ""
     outcome, reason = replay.compare(a, b, is_ordered, line["sql"])
     now = {"outcome": outcome, "reason": reason, "a": a, "b": b}
     k = buckets.kind(now)
@@ -85,6 +93,9 @@ def _load(subject: str, ledger: Path, reports: Path, files):
 def _once(subject, lines, stmts, shared, index, bucket, run, timeout_ms=30000):
     n = pick(bucket, lines)
     line = lines[n]
+    k = buckets.kind(line)
+    if k != bucket["type"] or buckets.signature(line, k) != bucket["signature"]:
+        raise SystemExit(f"buckets.json is older than the ledger: bucket {bucket['id']}")
     idx = alone._setup_indices(n, lines, shared, index)
     setup_lines = [lines[j] for j in idx]
     made = sorted({x[5:] for L in setup_lines for x in L.get("creates", ()) if x.startswith("role:")})
@@ -100,17 +111,53 @@ def _where(line: dict) -> str:
 
 
 def _rounds(subject: str, ledger: Path) -> dict:
-    """round number -> {bucket id: its line}."""
+    """round number -> {bucket id: its line}. A line cut off mid-write is skipped."""
     d = Path(ledger) / subject / "confirm"
     out = {}
     for p in sorted(d.glob("round-*.jsonl")) if d.exists() else ():
-        out[int(p.stem.split("-")[1])] = {json.loads(x)["id"]: json.loads(x) for x in p.read_text().splitlines() if x}
+        rows = {}
+        for x in p.read_text().splitlines():
+            try:
+                row = json.loads(x)
+            except json.JSONDecodeError:
+                continue
+            rows[row["id"]] = row
+        out[int(p.stem.split("-")[1])] = rows
     return out
+
+
+FINGERPRINT = "report.sha256"  # the buckets.json and ledger the rounds belong to
+
+
+def _fingerprint(subject: str, ledger: Path, reports: Path) -> str:
+    h = hashlib.sha256((Path(reports) / "buckets.json").read_bytes())
+    h.update((Path(ledger) / subject / "outcomes.jsonl").read_bytes())
+    return h.hexdigest()
+
+
+def _check_fingerprint(subject: str, ledger: Path, reports: Path) -> None:
+    """Refuse rounds recorded for another report: they would count toward this one."""
+    d = Path(ledger) / subject / "confirm"
+    fp = _fingerprint(subject, ledger, reports)
+    f = d / FINGERPRINT
+    if any(d.glob("round-*.jsonl")) if d.exists() else False:
+        if not f.exists() or f.read_text().strip() != fp:
+            raise SystemExit(f"{d} holds rounds for an older report: move that folder aside, then rerun")
+    else:
+        d.mkdir(parents=True, exist_ok=True)
+        f.write_text(fp + "\n")
+
+
+def complete_rounds(subject: str, ledger: Path, reports: Path) -> int:
+    """How many rounds cover every bucket in buckets.json."""
+    ids = {b["id"] for b in json.loads((Path(reports) / "buckets.json").read_text())["buckets"]}
+    return sum(1 for rows in _rounds(subject, ledger).values() if ids <= set(rows))
 
 
 def run_round(subject: str, ledger: Path, reports: Path, run=alone.run_alone, files=None) -> int:
     """Run the next round, or finish a stopped one. Returns its number."""
     lines, bs, stmts, shared = _load(subject, ledger, reports, files)
+    _check_fingerprint(subject, ledger, reports)
     ids = {b["id"] for b in bs}
     rounds = _rounds(subject, ledger)
     n = max(rounds, default=0)
@@ -166,7 +213,7 @@ def reproduce(subject: str, bid: str, ledger: Path, reports: Path, run=alone.run
 
 
 def main(argv) -> int:
-    if len(argv) < 2 or argv[1] not in ("--round", "--tally", "--bucket"):
+    if len(argv) < 2 or argv[1] not in ("--round", "--tally", "--bucket", "--complete"):
         print(__doc__, file=sys.stderr)
         return 2
     subject, mode, rest = argv[0], argv[1], argv[2:]
@@ -174,6 +221,11 @@ def main(argv) -> int:
         ledger = Path(rest[0] if rest else "/ledger")
         reports = Path(rest[1] if len(rest) > 1 else f"/results/reports/{subject}")
         print(json.dumps({"subject": subject, "round": run_round(subject, ledger, reports)}))
+        return 0
+    if mode == "--complete":
+        ledger = Path(rest[0] if rest else "/ledger")
+        reports = Path(rest[1] if len(rest) > 1 else f"/results/reports/{subject}")
+        print(complete_rounds(subject, ledger, reports))
         return 0
     if mode == "--tally":
         reports = Path(rest[0])

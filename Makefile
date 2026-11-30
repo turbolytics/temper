@@ -64,7 +64,8 @@ CONFIRM := COMPAT_LEDGER=$(abspath $(RESULTS))/postgres/ledger docker compose -p
 confirm-compat-postgres:
 	@test -n "$(RESULTS)" -a -n "$(SUBJECT)" || { echo "set SUBJECT and RESULTS"; exit 2; }
 	set -e; svc=$$($(CONFIRM) run --rm --no-deps oracle subjects --services $(SUBJECT)); \
-	for r in $$(seq 1 $(ROUNDS)); do \
+	done_rounds() { $(CONFIRM) run --rm --no-deps -v $(abspath $(RESULTS))/postgres:/results oracle confirm $(SUBJECT) --complete; }; \
+	while [ "$$(done_rounds)" -lt $(ROUNDS) ]; do \
 		$(CONFIRM) up -d --wait --force-recreate --renew-anon-volumes $$svc; \
 		$(CONFIRM) run --rm --no-deps -v $(abspath $(RESULTS))/postgres:/results oracle confirm $(SUBJECT) --round; \
 		$(CONFIRM) down --volumes; \
