@@ -284,3 +284,15 @@ def test_an_unreadable_pg_type_falls_back_to_psycopgs_types():
     replay._text_everything(c)
     assert {23, 1700, 1082, 3802} <= c.adapters.oids  # int4, numeric, date, jsonb
     assert 1007 in c.adapters.oids  # int4[]
+
+
+def test_tied_rows_with_different_types_are_a_type_difference():
+    # ORDER BY depname, salary leaves two rows tied: they may come back in
+    # either order. The values match; only the column types differ.
+    def side(cols, rows):
+        return {"sqlstate": None, "error": None, "cols": cols, "rows": rows, "nrows": len(rows)}
+    a = side([["depname", "character varying"], ["empno", "bigint"]], [["develop", "11"], ["develop", "10"]])
+    b = side([["depname", "text"], ["empno", "bigint"]], [["develop", "10"], ["develop", "11"]])
+    assert replay.compare(a, b, True) == ("differs", "different column types, same values")
+    c = side([["depname", "text"], ["empno", "bigint"]], [["develop", "10"], ["develop", "12"]])
+    assert replay.compare(a, c, True) == ("differs", "different columns or types")

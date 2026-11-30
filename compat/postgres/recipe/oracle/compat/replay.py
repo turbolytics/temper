@@ -328,7 +328,11 @@ def compare(a, b, is_ordered) -> tuple:
         # back in any order, so this neither proves nor disproves anything.
         return "order", "same rows in another order"
     if a["cols"] != b["cols"]:
-        if _canon(a, is_ordered)[1] == _canon(b, is_ordered)[1]:
+        same_values = _canon(a, is_ordered)[1] == _canon(b, is_ordered)[1]
+        if not same_values and is_ordered:
+            # Rows tied on the ORDER BY keys may come back in any order.
+            same_values = _canon(a, False)[1] == _canon(b, False)[1]
+        if same_values:
             if [t for _, t in a["cols"]] == [t for _, t in b["cols"]]:
                 # A default name such as ?column? is not a wrong answer.
                 return "names", "different column names, same types and values"
