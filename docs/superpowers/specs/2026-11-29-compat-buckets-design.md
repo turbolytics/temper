@@ -69,7 +69,10 @@ A bucket is the set of lines that share all of:
 - **type**;
 - **feature**: the inventory member the verdict blames for the line (the one
   unproven member in its statement); a line whose blame is undecided uses
-  the sorted list of its unproven members;
+  the sorted list of its unproven members. A line whose members all pass in
+  other statements has no blame: it takes its most specific member, in the
+  order function, type, operator, syntax, command (then the others by name),
+  so every bucket names a feature (amended 2026-11-30);
 - **signature**:
   - errors: PostgreSQL's SQLSTATE, the product's SQLSTATE, and the product's
     message with numbers, quoted strings and identifiers replaced by
@@ -103,6 +106,28 @@ barely move the score, since almost every weight is 0.01.
 traffic, then the number of member statements, then the bucket key as text.
 Every step is descending except the key.
 
+## Counted in the score
+
+Each bucket says whether the score sees it: **scored** when its feature (or
+any member of an undecided list) is a failing feature in the verdict, else
+**not scored**. A not-scored bucket is a difference in a statement whose
+every feature passes elsewhere; the score, which asks whether each feature
+works at least once, misses it. The buckets report it rather than stop on
+it (amended 2026-11-30: replaces the plan's stop-at-5%-unattributed check).
+
+## Summary
+
+The report opens with a computed summary (amended 2026-11-30), written to
+`REPORT.md` and, by the report PDFs' work, to `report.json`:
+
+- the score, and the score lost: the failing features' weight share, by
+  feature group (the part of the member before `/`), and the ten failing
+  features that cost the most;
+- the buckets: count and member statements by type; how many application
+  traffic hits; how many are documented;
+- what the score doesn't see: the not-scored buckets and their statements,
+  and the five largest by statements.
+
 ## Representative
 
 The bucket's representative is its member with the fewest setup statements
@@ -116,7 +141,8 @@ Layer 7 will confirm representatives 10 out of 10.
   type, impact tier, feature, signature, members (corpus and application),
   representative's location, and its reproduce command.
 - `buckets.json` beside `REPORT.md`: the same rows plus every member's
-  `file:line`, and the method version.
+  `file:line`, `scored`, and the method version.
+- `REPORT.md` opens with the **Summary** section above.
 
 ## Tests
 
@@ -126,7 +152,9 @@ exist` and `relation "t2" does not exist` share a signature); a documented
 line keeps its underlying type; the impact tiers at the 0.1 and 0.01 edges
 and for an `app:` member; the score and the tie-break order; every input
 line lands in exactly one bucket; the same input in a different order gives
-the same buckets in the same order.
+the same buckets in the same order; a line whose members all pass takes its
+most specific member; `scored` follows the verdict; the summary's lost
+score adds up to 1 − score, and its counts match the buckets.
 
 ## Left to the builder
 

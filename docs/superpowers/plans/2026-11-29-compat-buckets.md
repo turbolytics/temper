@@ -27,7 +27,7 @@ From `compat/postgres`: `docker compose -p buckets run --rm --no-deps oracle pyt
 
 ## Review Focus
 
-1. A line whose features are all proven elsewhere (no unproven member): it must still land in a bucket, under feature `unattributed`. Test in Task 1.
+1. A line whose features are all proven elsewhere (no unproven member): it lands in a bucket named by its most specific member (function, type, operator, syntax, command), marked not scored. Test in Task 1.
 2. Error messages that differ only in names or numbers (`relation "t1"` / `relation "t2"`, `at character 15` / `at character 22`): one signature. Test in Task 1.
 3. A documented line whose underlying difference is a refusal: type refused, flagged documented. Test in Task 1.
 4. Lines missing `isolated` (refusals, crashes, method 1.0 ledgers): representative falls back to the earliest. Test in Task 1.
@@ -48,10 +48,12 @@ From `compat/postgres`: `docker compose -p buckets run --rm --no-deps oracle pyt
   def kind(line: dict) -> str | None            # None for an outcome that isn't bucketed
   def normalize(message: str | None) -> str
   def signature(line: dict, k: str) -> str
-  def feature(line: dict, passed: set) -> str   # the one unproven ref, "a|b|c" when several, "unattributed" when none
+  SPECIFIC = ("sql.function", "sql.type", "sql.operator", "sql.syntax", "sql.command")
+  def feature(line: dict, passed: set) -> str   # the one unproven ref, "a|b|c" when several, else the most specific ref
+  def scored(feat: str, failed: set) -> bool     # any part of feat is a failing feature
   def impact(members: list[dict], feat: str, weights: dict) -> int
-  def build(lines: list[dict], passed: set, weights: dict) -> list[dict]
-  # each bucket: {"rank", "score", "severity", "impact", "type", "documented": bool, "feature", "signature",
+  def build(lines: list[dict], passed: set, failed: set, weights: dict) -> list[dict]
+  # each bucket: {"rank", "score", "severity", "impact", "type", "documented": bool, "feature", "scored": bool, "signature",
   #               "members": int, "app_members": int, "representative": {"file","line","sql"},
   #               "locations": ["file:line", ...]}
   ```
@@ -61,7 +63,8 @@ From `compat/postgres`: `docker compose -p buckets run --rm --no-deps oracle pyt
   - `test_kind_rules`: one line per row of the type table in the spec, plus a non-bucketed `drift` line → `None`.
   - `test_documented_refusal_is_refused_and_flagged`: documented line with b `0A000` → `kind == "refused"`; its bucket has `documented is True`.
   - `test_messages_normalize`: `relation "t1" does not exist` and `relation "t2" does not exist` → same `normalize`; `at character 15` vs `at character 22` → same.
-  - `test_feature_blame`: refs `["sql.function/abs"]` with `passed = set()` → `"sql.function/abs"`; refs `["x", "y"]` → `"x|y"`; refs `["x"]` with `passed = {"x"}` → `"unattributed"`.
+  - `test_feature_blame`: refs `["sql.function/abs"]` with `passed = set()` → `"sql.function/abs"`; refs `["x", "y"]` → `"x|y"`; refs `["sql.command/SELECT", "sql.function/power", "sql.syntax/typecast"]` all in `passed` → `"sql.function/power"`; refs `[]` → `"unattributed"` (the only case left).
+  - `test_scored_follows_the_verdict`: feature in `failed` → True; `"a|b"` with `b` failed → True; a passing feature → False.
   - `test_impact_tiers`: weight 0.1 → 10; 0.0999 → 5; 0.0101 → 5; 0.01 → 1; weight 0.01 but a member with `file == "app:django"` → 10.
   - `test_score_and_order`: a refused bucket hit by `app:` (10) ranks above a silent bucket with weight 0.01 (4), and below a silent bucket with weight 0.05 (20); equal scores order by app members, then members, then key.
   - `test_every_line_in_exactly_one_bucket`: 50 mixed lines → the sum of `members` equals the count of bucketable lines, and every location appears once.
@@ -80,7 +83,7 @@ From `compat/postgres`: `docker compose -p buckets run --rm --no-deps oracle pyt
 - Test: `compat/postgres/recipe/oracle/tests/test_report.py`
 
 **Interfaces:**
-- Consumes: `buckets.build(outcomes, v.passed, weights)`.
+- Consumes: `buckets.build(outcomes, v.passed, set(v.failed), weights)`.
 - Produces: a `## Buckets` section: one sentence ("Every difference that counts, grouped by cause and ranked by score: severity × impact. Severity: crash 5, silent wrong answer 4, wrong error 3, different type 2, refused 1. Impact: 10 when application traffic hits it, 5 when an application uses the feature, 1 otherwise."), then a table `| Rank | Score | Type | Impact | Feature | Signature | Members (apps) | Representative |`, at most `TOP` rows, then `"<n> buckets in all; buckets.json lists every one with its members."`. `main` writes `buckets.json` as `{"subject", "method_version", "buckets": [...]}` beside `REPORT.md`, with the method version read from `/METHOD` if present, else `null` (Ruling to record: the report container may not mount METHOD; check `compose.yml` and mount it read-only if not).
 
 - [ ] **Step 1: Write the failing tests:** `test_buckets_section_ranked` (two buckets → rows in score order, the documented one marked `(documented)` in its Type cell); `test_buckets_none` (no bucketable lines → `None.` under the heading); `test_buckets_json_written` (call a new `write_buckets(path, subject, buckets, version)` → the file parses, has the keys, and an empty list when there are none).
@@ -88,6 +91,30 @@ From `compat/postgres`: `docker compose -p buckets run --rm --no-deps oracle pyt
 - [ ] **Step 3: Implement.**
 - [ ] **Step 4: Run** `tests/test_buckets.py tests/test_report.py`. Expected: pass.
 - [ ] **Step 5: Commit** `compat: buckets in REPORT.md and buckets.json`.
+
+### Task 2b: The summary
+
+**Files:**
+- Modify: `compat/postgres/recipe/oracle/compat/report.py` (new `summary()`, `render_report` opens with `## Summary`)
+- Test: `compat/postgres/recipe/oracle/tests/test_report.py`
+
+**Interfaces:**
+- Produces:
+  ```python
+  def summary(v, outcomes: list, weights: dict, all_refs: set, buckets: list) -> dict
+  # {"score": float, "lost": float,                      # lost == 1 - score when anything is tested
+  #  "lost_by_group": [{"group", "lost"}],                # group = ref before "/", lost desc then group
+  #  "top_failing": [{"feature", "lost", "reason"}],      # ten, lost desc then feature
+  #  "issues": {"buckets", "statements", "by_type": {type: {"buckets", "statements"}},
+  #             "app_hit", "documented"},
+  #  "unscored": {"buckets", "statements", "largest": [{"feature", "type", "signature", "statements"}]}}  # five
+  ```
+  Consumed by the report PDFs' `report.json` (compat-results plan Task 1) as its `summary` key.
+- [ ] **Step 1: Failing tests:** `test_summary_lost_adds_up` (fixture with three failing features of known weights → `lost_by_group` sums to `1 - score`, ordered); `test_summary_counts_match_buckets` (`issues.statements` = sum of members; `by_type` sums to `issues`); `test_summary_unscored` (two not-scored buckets → counted, largest ordered by statements); `test_summary_section_first` (`## Summary` precedes `## Score`); `test_summary_empty` (no tested features → lost 0, empty lists).
+- [ ] **Step 2: Run to see them fail.**
+- [ ] **Step 3: Implement.**
+- [ ] **Step 4: Run** `tests/test_buckets.py tests/test_report.py` → pass.
+- [ ] **Step 5: Commit** `compat: a computed summary opens the report`.
 
 ### Task 3: Method text
 
@@ -101,6 +128,6 @@ From `compat/postgres`: `docker compose -p buckets run --rm --no-deps oracle pyt
 ### Task 4: Buckets for each subject (private)
 
 - [ ] **Step 1:** Run `oracle report` for pg_duckdb.release, doltgres.release and yugabyte.release on their method 1.1 ledgers, into the private results checkout, on a feature branch.
-- [ ] **Step 2:** Check per subject: bucketed lines = sum of members; no bucket keyed `unattributed` holds more than 5% of lines (if one does, report it to the user before going on: it means blame is too coarse).
+- [ ] **Step 2:** Check per subject: bucketed lines = sum of members; report the not-scored share (buckets and statements) to the user beside the scores.
 - [ ] **Step 3:** Write the top 20 buckets per subject into the private `postgres/method-1.1.md`, beside the knock-on before/after table.
 - [ ] **Step 4:** Open the private PR, push the temper branch, and tell the user both are ready.
