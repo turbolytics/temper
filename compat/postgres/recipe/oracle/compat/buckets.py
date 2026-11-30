@@ -6,6 +6,7 @@ for crashes and silent wrong answers, whose signatures don't name a cause, a
 feature (docs/superpowers/specs/2026-11-29-compat-buckets-design.md).
 Score = severity x impact. Nothing here runs SQL or reads a database.
 """
+import hashlib
 import re
 
 from compat.replay import REFUSED
@@ -149,5 +150,6 @@ def build(lines: list, passed: set, failed: set, weights: dict) -> list:
     out.sort(key=lambda b: (-b["score"], -b["app_members"], -b["members"], b["_key"]))
     for rank, b in enumerate(out, 1):
         b["rank"] = rank
-        del b["_key"]
+        # A stable name for the bucket that a review file can point at.
+        b["id"] = hashlib.sha256(b.pop("_key").encode()).hexdigest()[:10]
     return out

@@ -163,15 +163,82 @@ def write_buckets(path: Path, subject: str, bs: list, version: str | None) -> No
     Path(path).write_text(json.dumps({"subject": subject, "method_version": version, "buckets": bs}, indent=1) + "\n")
 
 
+def method_info(path: Path = Path("/METHOD")) -> dict:
+    """METHOD's key: value lines, or {} when it isn't mounted."""
+    try:
+        text = Path(path).read_text()
+    except OSError:
+        return {}
+    out = {}
+    for line in text.splitlines():
+        if line and not line.startswith("#") and ":" in line:
+            k, v = line.split(":", 1)
+            out[k.strip()] = v.strip()
+    return out
+
+
 def method_version(path: Path = Path("/METHOD")) -> str | None:
     """The method version from METHOD, or None when it isn't mounted."""
+    return method_info(path).get("version")
+
+
+APP_NAMES = {"django": "Django", "psycopg": "psycopg", "pgdump": "pg_dump"}
+
+
+def _apps(outcomes: list) -> list:
+    """Each application's statements the subject ran, and the share that match."""
+    per_app = defaultdict(lambda: [0, 0])
+    for o in outcomes:
+        if o["file"].startswith("app:") and o["outcome"] not in ("noise", "postgres_executed"):
+            per_app[o["file"][4:]][1] += 1
+            if o["outcome"] in PROVING:
+                per_app[o["file"][4:]][0] += 1
+    return [{"id": f"app:{a}", "name": APP_NAMES.get(a, a), "share": m / n, "statements": n}
+            for a, (m, n) in sorted(per_app.items())]
+
+
+def pins_from_compose(subject: str, path: Path = Path("/compose.yml")) -> list:
+    """The product's and PostgreSQL's images, digests included, from compose.yml."""
+    from compat.db import SUBJECTS
+    from compat.subjects import SUBJECTS as META
+    import yaml
     try:
-        for line in Path(path).read_text().splitlines():
-            if line.startswith("version:"):
-                return line.split(":", 1)[1].strip()
+        services = (yaml.safe_load(Path(path).read_text()) or {}).get("services") or {}
     except OSError:
-        return None
-    return None
+        return []
+    s = SUBJECTS[subject]
+    out = []
+    for name, host in ((META[subject]["product"], s.host_b), ("PostgreSQL", s.host_a)):
+        image = (services.get(host) or {}).get("image")
+        if image and image not in {p["image"] for p in out}:
+            out.append({"name": name, "image": image})
+    return out
+
+
+def report_data(subject: str, v, outcomes: list, weights: dict, all_refs: set, method: dict, pins: list) -> dict:
+    """The report's numbers as data, for the report PDFs (report.json)."""
+    from compat import scope
+    from compat.subjects import SUBJECTS as META
+    tested, claimed, weighted = coverage(v, weights, all_refs)
+    bs = buckets.build(outcomes, v.passed, set(v.failed), weights)
+    num = lambda k: int(method[k]) if method.get(k, "").isdigit() else None
+    return {
+        "subject": subject,
+        "method": {"version": method.get("version"), "date": method.get("date")},
+        "postgres_version": META.get(subject, {}).get("postgres"),
+        "score": score(v, weights, all_refs),
+        "coverage": {"tested": tested, "claimed": claimed, "weighted": weighted},
+        "counts": dict(sorted(Counter(o["outcome"] for o in outcomes).items())),
+        "crashes": [{"file": o["file"], "line": o["line"], "sql": _shown(o), "reason": o.get("reason") or ""}
+                    for o in outcomes if o["outcome"] == "crash"],
+        "apps": _apps(outcomes),
+        "scope": [{"members": ", ".join(e["members"]), "why": e["why"], "cite": e["cite"]}
+                  for e in scope.load(subject)],
+        "pins": pins,
+        "control": {"statements": num("control_statements"), "matched": num("control_matched"),
+                    "noise": num("control_noise")},
+        "summary": summary(v, outcomes, weights, all_refs, bs),
+    }
 
 
 TOP_FAILING, LARGEST_UNSCORED = 10, 5
@@ -391,7 +458,9 @@ def main(argv) -> int:
     (out / "REPORT.md").write_text(render_report(subject, v, outcomes, weights, all_refs))
     write_buckets(out / "buckets.json", subject, buckets.build(outcomes, v.passed, set(v.failed), weights),
                   method_version())
-    print(f"wrote {out / 'REPORT.md'} and buckets.json")
+    (out / "report.json").write_text(json.dumps(
+        report_data(subject, v, outcomes, weights, all_refs, method_info(), pins_from_compose(subject)), indent=1) + "\n")
+    print(f"wrote {out / 'REPORT.md'}, buckets.json and report.json")
     return 0
 
 

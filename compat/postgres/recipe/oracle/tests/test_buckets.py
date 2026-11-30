@@ -195,3 +195,15 @@ def test_feature_ties_break_by_name():
          L("refused", b=err("0A000", "nope"), refs=["sql.function/a"], line=2)]
     [bk] = build(m, set(), set(), {})
     assert bk["feature"] == "sql.function/a"
+
+
+def test_bucket_ids_are_stable():
+    lines = _mixed()
+    a = build(lines, set(), set(), {})
+    b = build(list(reversed(lines)), set(), set(), {})
+    assert [x["id"] for x in a] == [x["id"] for x in b]
+    assert len({x["id"] for x in a}) == len(a)
+    assert all(len(x["id"]) == 10 and int(x["id"], 16) >= 0 for x in a)
+    one = build([L("differs", refs=["sql.function/abs"])], set(), set(), {})[0]["id"]
+    assert one == build([L("differs", refs=["sql.function/abs"], line=9)], set(), set(), {})[0]["id"]
+    assert one != build([L("differs", refs=["sql.function/ln"])], set(), set(), {})[0]["id"]
