@@ -3,7 +3,7 @@
 TEMPER  := go run ./cmd/temper
 EXAMPLE := examples/inventory
 
-.PHONY: test evidence matrix check-matrix example example-matrix compat-postgres check-compat-postgres confirm-compat-postgrescorrectness-clickhouse check-correctness-clickhouse site serve-site refresh-projects findings-check og-image
+.PHONY: test evidence matrix check-matrix example example-matrix compat-postgres check-compat-postgres confirm-compat-postgres publish-compat-report correctness-clickhouse check-correctness-clickhouse site serve-site refresh-projects findings-check og-image
 
 test:
 	go vet ./...
@@ -70,6 +70,13 @@ confirm-compat-postgres:
 		$(CONFIRM) down --volumes; \
 	done; \
 	$(CONFIRM) run --rm --no-deps -v $(abspath $(RESULTS))/postgres:/results oracle confirm $(SUBJECT) --tally /results/reports/$(SUBJECT)
+
+# Publish one product's report: its review.yml must say status: published.
+# Withheld findings stay out of every file. Commit the snapshot in a PR.
+#   make publish-compat-report SUBJECT=pg_duckdb.release RESULTS=../compat-results
+publish-compat-report:
+	@test -n "$(RESULTS)" -a -n "$(SUBJECT)" || { echo "set SUBJECT and RESULTS"; exit 2; }
+	go run ./site -publish-report $(abspath $(RESULTS))/postgres/reports/$(SUBJECT) -out site/reports/postgres-17/$(SUBJECT)
 
 # Without RESULTS, only the declarations are checked (CI has no results).
 check-compat-postgres:
