@@ -1,7 +1,7 @@
 # The compatibility method's version. Bump it when a change alters what a
 # result means: an outcome, a verdict rule or the score. Results cite it.
 version: 1.1
-date: 2026-11-29
+date: 2026-11-30
 # The harness against PostgreSQL itself (postgres.reference), recorded from
 # this version's run: every corpus statement, how many matched, and how many
 # the two PostgreSQL servers disagreed on (noise). Any other count is a

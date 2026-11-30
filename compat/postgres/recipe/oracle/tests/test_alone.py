@@ -391,3 +391,22 @@ def test_setup_skips_a_write_that_refers_to_an_older_incarnation():
              line(5, "CREATE TABLE t (a int)", creates=["public.t"]),
              line(6, "SELECT 1", uses=["role:r"], reads=["public.t"])]
     assert sqls(setup_for(5, lines, stmts(lines), [False] * 6)) == ["CREATE ROLE r", "CREATE TABLE t (a int)"]
+
+
+def test_a_proven_write_records_why_and_is_not_checked_again(tmp_path, monkeypatch):
+    _proof(monkeypatch, {1})
+    files, path = _ledger(tmp_path, [_writer(1, "postgres_executed"), _reader(2)])
+    ran = []
+
+    def run(subject, setup, target, *a, **k):
+        ran.append(target.line)
+        return MATCHES_ALONE
+
+    monkeypatch.setattr(alone, "run_alone", run)
+    alone.check("s", files, tmp_path)
+    out = [json.loads(l) for l in path.read_text().splitlines()]
+    assert out[0]["isolated"]["result"] == "root"
+    assert "stored different rows" in out[0]["isolated"]["why"]
+    ran.clear()
+    alone.check("s", files, tmp_path)  # a resumed run
+    assert ran == []

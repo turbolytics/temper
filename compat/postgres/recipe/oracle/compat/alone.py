@@ -500,6 +500,9 @@ def _count_write(line: dict, table: str) -> None:
     line["was"] = {"outcome": line["outcome"], "reason": line.get("reason")}
     line["outcome"] = "differs"
     line["reason"] = f"its output matched, but it stored different rows in {table}"
+    # The proof is this write's isolated result: a resumed run leaves it be.
+    line["isolated"] = {"result": "root", "setup": 0, "copied": [],
+                        "why": f"stored different rows in {table} than PostgreSQL, proven by replaying the writes"}
 
 
 def _blame(line: dict, root: dict, via: list) -> None:

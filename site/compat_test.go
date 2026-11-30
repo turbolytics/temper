@@ -200,7 +200,7 @@ func TestMethodPageVersionRulesAndSkew(t *testing.T) {
 	out := build(t, false)
 	page := html.UnescapeString(read(t, filepath.Join(out, "compatibility", "method", "index.html")))
 	for _, want := range []string{
-		"Method version 1.1", "2026-11-29",
+		"Method version 1.1", "2026-11-30",
 		"we share them with the product's maintainers", "only with the vendor's approval",
 		"Django and psycopg make up 99.4% of the logged statements", "JDBC", "node-postgres",
 	} {
@@ -224,7 +224,7 @@ func TestMethodPageVersionRulesAndSkew(t *testing.T) {
 	if err := json.Unmarshal([]byte(read(t, filepath.Join(out, "compatibility", "postgres-17", "inventory.json"))), &doc); err != nil {
 		t.Fatal(err)
 	}
-	if doc.MethodVersion != "1.1" || doc.MethodDate != "2026-11-29" {
+	if doc.MethodVersion != "1.1" || doc.MethodDate != "2026-11-30" {
 		t.Errorf("inventory.json method = %q %q", doc.MethodVersion, doc.MethodDate)
 	}
 }
