@@ -74,12 +74,7 @@ def _cell(s, n=120):
     return s if len(s) <= n else s[: n - 1] + "…"
 
 
-def _answer(r):
-    if not r:
-        return "(none)"
-    if r.get("sqlstate"):
-        return f"ERROR {r['sqlstate']}: {r.get('error') or ''}"
-    return json.dumps(r.get("rows"))
+_answer = buckets.answer
 
 
 TYPE_ONLY = "different column types, same values"

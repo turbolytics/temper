@@ -7,6 +7,7 @@ feature (docs/superpowers/specs/2026-11-29-compat-buckets-design.md).
 Score = severity x impact. Nothing here runs SQL or reads a database.
 """
 import hashlib
+import json
 import re
 
 from compat.replay import REFUSED
@@ -49,6 +50,15 @@ def normalize(message: str | None) -> str:
     m = re.sub(r"'[^']*'", "'<s>'", m)
     m = re.sub(r"\d+", "<n>", m)
     return " ".join(m.split())
+
+
+def answer(r: dict | None) -> str:
+    """One side's answer as text: its rows, or its error."""
+    if not r:
+        return "(none)"
+    if r.get("sqlstate"):
+        return f"ERROR {r['sqlstate']}: {r.get('error') or ''}"
+    return json.dumps(r.get("rows"))
 
 
 def _types(side: dict) -> str:
@@ -113,6 +123,13 @@ def _setup(m: dict) -> float:
     return iso["setup"] if isinstance(iso, dict) and "setup" in iso else float("inf")
 
 
+def _answers(rep: dict, k: str) -> dict:
+    a, b = rep.get("a") or {}, rep.get("b") or {}
+    if k == "type":  # the rows match; the types are the difference
+        return {"postgres": f"{answer(a)} ({_types(a)})", "product": f"{answer(b)} ({_types(b)})"}
+    return {"postgres": answer(a), "product": answer(b)}
+
+
 def build(lines: list, passed: set, failed: set, weights: dict) -> list:
     """Every bucketed line in exactly one bucket, ranked."""
     groups = {}
@@ -143,7 +160,8 @@ def build(lines: list, passed: set, failed: set, weights: dict) -> list:
             "scored": any(scored(f, failed) for f in features), "signature": sig,
             "members": len(members),
             "app_members": sum(1 for m in members if str(m.get("file", "")).startswith("app:")),
-            "representative": {"file": rep.get("file"), "line": rep.get("line"), "sql": rep.get("sql")},
+            "representative": {"file": rep.get("file"), "line": rep.get("line"), "sql": rep.get("sql"),
+                               **_answers(rep, k)},
             "locations": [f"{m.get('file')}:{m.get('line')}" for m in members],
             "_key": "\x1f".join([k, str(documented), feat if k in BY_FEATURE else "", sig]),
         })
