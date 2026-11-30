@@ -54,3 +54,35 @@ Every statement ends with one of 11 outcomes. Crashes and silent wrong answers a
 | Blocked | An earlier difference prevents a fair test. Examples are an aborted transaction, a table only one side has, or a table an earlier statement changed differently on your product. A different answer becomes Blocked this last way only when it matches PostgreSQL run alone, with PostgreSQL's rows copied in, and an earlier statement it depends on is shown to differ. That statement counts instead. A write can report the same result as PostgreSQL and still store different rows; the harness finds it by replaying the writes one at a time, and it counts as a different answer. |
 | Row order | The same rows in a different order, where `ORDER BY` leaves ties. |
 | Noise | PostgreSQL disagreed with itself. |
+
+## Buckets and bug score
+
+Every difference that counts lands in exactly one bucket. Wrong errors,
+different types and refusals group by their signature (the error codes and a
+normalized message, or the column types that differ), so one cause is one
+bucket across every feature it touches. Crashes and silent wrong answers,
+whose messages don't name a cause, group by signature and feature. A
+statement whose features all pass elsewhere takes its most specific feature
+(function, then type, operator, syntax, command).
+
+| Type | Rule | Severity |
+|---|---|---|
+| Crash | the server process stopped | 5 |
+| Silent wrong answer | both sides answered without an error, and the values differ | 4 |
+| Wrong error | one side errored (not a refusal), or the error codes differ | 3 |
+| Different type | the same values with different column types | 2 |
+| Refused | the product says it doesn't support the statement | 1 |
+
+| Impact | Rule | Value |
+|---|---|---|
+| Applications hit it | a statement in the bucket comes from application traffic, or the feature's weight is at least 0.1 | 10 |
+| Applications use the feature | the feature's weight is above the 0.01 floor | 5 |
+| No application uses it | otherwise | 1 |
+
+The bug score is severity × impact, from 1 to 50. Buckets rank by score, then
+by statements from application traffic, then by statements. Each bucket says
+whether the score sees it: the score asks whether each feature works at least
+once, so a difference in a statement whose features all pass elsewhere
+doesn't move it. The report opens with a summary of both: the score lost by
+feature group, and the buckets the score doesn't see. `buckets.json` beside
+the report lists every bucket with its statements.

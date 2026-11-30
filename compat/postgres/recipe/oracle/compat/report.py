@@ -14,6 +14,7 @@ import sys
 from collections import Counter, defaultdict
 from pathlib import Path
 
+from compat import buckets
 from compat.verdict import FAILING, PROVING, decide, load_outcomes
 
 FLOOR = 0.01
@@ -136,10 +137,113 @@ def _root_causes(outcomes: list) -> list:
     return L
 
 
+TYPE_LABEL = {"crash": "Crash", "silent": "Silent wrong answer", "wrong_error": "Wrong error",
+              "type": "Different type", "refused": "Refused"}
+
+
+def _buckets_section(bs: list) -> list:
+    L = ["## Buckets", "",
+         "Every difference that counts, grouped by cause and ranked by score: severity × impact. Severity: crash 5, "
+         "silent wrong answer 4, wrong error 3, different type 2, refused 1. Impact: 10 when application traffic "
+         "hits it, 5 when an application uses the feature, 1 otherwise.", ""]
+    if not bs:
+        return L + ["None.", ""]
+    L += ["| Rank | Score | Type | Impact | Feature | Signature | Members (apps) | Representative |",
+          "|---|---|---|---|---|---|---|---|"]
+    for b in bs[:TOP]:
+        t = TYPE_LABEL[b["type"]] + (" (documented)" if b["documented"] else "")
+        r = b["representative"]
+        L.append(f"| {b['rank']} | {b['score']} | {t} | {b['impact']} | `{_cell(b['feature'], 60)}` | "
+                 f"{_cell(b['signature'], 80)} | {b['members']} ({b['app_members']}) | {r['file']}:{r['line']} |")
+    L += ["", f"{len(bs)} buckets in all; buckets.json lists every one with its members.", ""]
+    return L
+
+
+def write_buckets(path: Path, subject: str, bs: list, version: str | None) -> None:
+    Path(path).write_text(json.dumps({"subject": subject, "method_version": version, "buckets": bs}, indent=1) + "\n")
+
+
+def method_version(path: Path = Path("/METHOD")) -> str | None:
+    """The method version from METHOD, or None when it isn't mounted."""
+    try:
+        for line in Path(path).read_text().splitlines():
+            if line.startswith("version:"):
+                return line.split(":", 1)[1].strip()
+    except OSError:
+        return None
+    return None
+
+
+TOP_FAILING, LARGEST_UNSCORED = 10, 5
+
+
+def summary(v, outcomes: list, weights: dict, all_refs: set, bs: list) -> dict:
+    """The numbers that open the report: the score and what it lost, the
+    buckets by type, and the differences the score doesn't see."""
+    tested = _tested(v, all_refs)
+    total = sum(weight(weights, r) for r in tested)
+    lost = {r: weight(weights, r) / total for r in tested if r not in v.passed} if total else {}
+    groups = Counter()
+    for r, x in lost.items():
+        groups[r.split("/", 1)[0]] += x
+
+    def reason(r):
+        ex = (v.failed.get(r) or {}).get("example") or {}
+        return ex.get("reason") or (f"documented: {v.documented[r]}" if r in v.documented else "")
+
+    by_type = {}
+    for b in bs:
+        t = by_type.setdefault(b["type"], {"buckets": 0, "statements": 0})
+        t["buckets"] += 1
+        t["statements"] += b["members"]
+    unscored = [b for b in bs if not b["scored"]]
+    largest = sorted(unscored, key=lambda b: (-b["members"], b["rank"]))[:LARGEST_UNSCORED]
+    return {
+        "score": score(v, weights, all_refs), "lost": sum(lost.values()),
+        "lost_by_group": [{"group": g, "lost": x} for g, x in sorted(groups.items(), key=lambda kv: (-kv[1], kv[0]))],
+        "top_failing": [{"feature": r, "lost": x, "reason": reason(r)}
+                        for r, x in sorted(lost.items(), key=lambda kv: (-kv[1], kv[0]))[:TOP_FAILING]],
+        "issues": {"buckets": len(bs), "statements": sum(b["members"] for b in bs),
+                   "by_type": {k: by_type[k] for k in sorted(by_type)},
+                   "app_hit": sum(1 for b in bs if b["app_members"]),
+                   "documented": sum(1 for b in bs if b["documented"])},
+        "unscored": {"buckets": len(unscored), "statements": sum(b["members"] for b in unscored),
+                     "largest": [{"feature": b["feature"], "type": b["type"], "signature": b["signature"],
+                                  "statements": b["members"]} for b in largest]},
+    }
+
+
+def _summary_section(s: dict) -> list:
+    pct = lambda x: f"{x * 100:.1f}%"
+    L = ["## Summary", "",
+         f"Score {pct(s['score'])}; the failing features cost {pct(s['lost'])}"
+         + (": " + ", ".join(f"{g['group']} {pct(g['lost'])}" for g in s["lost_by_group"]) if s["lost_by_group"] else "")
+         + ".", ""]
+    if s["top_failing"]:
+        L += ["| Failing feature | Score lost | Why |", "|---|---|---|"]
+        L += [f"| `{f['feature']}` | {pct(f['lost'])} | {_cell(f['reason'], 80)} |" for f in s["top_failing"]]
+        L.append("")
+    i = s["issues"]
+    types = ", ".join(f"{TYPE_LABEL[k].lower()} {t['buckets']} ({t['statements']} statements)" for k, t in i["by_type"].items())
+    L += [f"{i['buckets']} distinct issues from {i['statements']} statements" + (f": {types}" if types else "") + ". "
+          f"Application traffic hits {i['app_hit']}; the product documents {i['documented']}.", ""]
+    u = s["unscored"]
+    L += [f"{u['buckets']} issues ({u['statements']} statements) don't move the score: every feature they use passes "
+          "in another statement, and the score asks whether each feature works at least once.", ""]
+    if u["largest"]:
+        L += ["| Feature | Type | Signature | Statements |", "|---|---|---|---|"]
+        L += [f"| `{x['feature']}` | {TYPE_LABEL[x['type']]} | {_cell(x['signature'], 80)} | {x['statements']} |"
+              for x in u["largest"]]
+        L.append("")
+    return L
+
+
 def render_report(subject: str, v, outcomes: list, weights: dict, all_refs: set) -> str:
     L = [f"# {subject}: PostgreSQL compatibility", ""]
     counts = Counter(o["outcome"] for o in outcomes)
     L += ["Statements replayed: " + ", ".join(f"{k} {n}" for k, n in sorted(counts.items())), ""]
+    bs = buckets.build(outcomes, v.passed, set(v.failed), weights)
+    L += _summary_section(summary(v, outcomes, weights, all_refs, bs))
 
     L += ["## Crashes", ""]
     crashes = [o for o in outcomes if o["outcome"] == "crash"]
@@ -170,6 +274,7 @@ def render_report(subject: str, v, outcomes: list, weights: dict, all_refs: set)
     unattributed = [o for o in outcomes if _silent(o)]
     L += [f"Statements with a silent wrong answer, attributed or not: {len(unattributed)}.", ""]
     L += _root_causes(outcomes)
+    L += _buckets_section(bs)
 
     L += ["## Different result types", "",
           "Same values, but a different column type or name. Applications that read by type or name see the difference.", ""]
@@ -284,7 +389,9 @@ def main(argv) -> int:
     weights = json.loads(wpath.read_text()) if wpath.exists() else {}
     out.mkdir(parents=True, exist_ok=True)
     (out / "REPORT.md").write_text(render_report(subject, v, outcomes, weights, all_refs))
-    print(f"wrote {out / 'REPORT.md'}")
+    write_buckets(out / "buckets.json", subject, buckets.build(outcomes, v.passed, set(v.failed), weights),
+                  method_version())
+    print(f"wrote {out / 'REPORT.md'} and buckets.json")
     return 0
 
 

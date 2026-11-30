@@ -62,7 +62,7 @@ def test_type_only_differences_are_not_silent_wrong_answers():
     outs[0]["reason"] = "different column types, same values"
     v = decide(outs, {"sql.function/array_length"})
     text = render_report("s", v, outs, {}, {"sql.function/array_length"})
-    silent = text[text.index("## Silent wrong answers"):text.index("## Different result types")]
+    silent = text.split("## Silent wrong answers", 1)[1].split("\n## ", 1)[0]
     assert "array_length" not in silent
     assert "## Different result types" in text and "array_length" in text[text.index("## Different result types"):]
 
@@ -135,3 +135,109 @@ def test_root_on_a_shared_line_shows_its_own_statement():
     section = text.split("## Root causes", 1)[1].split("\n## ", 1)[0]
     row = next(l for l in section.splitlines() if l.startswith("| regress:x:5 |"))
     assert "INSERT INTO t VALUES (1)" in row and "| differs |" in row
+
+
+# --- Buckets ---
+
+def _section(text, name):
+    return text.split(f"## {name}", 1)[1].split("\n## ", 1)[0]
+
+
+def test_buckets_section_ranked():
+    crash = o(["sql.function/abs"], "crash", sql="SELECT abs(1)")
+    crash["b"] = {"sqlstate": None, "error": "server closed the connection", "rows": None, "cols": None}
+    doc = o(["sql.function/abs"], "documented", sql="DECLARE c CURSOR", b_err="0A000", rule="no-cursors")
+    outs = [doc, crash]
+    text = render_report("s", decide(outs), outs, {}, set())
+    rows = [l for l in _section(text, "Buckets").splitlines() if l.startswith("| 1 |") or l.startswith("| 2 |")]
+    assert rows[0].startswith("| 1 | 5 | Crash |")
+    assert "Refused (documented)" in rows[1]
+    assert "2 buckets in all; buckets.json lists every one with its members." in text
+
+
+def test_buckets_none():
+    text = render_report("s", decide([]), [], {}, set())
+    assert "\nNone.\n" in _section(text, "Buckets")
+
+
+def test_buckets_json_written(tmp_path):
+    import json
+    from compat.report import write_buckets
+    p = tmp_path / "buckets.json"
+    write_buckets(p, "s", [{"rank": 1, "feature": "f"}], "1.1")
+    d = json.loads(p.read_text())
+    assert d == {"subject": "s", "method_version": "1.1", "buckets": [{"rank": 1, "feature": "f"}]}
+    write_buckets(p, "s", [], None)
+    assert json.loads(p.read_text())["buckets"] == []
+
+
+def test_method_version_from_file(tmp_path):
+    from compat.report import method_version
+    m = tmp_path / "METHOD"
+    m.write_text("# comment\nversion: 1.1\ndate: 2026-11-30\n")
+    assert method_version(m) == "1.1"
+    assert method_version(tmp_path / "missing") is None
+
+
+# --- Summary ---
+
+def _sum_fixture():
+    a, b, c = "sql.function/a", "sql.function/b", "sql.type/c"
+    outs = [o([a], "match"), o([b], "differs", b_rows=[["2"]]), o([c], "differs", b_rows=[["2"]]),
+            o([a], "differs", sql="SELECT a(2)", b_rows=[["9"]]), o([a], "differs", sql="SELECT a(3)", b_rows=[["9"]])]
+    outs[1]["reason"] = "different rows"
+    for i, x in enumerate(outs):
+        x["line"] = i + 1
+    refs = {a, b, c}
+    weights = {a: 0.5, b: 0.3, c: 0.2}
+    v = decide(outs, refs)
+    from compat import buckets
+    bs = buckets.build(outs, v.passed, set(v.failed), weights)
+    return v, outs, weights, refs, bs
+
+
+def test_summary_lost_adds_up():
+    from compat.report import summary
+    v, outs, weights, refs, bs = _sum_fixture()
+    s = summary(v, outs, weights, refs, bs)
+    assert abs(s["score"] - 0.5) < 1e-9 and abs(s["lost"] - 0.5) < 1e-9
+    assert [(g["group"], round(g["lost"], 9)) for g in s["lost_by_group"]] == [("sql.function", 0.3), ("sql.type", 0.2)]
+    assert abs(sum(g["lost"] for g in s["lost_by_group"]) - (1 - s["score"])) < 1e-9
+    assert [f["feature"] for f in s["top_failing"]] == ["sql.function/b", "sql.type/c"]
+    assert s["top_failing"][0]["reason"] == "different rows"
+
+
+def test_summary_counts_match_buckets():
+    from compat.report import summary
+    v, outs, weights, refs, bs = _sum_fixture()
+    s = summary(v, outs, weights, refs, bs)
+    assert s["issues"]["buckets"] == len(bs)
+    assert s["issues"]["statements"] == sum(b["members"] for b in bs) == 4
+    assert sum(t["statements"] for t in s["issues"]["by_type"].values()) == 4
+    assert sum(t["buckets"] for t in s["issues"]["by_type"].values()) == len(bs)
+    assert s["issues"]["app_hit"] == 0 and s["issues"]["documented"] == 0
+
+
+def test_summary_unscored():
+    from compat.report import summary
+    v, outs, weights, refs, bs = _sum_fixture()
+    s = summary(v, outs, weights, refs, bs)
+    # sql.function/a passes (a match proves it), so its two differences don't move the score.
+    assert s["unscored"]["buckets"] == 1 and s["unscored"]["statements"] == 2
+    assert s["unscored"]["largest"][0] == {"feature": "sql.function/a", "type": "silent",
+                                          "signature": "rows differ", "statements": 2}
+
+
+def test_summary_section_first():
+    v, outs, weights, refs, bs = _sum_fixture()
+    text = render_report("s", v, outs, weights, refs)
+    assert text.index("## Summary") < text.index("## Crashes") < text.index("## Score")
+    section = text.split("## Summary", 1)[1].split("\n## ", 1)[0]
+    assert "50.0%" in section and "sql.function" in section and "don't move the score" in section
+
+
+def test_summary_empty():
+    from compat.report import summary
+    s = summary(decide([]), [], {}, set(), [])
+    assert s["lost"] == 0 and s["lost_by_group"] == [] and s["top_failing"] == []
+    assert s["issues"]["buckets"] == 0 and s["unscored"]["largest"] == []
