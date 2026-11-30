@@ -98,6 +98,15 @@ type home struct {
 	Stars                               string // combined GitHub stars, formatted
 	HasOurs                             bool   // the findings include a Turbolytics project
 	IssueStatus, PRStatus, ReportStatus []count
+	Featured                            []item // the findings the home page shows, in featured order
+}
+
+// featured lists the findings the home page shows, by URL. A URL that is not
+// in findings.csv shows nothing.
+var featured = []string{
+	"https://github.com/ClickHouse/ClickHouse/issues/135840",
+	"https://github.com/risingwavelabs/risingwave/issues/28175",
+	"https://github.com/dolthub/doltgresql/issues/3617",
 }
 
 type count struct {
@@ -183,7 +192,7 @@ func Build(opts Options) error {
 		path, tmpl, title, rel, url, description string
 	}{
 		{"index.html", "index.html", "Temper by Turbolytics", "./", "",
-			"Temper is a framework for guiding LLMs to build resilient, bug-free software. Declare what your system must do. Temper fails the build when a promise has no proof."},
+			"Independent correctness and compatibility reports for databases and streaming systems. We test what your documentation promises, under real failures, and give you a reproduction for every bug."},
 		{"findings/index.html", "findings.html", "Findings · Temper by Turbolytics", "../", "findings/",
 			fmt.Sprintf("Bugs Temper helped find in %d open-source projects with %s GitHub stars. Each finding links to the issue, the fix and a Temper matrix.", h.Projects, h.Stars)},
 		{"tutorial/index.html", "tutorial.html", "Design with Temper · Temper by Turbolytics", "../", "tutorial/",
@@ -372,6 +381,15 @@ func summarize(projects []project) home {
 		}
 	}
 	h.Stars = stars(total)
+	for _, u := range featured {
+		for _, p := range projects {
+			for _, it := range p.Items {
+				if it.URL == u && it.Item <= 1 {
+					h.Featured = append(h.Featured, it)
+				}
+			}
+		}
+	}
 	for _, s := range []string{"fixed", "confirmed", "reported", "not-a-bug", "duplicate", "declined"} {
 		if issues[s] > 0 {
 			h.IssueStatus = append(h.IssueStatus, count{s, issues[s]})

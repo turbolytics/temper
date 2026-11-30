@@ -1,72 +1,62 @@
 {{define "content"}}
 <section class="hero">
-<p class="eyebrow">Continuous verification for LLM-built software</p>
-<h1>Every promise, proven.</h1>
-<p class="lead">Declare what your system must do. Temper fails the build when a promise has no proof.</p>
-<p>Software development is moving to LLMs. Temper is a framework for guiding LLMs to build resilient, bug-free software.</p>
-<p>People specify the functional surface area of the system and its invariants: what it must do, and what it must never do.</p>
-<p>Temper associates each test with the functionality it proves. It builds a coverage report from those links. People and CI use the report to audit systems that LLMs generate.</p>
-<p class="small">Temper works with Go and Python (pytest).</p>
+<p class="eyebrow">Independent verification for data systems</p>
+<h1>We find the bugs in your data system before your customers do.</h1>
+<p class="lead">We test what your documentation promises, on real servers, under real failures. You get a report of what held and what broke, with a reproduction for every bug.</p>
+<p class="contact-ways"><a class="button" data-ph="home-call" href="{{.Base}}contact/">Book a call</a> <a class="button quiet" data-ph="home-findings" href="{{.Base}}findings/">See our findings</a></p>
 </section>
 
 <section>
-<h2>Install</h2>
-<pre><code>brew install turbolytics/tap/temper</code></pre>
-<p>Or <code>go install github.com/turbolytics/temper/cmd/temper@latest</code>. For Python, <code>pip install temper-python</code>.</p>
-</section>
-
-<section>
-<h2>In 30 seconds</h2>
-<p>Declare what the system does in <code>temper/features.yml</code>:</p>
-<pre><code>features:
-  - id: cart.total
-    description: Totals a cart, applying the best discount.
-    requires: [unit]
-  - id: cart.checkout
-    description: Charges the card and empties the cart.
-    requires: [unit]</code></pre>
-<p>Each test states what it proves:</p>
-<pre><code>func TestTotal(t *testing.T) {
-    <span class="hl">temper.Covers(t, "cart.total") // this test proves cart.total</span>
-    if got := Total([]int{250, 100}); got != 350 {
-        t.Fatalf("Total = %d, want 350", got)
-    }
-}</code></pre>
-<p>Run the tests through Temper, then build the matrix:</p>
-<pre><code>temper run --level unit -- go test ./...
-temper matrix --all-levels</code></pre>
-<pre><code>temper/features.yml: cart.checkout is missing at unit
-summary: 1 covered, 0 exempt, 0 failing, 1 missing, 0 unenforced</code></pre>
-<p><code>cart.checkout</code> has no passing test, so the build fails. A skipped test does not count.</p>
-<p>Next, follow the <a href="{{.Base}}tutorial/">tutorial</a>, which designs Temper itself with Temper. The <a href="https://github.com/turbolytics/temper#readme">README</a> covers setup, and the <a href="https://github.com/turbolytics/temper/blob/main/SPEC.md">specification</a> has every rule.</p>
-</section>
-
-<section>
-<h2>Compatibility reports</h2>
-<p>Many databases and streaming systems sell on a claim such as "Postgres-compatible" or "Kafka-compatible". A compatibility report tests that claim against the real system, feature by feature, and shows what matches, what doesn't, and what the product documents as different.</p>
-<p>Each report includes:</p>
-<ul>
-<li>A matrix page with your branding, hosted independently and dated with the versions tested.</li>
-<li>A PDF for enterprise sales and security reviews.</li>
-<li>A badge for your README or docs that links to the live matrix.</li>
-<li>A rerun on every release of your product and of the system it is compatible with.</li>
-</ul>
-<p>Every report carries the line "Independently tested by Temper by Turbolytics". Failures stay visible, and you can add notes on documented differences.</p>
-<p>See <a href="{{.Base}}compatibility/method/">how a compatibility matrix works</a>, and the <a href="{{.Base}}compatibility/postgres-17/">PostgreSQL 17 feature inventory</a> it checks.</p>
-<p><a class="button" data-ph="cta-compatibility" href="{{.Base}}contact/">Ask about a compatibility report</a></p>
-</section>
-
-<section>
-<h2>Findings so far</h2>
-<p>Temper's findings span {{.Home.Projects}} open-source {{plural .Home.Projects "project" "projects"}} with {{.Home.Stars}} GitHub stars. We reported each bug to the project's maintainers.</p>
+<h2>Results so far</h2>
+<p>We have tested {{.Home.Projects}} open-source {{plural .Home.Projects "project" "projects"}} with {{.Home.Stars}} GitHub stars. We reported every bug to the project's maintainers.</p>
 <ul class="counts">
-<li>{{.Home.Issues}} issues:{{range $i, $c := .Home.IssueStatus}}{{if $i}},{{end}} {{$c.N}} {{$c.Status}}{{end}}</li>
+<li>{{.Home.Issues}} {{plural .Home.Issues "bug report" "bug reports"}}:{{range $i, $c := .Home.IssueStatus}}{{if $i}},{{end}} {{$c.N}} {{$c.Status}}{{end}}</li>
 <li>{{.Home.PRs}} pull requests:{{range $i, $c := .Home.PRStatus}}{{if $i}},{{end}} {{$c.N}} {{$c.Status}}{{end}}</li>
 {{if .Home.Reports}}<li>{{.Home.Reports}} {{plural .Home.Reports "report" "reports"}}:{{range $i, $c := .Home.ReportStatus}}{{if $i}},{{end}} {{$c.N}} {{$c.Status}}{{end}}</li>{{end}}
 </ul>
+{{if .Home.Featured}}<div class="studies">
+{{range .Home.Featured}}<article class="study">
+<h3><a data-ph="home-finding" href="{{.URL}}">{{.Repo}}</a> <span class="status status-{{.Status}}">{{.Status}}</span></h3>
+<p>{{.Summary}}</p>
+</article>
+{{end}}</div>{{end}}
 <p><a href="{{.Base}}findings/">See every finding</a>.</p>
 {{range .CaseStudies}}<p class="case-link">Case study: <a href="{{$.Base}}case-studies/{{.Slug}}/">{{.Title}}</a></p>
 {{end}}
+</section>
+
+<section>
+<h2>What you get</h2>
+<div class="studies">
+<article class="study">
+<h3>Correctness report</h3>
+<p>Your documentation promises that writes are durable, reads are consistent and replicas agree. We test each promise while servers crash, freeze and lose the network. You learn which promises held and which did not.</p>
+</article>
+<article class="study">
+<h3>Compatibility report</h3>
+<p>Your product claims to be "Postgres-compatible" or "Kafka-compatible". We run the real system beside yours, feature by feature. You learn every difference, ranked by how many users hit it. We rerun the report on every release.</p>
+</article>
+<article class="study">
+<h3>Critical bugs, with proof</h3>
+<p>Every bug comes with one command that reproduces it. Your engineers start from the failure, not from a description of it.</p>
+</article>
+</div>
+<p>See a <a href="{{.Base}}compatibility/">compatibility report</a>, or <a data-ph="cta-compatibility" href="{{.Base}}contact/">ask about one for your product</a>.</p>
+</section>
+
+<section>
+<h2>How we work with you</h2>
+<ol>
+<li>We list every operation your users rely on.</li>
+<li>We test a part of that list and send you what we find.</li>
+<li>You decide whether we test the rest.</li>
+<li>You get the full report, and a new one on every release.</li>
+</ol>
+</section>
+
+<section>
+<h2>Why an outside party</h2>
+<p>Your tests check what your team thought of. We check what your documentation says. Anyone can rerun our results, so nobody has to take our word, or yours.</p>
 </section>
 
 {{template "cta" .}}

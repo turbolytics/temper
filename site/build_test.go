@@ -336,7 +336,7 @@ func TestBreadthLeavesOutOurProjects(t *testing.T) {
 		t.Fatal(err)
 	}
 	home := read(t, filepath.Join(out, "index.html"))
-	if !strings.Contains(home, "span 2 open-source projects with 200 GitHub stars") {
+	if !strings.Contains(home, "tested 2 open-source projects with 200 GitHub stars") {
 		t.Errorf("home breadth line is wrong:\n%s", home)
 	}
 	page := read(t, filepath.Join(out, "findings/index.html"))
@@ -490,7 +490,7 @@ func TestContactOnEveryPage(t *testing.T) {
 	}
 	for _, p := range []string{"index.html", "findings/index.html"} {
 		page := read(t, filepath.Join(out, p))
-		if !strings.Contains(page, "Contact us to get onboarded to Temper") || !strings.Contains(page, `class="button"`) {
+		if !strings.Contains(page, "Tell us what your product promises") || !strings.Contains(page, `class="button"`) {
 			t.Errorf("%s has no call to action", p)
 		}
 	}
@@ -514,15 +514,14 @@ func TestContactPageListsOffers(t *testing.T) {
 }
 
 // Compatibility reports are featured on the home page, which links to the
-// Contact page, and the Contact page leads its vendor offers with them. Both
-// say what a report delivers and that it stays independent.
+// Contact page, and the Contact page leads its vendor offers with them. The
+// Contact page says what a report delivers and that it stays independent.
 func TestCompatibilityReportsAreFeatured(t *testing.T) {
 	temper.Covers(t, "site.compatibility_reports")
 	out := build(t, false)
 	home := read(t, filepath.Join(out, "index.html"))
 	contact := read(t, filepath.Join(out, "contact", "index.html"))
-	for _, want := range []string{"<h2>Compatibility reports</h2>", `href="./contact/"`, "Postgres-compatible",
-		"hosted", "PDF", "badge", "every release", "Independently tested by Temper by Turbolytics"} {
+	for _, want := range []string{"<h3>Compatibility report</h3>", `href="./contact/"`, `href="./compatibility/"`, "Postgres-compatible", "every release"} {
 		if !strings.Contains(home, want) {
 			t.Errorf("home page lacks %q", want)
 		}
@@ -711,5 +710,42 @@ func TestCaseStudiesAreLinkedFromNavAndFindings(t *testing.T) {
 	section = section[:strings.Index(section, "</section>")]
 	if !strings.Contains(section, `href="../case-studies/feldera/"`) {
 		t.Error("the findings page's Feldera section does not link its case study")
+	}
+}
+
+// The home page sells results: it leads with what a visitor gets, shows the
+// featured findings from findings.csv with their live status, and offers a
+// call. It never opens with the tool: no install command and no declaration
+// walkthrough.
+func TestHomeLeadsWithResults(t *testing.T) {
+	temper.Covers(t, "site.home")
+	rows := csvHeader +
+		"ClickHouse/ClickHouse,issue,135840,https://github.com/ClickHouse/ClickHouse/issues/135840,A stale read.,reported,,2026-11-30,,\n" +
+		"dolthub/doltgresql,issue,3617,https://github.com/dolthub/doltgresql/issues/3617,Lost writes.,fixed,,2026-11-18,,\n" +
+		"zeta/db,issue,1,https://github.com/zeta/db/issues/1,Not featured.,reported,,2026-11-18,,\n"
+	out := t.TempDir()
+	if err := Build(Options{Root: fakeRoot(t, rows, `{"posthog_key": "", "posthog_host": ""}`), Out: out}); err != nil {
+		t.Fatal(err)
+	}
+	home := read(t, filepath.Join(out, "index.html"))
+	for _, want := range []string{"before your customers do", "<h3>Correctness report</h3>", "<h3>Compatibility report</h3>",
+		`data-ph="home-call" href="./contact/"`, `data-ph="home-findings" href="./findings/"`,
+		`href="https://github.com/ClickHouse/ClickHouse/issues/135840">ClickHouse/ClickHouse</a> <span class="status status-reported">reported</span>`,
+		`<span class="status status-fixed">fixed</span>`, "A stale read.", "Lost writes."} {
+		if !strings.Contains(home, want) {
+			t.Errorf("home page lacks %q", want)
+		}
+	}
+	if a, b := strings.Index(home, "A stale read."), strings.Index(home, "Lost writes."); a > b {
+		t.Errorf("featured findings are out of order")
+	}
+	hero := home[strings.Index(home, `<section class="hero">`):strings.Index(home, "<h2>Results so far</h2>")]
+	for _, bad := range []string{"Not featured.", "brew install", "go install", "features.yml", "temper run", "LLM"} {
+		if strings.Contains(home, bad) {
+			t.Errorf("home page has %q", bad)
+		}
+	}
+	if strings.Contains(hero, "Temper") {
+		t.Errorf("the hero names the tool")
 	}
 }
