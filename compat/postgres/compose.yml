@@ -80,6 +80,7 @@ services:
       # Set COMPAT_LEDGER to a host folder (make compat-postgres puts it in the
       # results checkout) so the outcomes outlive the scenario's teardown.
       - ${COMPAT_LEDGER:-ledger}:/ledger
+      - ./METHOD:/METHOD:ro      # buckets.json records the method version
     environment: {PGPASSWORD: postgres}
     depends_on:
       reference: {condition: service_healthy}

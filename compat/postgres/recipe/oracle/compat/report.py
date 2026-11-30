@@ -14,6 +14,7 @@ import sys
 from collections import Counter, defaultdict
 from pathlib import Path
 
+from compat import buckets
 from compat.verdict import FAILING, PROVING, decide, load_outcomes
 
 FLOOR = 0.01
@@ -136,6 +137,43 @@ def _root_causes(outcomes: list) -> list:
     return L
 
 
+TYPE_LABEL = {"crash": "Crash", "silent": "Silent wrong answer", "wrong_error": "Wrong error",
+              "type": "Different type", "refused": "Refused"}
+
+
+def _buckets_section(bs: list) -> list:
+    L = ["## Buckets", "",
+         "Every difference that counts, grouped by cause and ranked by score: severity × impact. Severity: crash 5, "
+         "silent wrong answer 4, wrong error 3, different type 2, refused 1. Impact: 10 when application traffic "
+         "hits it, 5 when an application uses the feature, 1 otherwise.", ""]
+    if not bs:
+        return L + ["None.", ""]
+    L += ["| Rank | Score | Type | Impact | Feature | Signature | Members (apps) | Representative |",
+          "|---|---|---|---|---|---|---|---|"]
+    for b in bs[:TOP]:
+        t = TYPE_LABEL[b["type"]] + (" (documented)" if b["documented"] else "")
+        r = b["representative"]
+        L.append(f"| {b['rank']} | {b['score']} | {t} | {b['impact']} | `{_cell(b['feature'], 60)}` | "
+                 f"{_cell(b['signature'], 80)} | {b['members']} ({b['app_members']}) | {r['file']}:{r['line']} |")
+    L += ["", f"{len(bs)} buckets in all; buckets.json lists every one with its members.", ""]
+    return L
+
+
+def write_buckets(path: Path, subject: str, bs: list, version: str | None) -> None:
+    Path(path).write_text(json.dumps({"subject": subject, "method_version": version, "buckets": bs}, indent=1) + "\n")
+
+
+def method_version(path: Path = Path("/METHOD")) -> str | None:
+    """The method version from METHOD, or None when it isn't mounted."""
+    try:
+        for line in Path(path).read_text().splitlines():
+            if line.startswith("version:"):
+                return line.split(":", 1)[1].strip()
+    except OSError:
+        return None
+    return None
+
+
 def render_report(subject: str, v, outcomes: list, weights: dict, all_refs: set) -> str:
     L = [f"# {subject}: PostgreSQL compatibility", ""]
     counts = Counter(o["outcome"] for o in outcomes)
@@ -170,6 +208,7 @@ def render_report(subject: str, v, outcomes: list, weights: dict, all_refs: set)
     unattributed = [o for o in outcomes if _silent(o)]
     L += [f"Statements with a silent wrong answer, attributed or not: {len(unattributed)}.", ""]
     L += _root_causes(outcomes)
+    L += _buckets_section(buckets.build(outcomes, v.passed, set(v.failed), weights))
 
     L += ["## Different result types", "",
           "Same values, but a different column type or name. Applications that read by type or name see the difference.", ""]
@@ -284,7 +323,9 @@ def main(argv) -> int:
     weights = json.loads(wpath.read_text()) if wpath.exists() else {}
     out.mkdir(parents=True, exist_ok=True)
     (out / "REPORT.md").write_text(render_report(subject, v, outcomes, weights, all_refs))
-    print(f"wrote {out / 'REPORT.md'}")
+    write_buckets(out / "buckets.json", subject, buckets.build(outcomes, v.passed, set(v.failed), weights),
+                  method_version())
+    print(f"wrote {out / 'REPORT.md'} and buckets.json")
     return 0
 
 

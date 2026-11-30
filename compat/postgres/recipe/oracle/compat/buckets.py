@@ -46,7 +46,7 @@ def normalize(message: str | None) -> str:
 
 
 def _types(side: dict) -> str:
-    return ", ".join(t for _, t in side.get("cols") or [])
+    return ", ".join(str(t) for _, t in side.get("cols") or [])
 
 
 def signature(line: dict, k: str) -> str:

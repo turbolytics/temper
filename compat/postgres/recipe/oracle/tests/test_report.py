@@ -62,7 +62,7 @@ def test_type_only_differences_are_not_silent_wrong_answers():
     outs[0]["reason"] = "different column types, same values"
     v = decide(outs, {"sql.function/array_length"})
     text = render_report("s", v, outs, {}, {"sql.function/array_length"})
-    silent = text[text.index("## Silent wrong answers"):text.index("## Different result types")]
+    silent = text.split("## Silent wrong answers", 1)[1].split("\n## ", 1)[0]
     assert "array_length" not in silent
     assert "## Different result types" in text and "array_length" in text[text.index("## Different result types"):]
 
@@ -135,3 +135,45 @@ def test_root_on_a_shared_line_shows_its_own_statement():
     section = text.split("## Root causes", 1)[1].split("\n## ", 1)[0]
     row = next(l for l in section.splitlines() if l.startswith("| regress:x:5 |"))
     assert "INSERT INTO t VALUES (1)" in row and "| differs |" in row
+
+
+# --- Buckets ---
+
+def _section(text, name):
+    return text.split(f"## {name}", 1)[1].split("\n## ", 1)[0]
+
+
+def test_buckets_section_ranked():
+    crash = o(["sql.function/abs"], "crash", sql="SELECT abs(1)")
+    crash["b"] = {"sqlstate": None, "error": "server closed the connection", "rows": None, "cols": None}
+    doc = o(["sql.function/abs"], "documented", sql="DECLARE c CURSOR", b_err="0A000", rule="no-cursors")
+    outs = [doc, crash]
+    text = render_report("s", decide(outs), outs, {}, set())
+    rows = [l for l in _section(text, "Buckets").splitlines() if l.startswith("| 1 |") or l.startswith("| 2 |")]
+    assert rows[0].startswith("| 1 | 5 | Crash |")
+    assert "Refused (documented)" in rows[1]
+    assert "2 buckets in all; buckets.json lists every one with its members." in text
+
+
+def test_buckets_none():
+    text = render_report("s", decide([]), [], {}, set())
+    assert "\nNone.\n" in _section(text, "Buckets")
+
+
+def test_buckets_json_written(tmp_path):
+    import json
+    from compat.report import write_buckets
+    p = tmp_path / "buckets.json"
+    write_buckets(p, "s", [{"rank": 1, "feature": "f"}], "1.1")
+    d = json.loads(p.read_text())
+    assert d == {"subject": "s", "method_version": "1.1", "buckets": [{"rank": 1, "feature": "f"}]}
+    write_buckets(p, "s", [], None)
+    assert json.loads(p.read_text())["buckets"] == []
+
+
+def test_method_version_from_file(tmp_path):
+    from compat.report import method_version
+    m = tmp_path / "METHOD"
+    m.write_text("# comment\nversion: 1.1\ndate: 2026-11-30\n")
+    assert method_version(m) == "1.1"
+    assert method_version(tmp_path / "missing") is None
