@@ -54,10 +54,13 @@ features:
     description: Builds the Case Studies pages, audits written up with the project's approval, linked from the top-level nav and from each project's findings.
     requires: [unit]
   - id: site.contact
-    description: Builds the Contact page, the consulting offers grouped by who buys them with a call link and email, and points every contact link on the site to it so no visitor leaves the site to reach us.
+    description: Builds the Contact page, three offers (compatibility report, correctness report and vendor evaluation) with a call link, an email and what to send us, and points every contact link on the site to it so no visitor leaves the site to reach us.
     requires: [unit]
   - id: site.compatibility_reports
-    description: Features compatibility reports on the home page and the Contact page, saying what a report tests and delivers (a co-branded hosted matrix, a PDF, a badge and reruns on every release) and that it stays independent.
+    description: Features compatibility reports on the home page and leads the Contact page with them. The home page says what a report tests and links to the Contact page, which says what a report delivers (a co-branded hosted matrix, a PDF, a badge and reruns on every release) and that it stays independent.
+    requires: [unit]
+  - id: site.home
+    description: The home page sells results, not the tool. It leads with what a visitor gets, shows the featured findings from findings.csv with their live status, offers a call, and never shows an install command or a declaration walkthrough.
     requires: [unit]
   - id: site.compatibility
     description: "Builds the Compatibility pages: the method behind Temper's compatibility matrices (at /compatibility/method/), led by what a report gives a technical leader, with the method in one paragraph, and the full PostgreSQL 17 feature inventory generated from compat/postgres with each member linked to its source. They name no system under test."
