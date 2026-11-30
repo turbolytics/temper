@@ -3,6 +3,13 @@
     "state": "open",
     "others_comments": 0
   },
+  "https://github.com/ClickHouse/ClickHouse/issues/135840": {
+    "state": "open",
+    "labels": [
+      "potential bug"
+    ],
+    "others_comments": 0
+  },
   "https://github.com/ThreeDotsLabs/watermill-kafka/pull/50": {
     "state": "open",
     "linked_prs": [
