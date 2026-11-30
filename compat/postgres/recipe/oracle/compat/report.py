@@ -139,8 +139,10 @@ TYPE_LABEL = {"crash": "Crash", "silent": "Silent wrong answer", "wrong_error": 
 def _buckets_section(bs: list) -> list:
     L = ["## Buckets", "",
          "Every difference that counts, grouped by cause and ranked by score: severity × impact. Severity: crash 5, "
-         "silent wrong answer 4, wrong error 3, different type 2, refused 1. Impact: 10 when application traffic "
-         "hits it, 5 when an application uses the feature, 1 otherwise.", ""]
+         "silent wrong answer 4, wrong error 3, different type 2, refused 1. Impact: 10 when it holds a statement one "
+         "of the test applications sent, or its feature carries at least 0.1 of their weight, 5 when a test "
+         "application uses the feature, 1 otherwise. The test applications are the Django, psycopg and pg_dump "
+         "test suites.", ""]
     if not bs:
         return L + ["None.", ""]
     L += ["| Rank | Score | Type | Impact | Feature | Signature | Members (apps) | Representative |",
@@ -178,6 +180,13 @@ def method_version(path: Path = Path("/METHOD")) -> str | None:
 
 
 APP_NAMES = {"django": "Django", "psycopg": "psycopg", "pgdump": "pg_dump"}
+
+
+def suites_phrase(names: list) -> str:
+    """"The Django, psycopg and pg_dump test suites": the test applications, by name."""
+    if len(names) == 1:
+        return f"The {names[0]} test suite"
+    return f"The {', '.join(names[:-1])} and {names[-1]} test suites"
 
 
 def _apps(outcomes: list) -> list:
@@ -268,6 +277,7 @@ def summary(v, outcomes: list, weights: dict, all_refs: set, bs: list) -> dict:
         "issues": {"buckets": len(bs), "statements": sum(b["members"] for b in bs),
                    "by_type": {k: by_type[k] for k in sorted(by_type)},
                    "app_hit": sum(1 for b in bs if b["app_members"]),
+                   "test_suites": [a["name"] for a in sorted(_apps(outcomes), key=lambda a: -a["statements"])],
                    "documented": sum(1 for b in bs if b["documented"])},
         "unscored": {"buckets": len(unscored), "statements": sum(b["members"] for b in unscored),
                      "largest": [{"feature": b["feature"], "type": b["type"], "signature": b["signature"],
@@ -287,8 +297,11 @@ def _summary_section(s: dict) -> list:
         L.append("")
     i = s["issues"]
     types = ", ".join(f"{TYPE_LABEL[k].lower()} {t['buckets']} ({t['statements']} statements)" for k, t in i["by_type"].items())
+    n = i["app_hit"]
+    hit = (f"{suites_phrase(i['test_suites'])} hit {n} {'issue' if n == 1 else 'issues'}."
+           if i.get("test_suites") else "No test application's statements were captured.")
     L += [f"{i['buckets']} distinct issues from {i['statements']} statements" + (f": {types}" if types else "") + ". "
-          f"Application traffic hits {i['app_hit']}; the product documents {i['documented']}.", ""]
+          f"{hit} The product documents {i['documented']}.", ""]
     u = s["unscored"]
     L += [f"{u['buckets']} issues ({u['statements']} statements) don't move the score: every feature they use passes "
           "in another statement, and the score asks whether each feature works at least once.", ""]
