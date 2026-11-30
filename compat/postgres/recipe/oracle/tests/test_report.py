@@ -177,3 +177,67 @@ def test_method_version_from_file(tmp_path):
     m.write_text("# comment\nversion: 1.1\ndate: 2026-11-30\n")
     assert method_version(m) == "1.1"
     assert method_version(tmp_path / "missing") is None
+
+
+# --- Summary ---
+
+def _sum_fixture():
+    a, b, c = "sql.function/a", "sql.function/b", "sql.type/c"
+    outs = [o([a], "match"), o([b], "differs", b_rows=[["2"]]), o([c], "differs", b_rows=[["2"]]),
+            o([a], "differs", sql="SELECT a(2)", b_rows=[["9"]]), o([a], "differs", sql="SELECT a(3)", b_rows=[["9"]])]
+    outs[1]["reason"] = "different rows"
+    for i, x in enumerate(outs):
+        x["line"] = i + 1
+    refs = {a, b, c}
+    weights = {a: 0.5, b: 0.3, c: 0.2}
+    v = decide(outs, refs)
+    from compat import buckets
+    bs = buckets.build(outs, v.passed, set(v.failed), weights)
+    return v, outs, weights, refs, bs
+
+
+def test_summary_lost_adds_up():
+    from compat.report import summary
+    v, outs, weights, refs, bs = _sum_fixture()
+    s = summary(v, outs, weights, refs, bs)
+    assert abs(s["score"] - 0.5) < 1e-9 and abs(s["lost"] - 0.5) < 1e-9
+    assert [(g["group"], round(g["lost"], 9)) for g in s["lost_by_group"]] == [("sql.function", 0.3), ("sql.type", 0.2)]
+    assert abs(sum(g["lost"] for g in s["lost_by_group"]) - (1 - s["score"])) < 1e-9
+    assert [f["feature"] for f in s["top_failing"]] == ["sql.function/b", "sql.type/c"]
+    assert s["top_failing"][0]["reason"] == "different rows"
+
+
+def test_summary_counts_match_buckets():
+    from compat.report import summary
+    v, outs, weights, refs, bs = _sum_fixture()
+    s = summary(v, outs, weights, refs, bs)
+    assert s["issues"]["buckets"] == len(bs)
+    assert s["issues"]["statements"] == sum(b["members"] for b in bs) == 4
+    assert sum(t["statements"] for t in s["issues"]["by_type"].values()) == 4
+    assert sum(t["buckets"] for t in s["issues"]["by_type"].values()) == len(bs)
+    assert s["issues"]["app_hit"] == 0 and s["issues"]["documented"] == 0
+
+
+def test_summary_unscored():
+    from compat.report import summary
+    v, outs, weights, refs, bs = _sum_fixture()
+    s = summary(v, outs, weights, refs, bs)
+    # sql.function/a passes (a match proves it), so its two differences don't move the score.
+    assert s["unscored"]["buckets"] == 1 and s["unscored"]["statements"] == 2
+    assert s["unscored"]["largest"][0] == {"feature": "sql.function/a", "type": "silent",
+                                          "signature": "rows differ", "statements": 2}
+
+
+def test_summary_section_first():
+    v, outs, weights, refs, bs = _sum_fixture()
+    text = render_report("s", v, outs, weights, refs)
+    assert text.index("## Summary") < text.index("## Crashes") < text.index("## Score")
+    section = text.split("## Summary", 1)[1].split("\n## ", 1)[0]
+    assert "50.0%" in section and "sql.function" in section and "don't move the score" in section
+
+
+def test_summary_empty():
+    from compat.report import summary
+    s = summary(decide([]), [], {}, set(), [])
+    assert s["lost"] == 0 and s["lost_by_group"] == [] and s["top_failing"] == []
+    assert s["issues"]["buckets"] == 0 and s["unscored"]["largest"] == []
