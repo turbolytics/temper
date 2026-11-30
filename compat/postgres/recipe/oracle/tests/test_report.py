@@ -330,3 +330,11 @@ def test_bucket_impact_rule_names_test_applications():
     from compat.report import _buckets_section
     text = "\n".join(_buckets_section([]))
     assert "a statement one of the test applications sent" in text and "application traffic" not in text
+
+
+def test_summary_names_test_suites_largest_first():
+    from compat.report import summary
+    v, outs, weights, refs, bs = _sum_fixture()
+    outs = outs + [{"file": "app:django", "line": 1, "outcome": "match", "refs": []}] + \
+        [{"file": "app:psycopg", "line": n, "outcome": "match", "refs": []} for n in range(3)]
+    assert summary(v, outs, weights, refs, bs)["issues"]["test_suites"] == ["psycopg", "Django"]

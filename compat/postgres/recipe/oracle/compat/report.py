@@ -277,7 +277,7 @@ def summary(v, outcomes: list, weights: dict, all_refs: set, bs: list) -> dict:
         "issues": {"buckets": len(bs), "statements": sum(b["members"] for b in bs),
                    "by_type": {k: by_type[k] for k in sorted(by_type)},
                    "app_hit": sum(1 for b in bs if b["app_members"]),
-                   "test_suites": [a["name"] for a in _apps(outcomes)],
+                   "test_suites": [a["name"] for a in sorted(_apps(outcomes), key=lambda a: -a["statements"])],
                    "documented": sum(1 for b in bs if b["documented"])},
         "unscored": {"buckets": len(unscored), "statements": sum(b["members"] for b in unscored),
                      "largest": [{"feature": b["feature"], "type": b["type"], "signature": b["signature"],
