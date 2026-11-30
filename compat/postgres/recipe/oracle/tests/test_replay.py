@@ -287,12 +287,27 @@ def test_an_unreadable_pg_type_falls_back_to_psycopgs_types():
 
 
 def test_tied_rows_with_different_types_are_a_type_difference():
-    # ORDER BY depname, salary leaves two rows tied: they may come back in
-    # either order. The values match; only the column types differ.
+    # ORDER BY depname leaves two rows tied: they may come back in either
+    # order. The values match; only the column types differ.
     def side(cols, rows):
         return {"sqlstate": None, "error": None, "cols": cols, "rows": rows, "nrows": len(rows)}
+    sql = "SELECT depname, empno FROM empsalary ORDER BY depname"
     a = side([["depname", "character varying"], ["empno", "bigint"]], [["develop", "11"], ["develop", "10"]])
     b = side([["depname", "text"], ["empno", "bigint"]], [["develop", "10"], ["develop", "11"]])
-    assert replay.compare(a, b, True) == ("differs", "different column types, same values")
+    assert replay.compare(a, b, True, sql) == ("differs", "different column types, same values")
     c = side([["depname", "text"], ["empno", "bigint"]], [["develop", "10"], ["develop", "12"]])
-    assert replay.compare(a, c, True) == ("differs", "different columns or types")
+    assert replay.compare(a, c, True, sql) == ("differs", "different columns or types")
+
+
+def test_rows_reordered_on_distinct_keys_stay_a_difference():
+    # ORDER BY alias over distinct values: a different order is a sorting bug
+    # (here the product ignores the collation), not a tie.
+    def side(cols, rows):
+        return {"sqlstate": None, "error": None, "cols": cols, "rows": rows, "nrows": len(rows)}
+    sql = 'SELECT "t"."id", "t"."alias" FROM "t" ORDER BY "t"."alias" ASC'
+    a = side([["id", "integer"], ["alias", "character varying"]], [["3", "bberthy"], ["1", "Bob"]])
+    b = side([["id", "integer"], ["alias", "text"]], [["1", "Bob"], ["3", "bberthy"]])
+    assert replay.compare(a, b, True, sql) == ("differs", "different columns or types")
+    # Keys the harness can't map to output columns: no reclassification.
+    assert replay.compare(a, b, True, "SELECT id, alias FROM t ORDER BY lower(alias)") == \
+        ("differs", "different columns or types")

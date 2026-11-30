@@ -311,7 +311,38 @@ def _same(x, y, is_ordered) -> bool:
     return cx == cy and rx == ry
 
 
-def compare(a, b, is_ordered) -> tuple:
+def _ties_only(sql, a, b):
+    """For rows that came back in another order under ORDER BY: True when
+    only rows tied on the ORDER BY keys moved, False when the keys themselves
+    come in another order (a sorting difference), None when the keys aren't
+    plain output columns the harness can read."""
+    import pglast
+    from pglast import ast
+    try:
+        stmt = pglast.parse_sql(sql)[0].stmt
+    except Exception:
+        return None
+    sort = getattr(stmt, "sortClause", None)
+    names = [str(n).lower() for n, _ in (a.get("cols") or [])]
+    if not sort or not names:
+        return None
+    idx = []
+    for s in sort:
+        key = s.node
+        if isinstance(key, ast.ColumnRef) and key.fields and isinstance(key.fields[-1], ast.String):
+            name = key.fields[-1].sval.lower()
+            if names.count(name) != 1:
+                return None
+            idx.append(names.index(name))
+        elif isinstance(key, ast.A_Const) and isinstance(key.val, ast.Integer) and 0 < key.val.ival <= len(names):
+            idx.append(key.val.ival - 1)
+        else:
+            return None
+    keys = lambda r: [tuple(row[i] for i in idx) for row in r.get("rows") or []]
+    return keys(a) == keys(b)
+
+
+def compare(a, b, is_ordered, sql=None) -> tuple:
     """(outcome, reason) for a statement both sides ran."""
     if _same(a, b, is_ordered):
         return "match", ""
@@ -329,9 +360,10 @@ def compare(a, b, is_ordered) -> tuple:
         return "order", "same rows in another order"
     if a["cols"] != b["cols"]:
         same_values = _canon(a, is_ordered)[1] == _canon(b, is_ordered)[1]
-        if not same_values and is_ordered:
-            # Rows tied on the ORDER BY keys may come back in any order.
-            same_values = _canon(a, False)[1] == _canon(b, False)[1]
+        if not same_values and is_ordered and sql and _canon(a, False)[1] == _canon(b, False)[1]:
+            # Rows tied on the ORDER BY keys may come back in any order; keys
+            # in another order are a sorting difference, and stay one.
+            same_values = _ties_only(sql, a, b) is True
         if same_values:
             if [t for _, t in a["cols"]] == [t for _, t in b["cols"]]:
                 # A default name such as ?column? is not a wrong answer.
@@ -567,7 +599,7 @@ def _one(subject, subj, sides, stmt, rules, inv=None) -> dict:
     if ROLE_REFUSAL.search(b.get("error") or ""):
         line.update(outcome="postgres_executed", reason="DuckDB refused this role (duckdb.postgres_role); not run by DuckDB")
         return line
-    outcome, reason = compare(a, b, is_ordered)
+    outcome, reason = compare(a, b, is_ordered, sql)
     if outcome in ("match", "names"):
         if subj.engine_check == "duckdb" and engine != "duckdb":
             # Only a statement DuckDB ran can prove a feature.
