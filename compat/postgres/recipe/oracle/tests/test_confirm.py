@@ -1,0 +1,111 @@
+"""oracle confirm: each bucket's isolated check, once per round; synthetic
+ledgers and a fake runner, so no database is needed."""
+import json
+from types import SimpleNamespace
+
+import pytest
+
+from compat import confirm
+from compat.replay import answer_key
+
+A = {"sqlstate": None, "error": None, "cols": [["x", "integer"]], "rows": [["1"]], "nrows": 1}
+B = {"sqlstate": None, "error": None, "cols": [["x", "integer"]], "rows": [["2"]], "nrows": 1}
+ERR = {"sqlstate": "XX000", "error": "boom", "cols": None, "rows": None, "nrows": None}
+
+
+def line(sql, outcome="differs", result="root", n_line=1):
+    return {"file": "f", "line": n_line, "sql": sql, "outcome": outcome, "reason": "different rows",
+            "a": A, "b": B, "akey": answer_key(A, False), "refs": ["sql.function/abs"],
+            "reads": [], "writes": [], "creates": [], "uses": [], "session": False, "txn": None,
+            "isolated": {"result": result, "why": ""}}
+
+
+def bucket(bid, positions, rep, sql, type_="silent", signature="rows differ"):
+    return {"id": bid, "type": type_, "signature": signature, "positions": positions,
+            "representative": {"file": "f", "line": 1, "sql": sql, "n": rep}}
+
+
+def setup(tmp_path, lines, bs):
+    ledger, reports = tmp_path / "ledger", tmp_path / "reports"
+    (ledger / "s").mkdir(parents=True)
+    (ledger / "s" / "outcomes.jsonl").write_text("".join(json.dumps(x) + "\n" for x in lines))
+    reports.mkdir()
+    (reports / "buckets.json").write_text(json.dumps({"subject": "s", "buckets": bs}))
+    files = [SimpleNamespace(statements=[SimpleNamespace(sql=x["sql"], file="f", line=1) for x in lines],
+                             shared_db=False)]
+    return ledger, reports, files
+
+
+def fake(a=A, a2=A, b=B, error=None):
+    def run(subject, setup, target, inputs, timeout_ms=30000, sql=None, roles=()):
+        return {"a": a, "a2": a2, "b": b, "error": error, "copied": [], "setup": len(setup)}
+    return run
+
+
+def test_a_bucket_that_reproduces_every_round_is_ten_of_ten(tmp_path):
+    ledger, reports, files = setup(tmp_path, [line("SELECT 1")], [bucket("b1", [0], 0, "SELECT 1")])
+    for _ in range(10):
+        confirm.run_round("s", ledger, reports, run=fake(), files=files)
+    assert confirm.tally("s", ledger)["b1"] == {"confirmed": 10, "runs": 10, "statement": "f:1", "misses": []}
+
+
+def test_a_different_failure_is_a_miss():
+    ok, why = confirm.reproduces(line("SELECT 1"), bucket("b1", [0], 0, "SELECT 1"),
+                                 {"a": A, "a2": A, "b": ERR, "error": None})
+    assert not ok and why.startswith("the product failed differently: ")
+
+
+def test_a_crash_bucket_reproduces_when_the_connection_drops():
+    crash = bucket("c1", [0], 0, "SELECT 1", type_="crash", signature="None / None: ")
+    assert confirm.reproduces(line("SELECT 1", outcome="crash"), crash,
+                              {"error": "the product's connection dropped: server closed"}) == (True, "")
+
+
+def test_postgres_changing_its_answer_is_a_miss():
+    other = dict(A, rows=[["9"]])
+    assert confirm.reproduces(line("SELECT 1"), bucket("b1", [0], 0, "SELECT 1"),
+                              {"a": other, "a2": other, "b": B, "error": None}) == (False, "PostgreSQL's answer changed")
+
+
+def test_postgres_disagreeing_with_itself_is_a_miss():
+    assert confirm.reproduces(line("SELECT 1"), bucket("b1", [0], 0, "SELECT 1"),
+                              {"a": A, "a2": B, "b": B, "error": None}) == (False, "PostgreSQL disagreed with itself")
+
+
+def test_pick_prefers_a_root_member():
+    lines = [line("SELECT 1", result="unverified"), line("SELECT 2", result="root")]
+    assert confirm.pick(bucket("b1", [0, 1], 0, "SELECT 1"), lines) == 1
+
+
+def test_a_stopped_round_resumes_without_doubling(tmp_path):
+    lines = [line("SELECT 1"), line("SELECT 2")]
+    bs = [bucket("b1", [0], 0, "SELECT 1"), bucket("b2", [1], 1, "SELECT 2")]
+    ledger, reports, files = setup(tmp_path, lines, bs)
+    calls = []
+
+    def flaky(*args, **kw):
+        calls.append(1)
+        if len(calls) == 2:
+            raise RuntimeError("docker went away")
+        return fake()(*args, **kw)
+    with pytest.raises(RuntimeError):
+        confirm.run_round("s", ledger, reports, run=flaky, files=files)
+    assert confirm.run_round("s", ledger, reports, run=fake(), files=files) == 1
+    got = [json.loads(x)["id"] for x in (ledger / "s" / "confirm" / "round-1.jsonl").read_text().splitlines()]
+    assert sorted(got) == ["b1", "b2"]
+    assert confirm.run_round("s", ledger, reports, run=fake(), files=files) == 2
+
+
+def test_a_bucket_whose_position_moved_is_refused(tmp_path):
+    ledger, reports, files = setup(tmp_path, [line("SELECT 1")], [bucket("b1", [0], 0, "SELECT 999")])
+    with pytest.raises(SystemExit, match="b1"):
+        confirm.run_round("s", ledger, reports, run=fake(), files=files)
+
+
+def test_tally_records_misses_with_their_round(tmp_path):
+    ledger, reports, files = setup(tmp_path, [line("SELECT 1")], [bucket("b1", [0], 0, "SELECT 1")])
+    confirm.run_round("s", ledger, reports, run=fake(), files=files)
+    confirm.run_round("s", ledger, reports, run=fake(b=A), files=files)  # the product now matches
+    t = confirm.tally("s", ledger)["b1"]
+    assert (t["confirmed"], t["runs"]) == (1, 2)
+    assert t["misses"] == [{"round": 2, "why": "the product matched PostgreSQL"}]

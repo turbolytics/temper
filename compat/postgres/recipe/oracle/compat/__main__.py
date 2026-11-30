@@ -10,6 +10,7 @@ COMMANDS = {
     "check": "verdict",
     "subjects": "subjects",
     "repro": "repro",
+    "confirm": "confirm",
     "report": "report",
     "weights": "capture",
 }
