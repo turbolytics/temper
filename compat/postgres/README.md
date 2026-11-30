@@ -92,3 +92,29 @@ once, so a difference in a statement whose features all pass elsewhere
 doesn't move it. The report opens with a summary of both: the score lost by
 feature group, and the buckets the score doesn't see. `buckets.json` beside
 the report lists every bucket with its statements.
+
+## Confirmation
+
+A finding is confirmed when it reproduces in every one of 10 rounds, each on
+fresh servers. A round reruns every bucket once, the way the isolated check
+runs a statement: a fresh database, its setup, PostgreSQL's rows copied in,
+then the statement on PostgreSQL twice and on the product. It reproduces when
+PostgreSQL agrees with itself and gives the answer it gave in the full run,
+and the product fails the same way: the same type and the same signature. A
+crash reproduces when the product's server stops again.
+
+```sh
+make confirm-compat-postgres SUBJECT=pg_duckdb.release RESULTS=../compat-results
+```
+
+It writes `confirm.json` beside `report.json`: for each bucket, the rounds it
+reproduced in, the rounds run, and why each miss missed.
+
+| Rounds reproduced | Label |
+|---|---|
+| 10 of 10 | Confirmed 10/10 |
+| 1 to 9 | Intermittent |
+| 0 | Didn't reproduce alone |
+
+`oracle confirm <subject> --bucket <id>` reruns one bucket and prints its
+setup, its statement and both answers.

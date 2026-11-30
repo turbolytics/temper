@@ -1,0 +1,96 @@
+{{define "finding"}}
+<article class="finding" data-rank="{{.Rank}}" id="f-{{.ID}}">
+<h3>#{{.Rank}} · {{.OutcomeLabel}} · {{.TypeLabel}} in <code>{{.Feature}}</code></h3>
+<p class="note">{{commas .Statements}} {{plural .Statements "statement" "statements"}}{{if .SuiteStatements}}, {{commas .SuiteStatements}} from the test applications{{end}} · {{.ConfirmLabel}}{{if .Issue}} · <a href="{{.Issue}}">Issue</a>{{end}}{{if .Inherited}} · Inherited: <a href="{{.Inherited}}">upstream issue</a>{{end}}</p>
+<pre><code>{{.SQL}}</code></pre>
+<p>PostgreSQL: <code>{{.Postgres}}</code> · {{.ProductName}}: <code>{{.Product}}</code></p>
+<p class="note">Reproduce: <code>{{.Repro}}</code></p>
+</article>
+{{end}}
+
+{{define "content"}}
+{{with .Report}}
+<p class="eyebrow"><a href="../../">Compatibility</a> · PostgreSQL 17 report</p>
+<h1>{{.Name}} {{.Version}}</h1>
+<p class="breadth">Matches PostgreSQL on {{pct .Score}} of tested features · {{commas .TestedFeatures}} features tested · {{.Crashes}} {{plural .Crashes "crash" "crashes"}} · {{.Silent}} {{plural .Silent "silent wrong answer" "silent wrong answers"}}</p>
+<p class="note">Tested {{.Tested}} against PostgreSQL {{.PostgresVersion}} · {{commas .TestedFeatures}} of the {{commas .Claimed}} features {{.Name}} claims, {{pct .Coverage}} of the test applications&#39; usage · Method version {{.MethodVersion}} · Report {{.ReportID}}</p>
+
+<section id="held-up">
+<h2>What held up</h2>
+<p>{{.HeldUp}}</p>
+{{if .Apps}}<p class="note">Statements that match PostgreSQL, by test application: {{range $i, $a := .Apps}}{{if $i}} · {{end}}{{$a.Name}}: {{pct $a.Share}}{{end}}</p>{{end}}
+</section>
+
+<section id="findings">
+<h2>Confirmed findings</h2>
+<p>Every finding that reproduced in 10 of 10 runs on fresh servers, ranked by how much it affects users. Nothing is hand-picked.{{if .WithheldCount}} {{.WithheldCount}} {{plural .WithheldCount "finding" "findings"}} withheld until the maintainers have handled {{plural .WithheldCount "it" "them"}}.{{end}}</p>
+{{if not .Confirmed}}<p class="none">No finding is confirmed yet.</p>{{end}}
+{{range .Cards}}{{template "finding" .}}{{end}}
+{{if .Rest}}
+<table class="statuses">
+<tr><th>#</th><th>Outcome</th><th>Feature</th><th>Statements</th><th>Issue</th></tr>
+{{range .Rest}}<tr data-rank="{{.Rank}}"><td><a href="#f-{{.ID}}">{{.Rank}}</a></td><td>{{.OutcomeLabel}}</td><td><code>{{.Feature}}</code></td><td>{{commas .Statements}}</td><td>{{if .Issue}}<a href="{{.Issue}}">Issue</a>{{end}}</td></tr>
+{{end}}
+</table>
+{{end}}
+<p><a class="button quiet" href="findings.csv">Download every finding (CSV)</a> <a class="button quiet" href="buckets.json">buckets.json</a></p>
+</section>
+
+{{if .Intermittent}}
+<section id="intermittent">
+<h2>Intermittent findings</h2>
+<p>These reproduced in some runs on fresh servers, but not in all 10.</p>
+{{range .Intermittent}}{{template "finding" .}}{{end}}
+</section>
+{{end}}
+
+<section id="documented">
+<h2>Documented</h2>
+<p>Differences {{.Name}}&#39;s own documentation describes: {{len .Documented}}.</p>
+{{if .Documented}}<table class="statuses"><tr><th>#</th><th>Feature</th><th>Type</th><th>Statements</th></tr>
+{{range .Documented}}<tr><td>{{.Rank}}</td><td><code>{{.Feature}}</code></td><td>{{.TypeLabel}}</td><td>{{commas .Statements}}</td></tr>{{end}}</table>{{end}}
+</section>
+
+<section id="inherited">
+<h2>Inherited</h2>
+<p>Findings whose fix belongs in a dependency: {{len .Inherited}}. They stay in the ranked list, because users of {{.Name}} still hit them.</p>
+{{if .Inherited}}<table class="statuses"><tr><th>#</th><th>Feature</th><th>Upstream</th></tr>
+{{range .Inherited}}<tr><td>{{.Rank}}</td><td><code>{{.Feature}}</code></td><td><a href="{{.Inherited}}">{{.Inherited}}</a></td></tr>{{end}}</table>{{end}}
+</section>
+
+<section id="not-counted">
+<h2>Not counted</h2>
+<p>Statements and findings set aside as expected, with how many of each.</p>
+<table class="statuses">
+{{range .NotCounted}}<tr><td>{{.Label}}</td><td>{{commas .N}}</td></tr>
+{{end}}</table>
+</section>
+
+{{if .Scope}}
+<section id="scope">
+<h2>Scope</h2>
+<p>Features out of scope, citing {{.Name}}&#39;s own docs:</p>
+<ul>{{range .Scope}}<li><code>{{.Members}}</code>: {{.Why}}{{if .Cite}} (<a href="{{.Cite}}">source</a>){{end}}</li>{{end}}</ul>
+</section>
+{{end}}
+
+<section id="method">
+<h2>Method and reproduction</h2>
+<p>The <a href="../../method/">method page</a> explains how every statement runs on {{.Name}} and on PostgreSQL, and what counts as a pass. This report used method version {{.MethodVersion}}, updated {{.MethodDate}}.</p>
+{{if .Pins}}<ul>{{range .Pins}}<li>{{.Name}}: <code>{{.Image}}</code></li>{{end}}</ul>{{end}}
+<p>To reproduce the whole run, then confirm every finding:</p>
+<pre><code>make compat-postgres RESULTS=../compat-results
+make confirm-compat-postgres SUBJECT={{.Subject}} RESULTS=../compat-results</code></pre>
+</section>
+
+<section id="review">
+<h2>Review</h2>
+<p>Shared with the maintainers on {{.Shared}} in <a href="{{.Where}}">{{.Where}}</a>.{{if .Corrected}} Their corrections are included.{{end}}</p>
+</section>
+
+<aside class="cta">
+<p><strong>Want this for your product?</strong> We run the same check privately on your versions and your customers' workloads, then rerun it on every release. <a href="{{$.ReportRequest}}">Get in touch</a></p>
+</aside>
+<p class="note">Maintainers: corrections welcome. Reply on <a href="{{.Discussion}}">{{.Discussion}}</a> or open an issue.</p>
+{{end}}
+{{end}}

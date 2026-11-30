@@ -116,14 +116,26 @@ func TestMethodPagePinsVersionsAndReproduces(t *testing.T) {
 
 // The compatibility pages describe the method and Postgres. They name no
 // system under test: a system's results go public only after its
-// maintainers have seen them.
+// maintainers have seen them. The one exception is the index's list of
+// published reports, which names exactly the products that have one.
 func TestCompatibilityPagesNameNoSystem(t *testing.T) {
 	temper.Covers(t, "site.compatibility")
 	out := build(t, false)
+	published, err := loadReports(filepath.Join("..", "site", "reports"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	allowed := map[string]bool{}
+	for _, r := range published {
+		allowed[strings.ToLower(r.Name)] = true
+	}
 	for _, p := range []string{"compatibility/index.html", "compatibility/method/index.html", "compatibility/postgres-17/index.html"} {
 		page := strings.ToLower(read(t, filepath.Join(out, p)))
 		// Whole words: PostgreSQL's own MATERIALIZED VIEW is not Materialize.
 		for _, name := range []string{"pg_duckdb", "duckdb", "motherduck", "doltgres", "dolthub", "cockroachdb", "yugabytedb", "neon", "supabase", "aurora", "alloydb", "risingwave", "materialize"} {
+			if p == "compatibility/index.html" && allowed[name] {
+				continue
+			}
 			if regexp.MustCompile(`\b` + name + `\b`).MatchString(page) {
 				t.Errorf("%s names %s", p, name)
 			}

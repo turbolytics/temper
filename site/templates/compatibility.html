@@ -15,4 +15,12 @@
 <p><a href="method/">How the method works</a> · <a href="postgres-17/">PostgreSQL 17 inventory</a></p>
 </section>
 {{end}}
+{{if .Reports}}
+<section id="reports">
+<h2>Published reports</h2>
+<ul>
+{{range .Reports}}<li><a href="postgres-17/{{.Slug}}/">{{.Name}} {{.Version}}</a> · tested {{.Tested}} against PostgreSQL {{.PostgresVersion}}</li>
+{{end}}</ul>
+</section>
+{{end}}
 {{end}}

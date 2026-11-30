@@ -25,6 +25,9 @@ type Options struct {
 	Root      string // the repository root
 	Out       string // the output directory
 	Analytics bool   // write the PostHog snippet when a key is configured
+	// Reports holds the published compatibility report snapshots, as
+	// postgres-17/<subject>/. Empty means site/reports under Root.
+	Reports string
 }
 
 // config is site/config.json. The PostHog project key is public by design.
@@ -59,6 +62,8 @@ type page struct {
 	// ReportRequest is the compatibility button's email: it asks for the
 	// product, the Postgres version it targets and a reply address.
 	ReportRequest template.URL
+	Reports       []pubReport // every published compatibility report, for the index
+	Report        pubReport   // the report a compat-report.html page shows
 }
 
 // reportRequest is a mailto with its subject and body already filled in.
@@ -164,8 +169,16 @@ func Build(opts Options) error {
 		return err
 	}
 	h := summarize(grouped)
+	reportsDir := opts.Reports
+	if reportsDir == "" {
+		reportsDir = filepath.Join(opts.Root, "site", "reports")
+	}
+	reports, err := loadReports(reportsDir)
+	if err != nil {
+		return err
+	}
 	base := page{Inventory: inv, CaseStudies: caseStudies, Snippet: snippet, Home: h, SiteURL: cfg.SiteURL, GoogleCode: cfg.GoogleVerification,
-		CSS: "style.css?v=" + contentHash(css), ReportRequest: reportRequest}
+		CSS: "style.css?v=" + contentHash(css), ReportRequest: reportRequest, Reports: reports}
 	out := []struct {
 		path, tmpl, title, rel, url, description string
 	}{
@@ -191,6 +204,26 @@ func Build(opts Options) error {
 			"case-studies/" + c.Slug + "/index.html", "case-" + c.Slug + ".html", c.Title + " · Temper by Turbolytics",
 			"../../", "case-studies/" + c.Slug + "/", c.Summary})
 	}
+	byPath := map[string]pubReport{}
+	for _, r := range reports {
+		path := "compatibility/postgres-17/" + r.Slug + "/"
+		byPath[path+"index.html"] = r
+		out = append(out, struct{ path, tmpl, title, rel, url, description string }{
+			path + "index.html", "compat-report.html",
+			r.Name + " " + r.Version + " PostgreSQL 17 compatibility report · Temper by Turbolytics", "../../../", path,
+			fmt.Sprintf("Every confirmed difference between %s %s and PostgreSQL %s, ranked by how much it affects users, with a command to reproduce each one.",
+				r.Name, r.Version, r.PostgresVersion)})
+		csvData, err := r.findingsCSV()
+		if err != nil {
+			return err
+		}
+		if err := write(filepath.Join(opts.Out, path, "findings.csv"), csvData); err != nil {
+			return err
+		}
+		if err := write(filepath.Join(opts.Out, path, "buckets.json"), r.buckets); err != nil {
+			return err
+		}
+	}
 	for _, o := range out {
 		p := base
 		p.Title, p.Base = o.title, o.rel
@@ -198,6 +231,8 @@ func Build(opts Options) error {
 		switch o.tmpl {
 		case "findings.html":
 			p.Projects = grouped
+		case "compat-report.html":
+			p.Report = byPath[o.path]
 		case "tutorial.html":
 			doc, err := matrixDoc(matrix)
 			if err != nil {
@@ -431,6 +466,8 @@ var funcs = template.FuncMap{
 	"commas": commas,
 	"over":   over,
 	"join":   strings.Join,
+	// pct is a share as a percentage with one decimal: 0.9 is 90.0%.
+	"pct": func(x float64) string { return fmt.Sprintf("%.1f%%", x*100) },
 	// plural picks the word that fits n: 1 issue, 2 issues.
 	"plural": func(n int, one, many string) string {
 		if n == 1 {

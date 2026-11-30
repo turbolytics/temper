@@ -22,6 +22,7 @@ repo.compat_no_results: {unit: covered, integration: not_required}
 site.case_studies: {unit: covered, integration: not_required}
 site.compatibility: {unit: covered, integration: not_required}
 site.compatibility_offer: {unit: covered, integration: not_required}
+site.compatibility_published: {unit: covered, integration: not_required}
 site.compatibility_reports: {unit: covered, integration: not_required}
 site.contact: {unit: covered, integration: not_required}
 site.findings: {unit: covered, integration: not_required}

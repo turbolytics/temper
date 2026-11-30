@@ -129,7 +129,20 @@ def test_input_order_does_not_matter():
     lines = _mixed()
     shuffled = lines[:]
     random.Random(7).shuffle(shuffled)
-    assert build(lines, set(), set(), {}) == build(shuffled, set(), set(), {})
+
+    def order_free(bs):  # positions index the input, so they follow its order by design
+        out = []
+        for b in bs:
+            b = {k: v for k, v in b.items() if k != "positions"}
+            b["representative"] = {k: v for k, v in b["representative"].items() if k != "n"}
+            out.append(b)
+        return out
+    a, s = build(lines, set(), set(), {}), build(shuffled, set(), set(), {})
+    assert order_free(a) == order_free(s)
+    # Each position still names its own member, whatever the order.
+    for bs, src in ((a, lines), (s, shuffled)):
+        for b in bs:
+            assert sorted(f"{src[n]['file']}:{src[n]['line']}" for n in b["positions"]) == sorted(b["locations"])
 
 
 def test_representative_prefers_smallest_setup():
@@ -221,3 +234,15 @@ def test_representative_carries_both_answers():
     [bk] = build([t], set(), set(), {})
     assert bk["representative"]["postgres"] == '[["1"]] (integer)'
     assert bk["representative"]["product"] == '[["1"]] (bigint)'
+
+
+def test_buckets_record_ledger_positions():
+    lines = [L("match"), L("differs", line=2, sql="SELECT 2"), L("differs", line=2, sql="SELECT 3")]
+    b = build(lines, set(), {"sql.function/abs"}, {})[0]
+    assert b["positions"] == [1, 2]
+    assert b["representative"]["n"] in (1, 2)
+    assert lines[b["representative"]["n"]]["sql"] == b["representative"]["sql"]
+
+
+def test_positions_leave_bucket_ids_unchanged():
+    assert build([L("differs")], set(), {"sql.function/abs"}, {})[0]["id"] == "36cf332882"

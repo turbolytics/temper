@@ -133,7 +133,7 @@ def _answers(rep: dict, k: str) -> dict:
 def build(lines: list, passed: set, failed: set, weights: dict) -> list:
     """Every bucketed line in exactly one bucket, ranked."""
     groups = {}
-    for line in lines:
+    for pos, line in enumerate(lines):  # pos: the line's place in the ledger
         k = kind(line)
         if not k:
             continue
@@ -141,18 +141,21 @@ def build(lines: list, passed: set, failed: set, weights: dict) -> list:
         sig = signature(line, k)
         documented = line.get("outcome") == "documented"
         key = (k, documented, feat if k in BY_FEATURE else "", sig)
-        groups.setdefault(key, []).append((feat, line))
+        groups.setdefault(key, []).append((feat, line, pos))
     out = []
     for (k, documented, _, sig), pairs in groups.items():
         # Input order must not matter: members sort by location.
-        pairs = sorted(pairs, key=lambda p: (str(p[1].get("file")), p[1].get("line") or 0, p[1].get("sql") or ""))
-        members = [m for _, m in pairs]
+        pairs = sorted(pairs, key=lambda p: (str(p[1].get("file")), p[1].get("line") or 0, p[1].get("sql") or "", p[2]))
+        members = [m for _, m, _ in pairs]
+        positions = [n for _, _, n in pairs]
         counts = {}
-        for f, _ in pairs:
+        for f, _, _ in pairs:
             counts[f] = counts.get(f, 0) + 1
         features = sorted(counts)
         feat = min(features, key=lambda f: (-counts[f], f))  # the one most statements blame
-        rep = min(members, key=lambda m: (_setup(m), str(m.get("file")), m.get("line") or 0))
+        r = min(range(len(members)),
+                key=lambda i: (_setup(members[i]), str(members[i].get("file")), members[i].get("line") or 0))
+        rep = members[r]
         imp = max(impact(members, f, weights) for f in features)
         out.append({
             "score": SEVERITY[k] * imp, "severity": SEVERITY[k], "impact": imp, "type": k,
@@ -161,7 +164,8 @@ def build(lines: list, passed: set, failed: set, weights: dict) -> list:
             "members": len(members),
             "app_members": sum(1 for m in members if str(m.get("file", "")).startswith("app:")),
             "representative": {"file": rep.get("file"), "line": rep.get("line"), "sql": rep.get("sql"),
-                               **_answers(rep, k)},
+                               "n": positions[r], **_answers(rep, k)},
+            "positions": positions,
             "locations": [f"{m.get('file')}:{m.get('line')}" for m in members],
             "_key": "\x1f".join([k, str(documented), feat if k in BY_FEATURE else "", sig]),
         })
