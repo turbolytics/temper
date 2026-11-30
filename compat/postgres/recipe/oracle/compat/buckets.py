@@ -1,8 +1,9 @@
 """Group every scored difference into a bucket with a type, an impact tier
 and a deterministic score.
 
-A bucket is the set of ledger lines that share a type, a feature and a
-signature (docs/superpowers/specs/2026-11-29-compat-buckets-design.md).
+A bucket is the set of ledger lines that share a type and a signature, and,
+for crashes and silent wrong answers, whose signatures don't name a cause, a
+feature (docs/superpowers/specs/2026-11-29-compat-buckets-design.md).
 Score = severity x impact. Nothing here runs SQL or reads a database.
 """
 import re
@@ -15,6 +16,10 @@ FLOOR = 0.01
 # A line whose features all pass elsewhere takes its most specific one.
 SPECIFIC = ("sql.function", "sql.type", "sql.operator", "sql.syntax", "sql.command")
 TYPE_REASON = "different column types, same values"
+# Types whose signature names the cause group across features; a crash's
+# message ("server closed the connection") and "rows differ" don't, so those
+# group by feature.
+BY_FEATURE = ("crash", "silent")
 
 
 def kind(line: dict) -> str | None:
@@ -110,27 +115,36 @@ def _setup(m: dict) -> float:
 def build(lines: list, passed: set, failed: set, weights: dict) -> list:
     """Every bucketed line in exactly one bucket, ranked."""
     groups = {}
-    for pos, line in enumerate(lines):
+    for line in lines:
         k = kind(line)
         if not k:
             continue
         feat = feature(line, passed)
-        key = (k, line.get("outcome") == "documented", feat, signature(line, k))
-        groups.setdefault(key, []).append(line)
+        sig = signature(line, k)
+        documented = line.get("outcome") == "documented"
+        key = (k, documented, feat if k in BY_FEATURE else "", sig)
+        groups.setdefault(key, []).append((feat, line))
     out = []
-    for (k, documented, feat, sig), members in groups.items():
+    for (k, documented, _, sig), pairs in groups.items():
         # Input order must not matter: members sort by location.
-        members = sorted(members, key=lambda m: (str(m.get("file")), m.get("line") or 0, m.get("sql") or ""))
+        pairs = sorted(pairs, key=lambda p: (str(p[1].get("file")), p[1].get("line") or 0, p[1].get("sql") or ""))
+        members = [m for _, m in pairs]
+        counts = {}
+        for f, _ in pairs:
+            counts[f] = counts.get(f, 0) + 1
+        features = sorted(counts)
+        feat = min(features, key=lambda f: (-counts[f], f))  # the one most statements blame
         rep = min(members, key=lambda m: (_setup(m), str(m.get("file")), m.get("line") or 0))
-        imp = impact(members, feat, weights)
+        imp = max(impact(members, f, weights) for f in features)
         out.append({
             "score": SEVERITY[k] * imp, "severity": SEVERITY[k], "impact": imp, "type": k,
-            "documented": documented, "feature": feat, "scored": scored(feat, failed), "signature": sig,
+            "documented": documented, "feature": feat, "features": features,
+            "scored": any(scored(f, failed) for f in features), "signature": sig,
             "members": len(members),
             "app_members": sum(1 for m in members if str(m.get("file", "")).startswith("app:")),
             "representative": {"file": rep.get("file"), "line": rep.get("line"), "sql": rep.get("sql")},
             "locations": [f"{m.get('file')}:{m.get('line')}" for m in members],
-            "_key": "\x1f".join([k, str(documented), feat, sig]),
+            "_key": "\x1f".join([k, str(documented), feat if k in BY_FEATURE else "", sig]),
         })
     out.sort(key=lambda b: (-b["score"], -b["app_members"], -b["members"], b["_key"]))
     for rank, b in enumerate(out, 1):

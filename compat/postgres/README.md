@@ -57,11 +57,13 @@ Every statement ends with one of 11 outcomes. Crashes and silent wrong answers a
 
 ## Buckets and bug score
 
-Every difference that counts lands in exactly one bucket: the statements that
-share a type, a feature and a signature (the error codes and a normalized
-message, the answer's shape, or the column types). A statement whose
-features all pass elsewhere takes its most specific feature (function, then
-type, operator, syntax, command).
+Every difference that counts lands in exactly one bucket. Wrong errors,
+different types and refusals group by their signature (the error codes and a
+normalized message, or the column types that differ), so one cause is one
+bucket across every feature it touches. Crashes and silent wrong answers,
+whose messages don't name a cause, group by signature and feature. A
+statement whose features all pass elsewhere takes its most specific feature
+(function, then type, operator, syntax, command).
 
 | Type | Rule | Severity |
 |---|---|---|

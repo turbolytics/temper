@@ -81,6 +81,16 @@ A bucket is the set of lines that share all of:
     values, different row count, NULL on one side only);
   - different types: PostgreSQL's column types against the product's.
 
+**Hybrid key (decided 2026-11-30).** Wrong errors, different types and
+refusals group by type and signature alone: their signature names the cause
+(an error code and message, a type pair), so one cause is one bucket across
+every feature it touches. Crashes and silent wrong answers keep the feature
+in the key: "server closed the connection" and "rows differ" don't name a
+cause. A bucket lists every feature (`features`); its `feature` is the one
+most of its statements blame, ties by name; it is scored when any of its
+features fails, and its impact is the highest of its features'. A type
+signature names only the columns whose types differ, each pair once.
+
 ## Impact and score
 
 Impact uses the three captured applications (Django, psycopg, pg_dump):

@@ -163,3 +163,35 @@ def test_type_signature_names_only_the_columns_that_differ():
     assert len(build([two, three], set(), set(), {})) == 1
     both = t(["character varying", "character varying"], ["text", "text"])
     assert signature(both, "type") == "character varying -> text"
+
+
+# --- Hybrid key (2026-11-30): by signature when it names the cause ---
+
+def test_a_named_cause_is_one_bucket_across_features():
+    m = [L("differs", b=err("XX000", 'Conversion Error: "x" to INT'), refs=["sql.function/a"], line=1),
+         L("differs", b=err("XX000", 'Conversion Error: "y" to INT'), refs=["sql.function/b"], line=2),
+         L("differs", b=err("XX000", 'Conversion Error: "z" to INT'), refs=["sql.function/b"], line=3)]
+    [bk] = build(m, set(), {"sql.function/a"}, {"sql.function/a": 0.01, "sql.function/b": 0.05})
+    assert bk["members"] == 3
+    assert bk["features"] == ["sql.function/a", "sql.function/b"]
+    assert bk["feature"] == "sql.function/b"          # the one most of its statements blame
+    assert bk["scored"] is True                       # any of its features fails
+    assert bk["impact"] == 5                          # the highest weight among them
+
+
+def test_silent_answers_and_crashes_split_by_feature():
+    silent = [L("differs", refs=["sql.function/avg"], line=1), L("differs", refs=["sql.function/ln"], line=2)]
+    crash = [L("crash", b=err(None, "server closed the connection"), refs=["sql.function/x"], line=3),
+             L("crash", b=err(None, "server closed the connection"), refs=["sql.function/y"], line=4)]
+    bs = build(silent + crash, set(), set(), {})
+    assert sorted((b["type"], b["feature"]) for b in bs) == [
+        ("crash", "sql.function/x"), ("crash", "sql.function/y"),
+        ("silent", "sql.function/avg"), ("silent", "sql.function/ln")]
+    assert all(b["features"] == [b["feature"]] for b in bs)
+
+
+def test_feature_ties_break_by_name():
+    m = [L("refused", b=err("0A000", "nope"), refs=["sql.function/b"], line=1),
+         L("refused", b=err("0A000", "nope"), refs=["sql.function/a"], line=2)]
+    [bk] = build(m, set(), set(), {})
+    assert bk["feature"] == "sql.function/a"
