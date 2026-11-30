@@ -58,7 +58,9 @@ def reproduces(line: dict, bucket: dict, alone_out: dict) -> tuple:
     if bucket["type"] == "crash":
         return True, ""
     outcome, reason = replay.compare(a, b, is_ordered, line["sql"])
-    now = {"outcome": outcome, "reason": reason, "a": a, "b": b}
+    # The bucket's signature came from the ledger's shortened answers (a row
+    # count, the first rows): sign the rerun the same way.
+    now = {"outcome": outcome, "reason": reason, "a": replay._shorten(a), "b": replay._shorten(b)}
     k = buckets.kind(now)
     if k is None:
         return False, "the product matched PostgreSQL"

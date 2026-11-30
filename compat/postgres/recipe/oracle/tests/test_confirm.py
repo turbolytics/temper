@@ -192,3 +192,14 @@ def test_a_line_cut_off_mid_write_is_ignored(tmp_path):
     p = ledger / "s" / "confirm" / "round-1.jsonl"
     p.write_text(p.read_text() + '{"id": "b1", "repro')  # a stop mid-write
     assert confirm.tally("s", ledger)["b1"]["runs"] == 1
+
+
+def test_a_rerun_signature_matches_the_ledger_s_shortened_answers():
+    # A fresh run's answers aren't shortened: no nrows, every row. The ledger's
+    # signature came from shortened answers, so the rerun must use them too.
+    rows_line = dict(line("SELECT g"), a=dict(A, rows=[], nrows=0), b=dict(B, rows=[["{}"]], nrows=1))
+    rows_line["akey"] = answer_key(dict(A, rows=[], nrows=0), False)
+    fresh_a = {"sqlstate": None, "error": None, "cols": [["x", "integer"]], "rows": []}
+    fresh_b = {"sqlstate": None, "error": None, "cols": [["x", "integer"]], "rows": [["{}"]]}
+    count = bucket("g1", [0], 0, "SELECT g", signature="row count differs")
+    assert confirm.reproduces(rows_line, count, {"a": fresh_a, "a2": fresh_a, "b": fresh_b, "error": None}) == (True, "")
