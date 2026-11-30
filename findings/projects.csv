@@ -1,6 +1,7 @@
 repo,stars,language,checked,ours
 apache/iceberg-python,1171,Python,2026-11-17,no
 ArroyoSystems/arroyo,5084,Rust,2026-11-19,no
+ClickHouse/ClickHouse,51265,C++,2026-11-30,no
 dolthub/doltgresql,2214,Go,2026-11-17,no
 duckdb/duckdb,43520,C++,2026-11-30,no
 duckdb/pg_duckdb,3320,C++,2026-11-27,no
