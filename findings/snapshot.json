@@ -137,6 +137,10 @@
       "date": "2026-11-23"
     }
   },
+  "https://github.com/duckdb/duckdb/issues/29610": {
+    "state": "open",
+    "others_comments": 0
+  },
   "https://github.com/duckdb/pg_duckdb/discussions/1152": {
     "state": "open",
     "others_comments": 0
