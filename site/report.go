@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -110,11 +111,16 @@ var outcomeLabels = map[string]string{"crash": "Outage", "silent": "Wrong or los
 func (f finding) TypeLabel() string    { return typeLabels[f.Type] }
 func (f finding) OutcomeLabel() string { return outcomeLabels[f.Type] }
 
+// confirmRuns is how many rounds on fresh servers a confirmation takes.
+const confirmRuns = 10
+
 // ConfirmLabel says how often the finding reproduced on fresh servers.
 func (f finding) ConfirmLabel() string {
 	switch {
 	case f.Runs == 0:
 		return "Not yet confirmed"
+	case f.Runs < confirmRuns:
+		return fmt.Sprintf("Not yet confirmed (%d/%d so far)", f.Confirmed, f.Runs)
 	case f.Confirmed == f.Runs:
 		return fmt.Sprintf("Confirmed %d/%d", f.Confirmed, f.Runs)
 	case f.Confirmed == 0:
@@ -122,6 +128,10 @@ func (f finding) ConfirmLabel() string {
 	}
 	return fmt.Sprintf("Intermittent, %d/%d", f.Confirmed, f.Runs)
 }
+
+// safeSegment is what a report's name and version may hold: each becomes
+// part of its page's path.
+var safeSegment = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
 
 // loadReports reads every snapshot under dir/postgres-17, in name order.
 func loadReports(dir string) ([]pubReport, error) {
@@ -133,14 +143,23 @@ func loadReports(dir string) ([]pubReport, error) {
 		return nil, err
 	}
 	var out []pubReport
+	seen := map[string]string{}
 	for _, e := range entries {
-		if !e.IsDir() || strings.HasPrefix(e.Name(), ".") {
+		// A .old folder is a snapshot publish was replacing when it stopped.
+		if !e.IsDir() || strings.HasPrefix(e.Name(), ".") || strings.HasSuffix(e.Name(), ".old") {
 			continue
 		}
 		r, err := loadReportSnapshot(filepath.Join(dir, "postgres-17", e.Name()))
 		if err != nil {
 			return nil, err
 		}
+		if !safeSegment.MatchString(r.Name) || !safeSegment.MatchString(r.Version) {
+			return nil, fmt.Errorf("%s: name %q and version %q must be letters, digits, dots, dashes or underscores: they name the page", e.Name(), r.Name, r.Version)
+		}
+		if prev, ok := seen[r.Slug]; ok {
+			return nil, fmt.Errorf("%s and %s would both be the page %s", prev, e.Name(), r.Slug)
+		}
+		seen[r.Slug] = e.Name()
 		out = append(out, r)
 	}
 	return out, nil
@@ -215,7 +234,8 @@ func loadReportSnapshot(dir string) (pubReport, error) {
 			Repro: "oracle confirm " + rep.Subject + " --bucket " + b.ID, ProductName: rv.Name}
 		r.all = append(r.all, f)
 		switch {
-		case c.Runs > 0 && c.Confirmed == c.Runs:
+		case c.Runs < confirmRuns: // not confirmed yet: on no list, in the download only
+		case c.Confirmed == c.Runs:
 			r.Confirmed = append(r.Confirmed, f)
 			if f.Type == "crash" {
 				r.Crashes++
@@ -223,9 +243,9 @@ func loadReportSnapshot(dir string) (pubReport, error) {
 			if f.Type == "silent" {
 				r.Silent++
 			}
-		case c.Runs > 0 && c.Confirmed > 0:
+		case c.Confirmed > 0:
 			r.Intermittent = append(r.Intermittent, f)
-		case c.Runs > 0:
+		default:
 			r.NotReproduced++
 		}
 		if f.Documented {
