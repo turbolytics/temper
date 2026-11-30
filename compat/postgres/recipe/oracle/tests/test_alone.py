@@ -98,3 +98,106 @@ def test_setup_includes_a_cursors_declaration_and_its_tables():
          line(4, "DECLARE c1", creates=["cursor:c1"], reads=["public.t"]),
          line(5, "FETCH c1", uses=["cursor:c1"])]
     assert sqls(setup_for(4, L, stmts(L), [False] * 5)) == ["CREATE t", "INSERT t", "BEGIN", "DECLARE c1"]
+
+
+# --- Surviving product failures during the isolated checks ---
+
+import json
+from types import SimpleNamespace
+
+import psycopg
+import pytest
+
+from compat import alone, db
+
+
+def _no_sleep(monkeypatch):
+    monkeypatch.setattr(alone.time, "sleep", lambda s: None)
+
+
+def test_reset_waits_for_the_product_to_restart(monkeypatch):
+    # Docker restarts a product that dies; the next check waits for it.
+    _no_sleep(monkeypatch)
+    calls = []
+
+    def drop(subject, side, name):
+        calls.append(side)
+        if side == "b" and calls.count("b") <= 2:
+            raise psycopg.OperationalError("connection refused")
+
+    monkeypatch.setattr(db, "drop_db", drop)
+    alone._reset(SimpleNamespace(subject="doltgres.release", close=lambda: None,
+                                 name=lambda side: "x_alone"))
+    assert calls.count("b") == 3
+
+
+def test_reset_that_keeps_failing_is_unverified(monkeypatch):
+    # YugabyteDB: DROP DATABASE fails with "Attempted to commit expired transaction".
+    _no_sleep(monkeypatch)
+
+    def drop(subject, side, name):
+        if side == "b":
+            raise psycopg.errors.InternalError_("Attempted to commit expired transaction")
+
+    monkeypatch.setattr(db, "drop_db", drop)
+    out = alone.run_alone("yugabyte.release", [], Stmt("f", 1, "SELECT 1"), [])
+    assert out["error"].startswith("couldn't reset the product's database")
+    assert "expired transaction" in out["error"]
+    assert decide({"sql": "SELECT 1", "akey": None}, out)["result"] == "unverified"
+
+
+def test_reset_failure_on_postgresql_is_raised(monkeypatch):
+    # PostgreSQL failing is the harness's problem, never a product's unverified check.
+    _no_sleep(monkeypatch)
+
+    def drop(subject, side, name):
+        if side == "a":
+            raise psycopg.errors.InternalError_("boom")
+
+    monkeypatch.setattr(db, "drop_db", drop)
+    with pytest.raises(psycopg.Error):
+        alone._reset(SimpleNamespace(subject="yugabyte.release", close=lambda: None,
+                                     name=lambda side: "x_alone"))
+
+
+def _ledger(tmp_path, lines):
+    d = tmp_path / "s"
+    d.mkdir()
+    (d / "outcomes.jsonl").write_text("".join(json.dumps(l) + "\n" for l in lines))
+    files = [SimpleNamespace(statements=stmts(lines), shared_db=False)]
+    return files, d / "outcomes.jsonl"
+
+
+def _differs(n):
+    L = line(n, f"SELECT {n}")
+    L.update(outcome="differs", akey=None)
+    return L
+
+
+ROOT = {"a": None, "a2": None, "b": None, "error": "the product's connection dropped", "copied": [], "setup": 0}
+
+
+def test_check_skips_lines_already_checked(tmp_path, monkeypatch):
+    lines = [_differs(1), _differs(2), _differs(3)]
+    lines[1]["isolated"] = {"result": "root"}
+    files, path = _ledger(tmp_path, lines)
+    ran = []
+    monkeypatch.setattr(alone, "run_alone", lambda subject, setup, target, *a, **k: ran.append(target.line) or ROOT)
+    alone.check("s", files, tmp_path)
+    assert ran == [1, 3]
+    assert all("isolated" in json.loads(l) for l in path.read_text().splitlines())
+
+
+def test_check_keeps_finished_checks_when_one_raises(tmp_path, monkeypatch):
+    files, path = _ledger(tmp_path, [_differs(1), _differs(2), _differs(3)])
+
+    def run(subject, setup, target, *a, **k):
+        if target.line == 2:
+            raise RuntimeError("harness bug")
+        return ROOT
+
+    monkeypatch.setattr(alone, "run_alone", run)
+    with pytest.raises(RuntimeError):
+        alone.check("s", files, tmp_path)
+    saved = [json.loads(l) for l in path.read_text().splitlines()]
+    assert "isolated" in saved[0] and "isolated" not in saved[1]

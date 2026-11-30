@@ -15,6 +15,7 @@ the product with PostgreSQL's. Then:
 - The product still differs: a root difference.
 """
 import json
+import time
 from pathlib import Path
 
 import psycopg
@@ -25,6 +26,8 @@ from compat.tag import ordered
 
 CHECKED = ("differs", "documented")
 BATCH = 500
+RESET_TRIES = 3  # transient errors (YugabyteDB's "expired transaction") retried before giving up
+SAVE_EVERY = 50  # checks between ledger saves, so a failure keeps the finished ones
 
 
 class _Unverified(Exception):
@@ -181,12 +184,37 @@ def _copy(sides, inputs: list) -> list:
     return copied
 
 
+def _reset(sides) -> None:
+    """Drop the check's databases on every side. A product that died is
+    restarted by Docker, so wait for it as the main replay does; a product
+    that keeps failing makes this check unverified. PostgreSQL failing raises."""
+    sides.close()
+    for side in db.SIDES:
+        if side != "b":
+            db.drop_db(sides.subject, side, sides.name(side))
+            continue
+        deadline = time.time() + replay.reconnect_wait_s(sides.subject)
+        tries = 0
+        while True:
+            try:
+                db.drop_db(sides.subject, side, sides.name(side))
+                break
+            except psycopg.OperationalError as e:
+                if time.time() > deadline:
+                    raise _Unverified(f"couldn't reset the product's database: {str(e).splitlines()[0][:200]}")
+            except psycopg.Error as e:
+                tries += 1
+                if tries >= RESET_TRIES:
+                    raise _Unverified(f"couldn't reset the product's database: {str(e).splitlines()[0][:200]}")
+            time.sleep(1)
+
+
 def run_alone(subject: str, setup: list, target, inputs: list, timeout_ms: int = 30000, sql: str | None = None) -> dict:
     subj = db.SUBJECTS[subject]
     sides = replay._Sides(subject, "alone", timeout_ms)
     out = {"a": None, "a2": None, "b": None, "error": None, "copied": [], "setup": len(setup)}
     try:
-        sides.fresh()
+        _reset(sides)
         for s in setup:
             for side in ("a", "a2", "b"):
                 r = _run(sides, s, side, subj)
@@ -253,15 +281,44 @@ def check(subject: str, files: list, ledger: Path, timeout_ms: int = 30000) -> N
     if len(stmts) != len(lines):
         raise RuntimeError(f"ledger has {len(lines)} lines for {len(stmts)} statements")
     index = _index(lines)
-    for i, line in enumerate(lines):
-        if line["outcome"] not in CHECKED:
-            continue
-        idx = _setup_indices(i, lines, shared, index)
-        setup_lines = [lines[j] for j in idx]
-        alone = run_alone(subject, [stmts[j] for j in idx], stmts[i], _inputs(line, setup_lines),
-                          timeout_ms, sql=line.get("sent"))
-        rec = decide(line, alone)
-        line["isolated"] = rec
-        if rec["result"] == "knock_on":
-            _blame(line, rec, setup_lines)
-    path.write_text("".join(json.dumps(l) + "\n" for l in lines))
+
+    def save():
+        tmp = path.with_suffix(".tmp")
+        tmp.write_text("".join(json.dumps(l) + "\n" for l in lines))
+        tmp.replace(path)
+
+    done = 0
+    try:
+        for i, line in enumerate(lines):
+            # A line already checked keeps its result, so a stopped run resumes.
+            if line["outcome"] not in CHECKED or "isolated" in line:
+                continue
+            idx = _setup_indices(i, lines, shared, index)
+            setup_lines = [lines[j] for j in idx]
+            alone = run_alone(subject, [stmts[j] for j in idx], stmts[i], _inputs(line, setup_lines),
+                              timeout_ms, sql=line.get("sent"))
+            rec = decide(line, alone)
+            line["isolated"] = rec
+            if rec["result"] == "knock_on":
+                _blame(line, rec, setup_lines)
+            done += 1
+            if done % SAVE_EVERY == 0:
+                save()
+    finally:
+        save()
+
+
+def main(argv) -> int:
+    """oracle isolate <subject> [ledger]: run the isolated checks on a ledger
+    the replay already wrote, resuming where a stopped run left off."""
+    from compat.corpus import load
+    subject = argv[0]
+    ledger = Path(argv[1] if len(argv) > 1 else "/ledger")
+    check(subject, load(Path("/pg"), Path("/corpus")), ledger)
+    counts = {}
+    for l in (ledger / subject / "outcomes.jsonl").read_text().splitlines():
+        r = json.loads(l).get("isolated", {}).get("result")
+        if r:
+            counts[r] = counts.get(r, 0) + 1
+    print(json.dumps({"subject": subject, "isolated": counts}))
+    return 0
