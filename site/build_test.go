@@ -496,20 +496,21 @@ func TestContactOnEveryPage(t *testing.T) {
 	}
 }
 
-// The Contact page lists every consulting offer under the buyer it is for,
-// and gives the two ways to reach us: a booked call and email.
+// The Contact page lists three offers, says what to send us, and gives the
+// two ways to reach us: a booked call and email.
 func TestContactPageListsOffers(t *testing.T) {
 	temper.Covers(t, "site.contact")
 	page := read(t, filepath.Join(build(t, false), "contact", "index.html"))
 	for _, want := range []string{
 		`href="https://calendly.com/turbolytics/turbolytics-io-intro"`, `href="mailto:danny@turbolytics.io"`,
-		"For vendors", "For teams that run or buy software", "For investors and acquirers",
-		"Full audit", "Compatibility report", "Conformance kit", "Docs accuracy check", "Release gate",
-		"Vendor evaluation", "Incident follow-up", "Test suite audit", "AI workflow setup", "Technical due diligence",
+		"Compatibility report", "Correctness report", "Vendor evaluation", "What to send us",
 	} {
 		if !strings.Contains(page, want) {
 			t.Errorf("contact page lacks %q", want)
 		}
+	}
+	if n := strings.Count(page, `<article class="study">`); n != 3 {
+		t.Errorf("contact page lists %d offers, want 3", n)
 	}
 }
 
@@ -526,9 +527,8 @@ func TestCompatibilityReportsAreFeatured(t *testing.T) {
 			t.Errorf("home page lacks %q", want)
 		}
 	}
-	vendors := contact[strings.Index(contact, "For vendors"):]
-	if first := strings.Index(vendors, "<h3>"); first < 0 || !strings.HasPrefix(vendors[first:], "<h3>Compatibility report</h3>") {
-		t.Errorf("the Contact page does not lead its vendor offers with the compatibility report")
+	if first := strings.Index(contact, "<h3>"); first < 0 || !strings.HasPrefix(contact[first:], "<h3>Compatibility report</h3>") {
+		t.Errorf("the Contact page does not lead its offers with the compatibility report")
 	}
 	for _, want := range []string{"PDF", "badge", "every release", "Independently tested by Temper by Turbolytics"} {
 		if !strings.Contains(contact, want) {

@@ -200,7 +200,7 @@ func Build(opts Options) error {
 		{"case-studies/index.html", "case-studies.html", "Case Studies · Temper by Turbolytics", "../", "case-studies/",
 			"Audits of open-source systems against their own documented guarantees, written up with each project's approval."},
 		{"contact/index.html", "contact.html", "Contact · Temper by Turbolytics", "../", "contact/",
-			"Audits, compatibility reports, vendor evaluations and other work from Turbolytics. Book a call or email us."},
+			"Compatibility reports, correctness reports and vendor evaluations from Turbolytics. Book a call or email us."},
 		{"compatibility/index.html", "compatibility.html", "Postgres compatibility reports · Temper by Turbolytics", "../", "compatibility/",
 			"Is your database really Postgres-compatible? We run real Postgres statements against your product and plain Postgres 17, and show you exactly where the answers differ."},
 		{"compatibility/method/index.html", "compat-method.html", "Compatibility method · Temper by Turbolytics", "../../", "compatibility/method/",
