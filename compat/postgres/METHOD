@@ -7,5 +7,5 @@ date: 2026-11-29
 # the two PostgreSQL servers disagreed on (noise). Any other count is a
 # harness bug.
 control_statements: 52296
-control_matched: 52157
-control_noise: 139
+control_matched: 52154
+control_noise: 142
