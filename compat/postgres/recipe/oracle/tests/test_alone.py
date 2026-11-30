@@ -127,7 +127,7 @@ def test_reset_waits_for_the_product_to_restart(monkeypatch):
 
     monkeypatch.setattr(db, "drop_db", drop)
     alone._reset(SimpleNamespace(subject="doltgres.release", close=lambda: None,
-                                 name=lambda side: "x_alone"))
+                                 name=lambda side: "x_alone", get=lambda side: None))
     assert calls.count("b") == 3
 
 
@@ -157,7 +157,7 @@ def test_reset_failure_on_postgresql_is_raised(monkeypatch):
     monkeypatch.setattr(db, "drop_db", drop)
     with pytest.raises(psycopg.Error):
         alone._reset(SimpleNamespace(subject="yugabyte.release", close=lambda: None,
-                                     name=lambda side: "x_alone"))
+                                     name=lambda side: "x_alone", get=lambda side: None))
 
 
 def _ledger(tmp_path, lines):
@@ -201,3 +201,136 @@ def test_check_keeps_finished_checks_when_one_raises(tmp_path, monkeypatch):
         alone.check("s", files, tmp_path)
     saved = [json.loads(l) for l in path.read_text().splitlines()]
     assert "isolated" in saved[0] and "isolated" not in saved[1]
+
+
+# --- A knock-on needs a cause: something it depends on diverged earlier ---
+
+ANS = {"cols": [["n", "bigint"]], "rows": [["829"]], "sqlstate": None, "error": None, "nrows": 1}
+MATCHES_ALONE = {"a": ANS, "a2": ANS, "b": ANS, "error": None, "copied": ["public.t"], "setup": 2}
+
+
+def _writer(n, outcome, **kw):
+    L = line(n, f"INSERT INTO t VALUES ({n})", writes=["public.t"])
+    L.update(outcome=outcome, **kw)
+    return L
+
+
+def _reader(n):
+    L = line(n, "SELECT count(*) FROM t", reads=["public.t"])
+    L.update(outcome="differs", akey=answer_key(ANS, False))
+    return L
+
+
+def _check(tmp_path, monkeypatch, lines):
+    files, path = _ledger(tmp_path, lines)
+    monkeypatch.setattr(alone, "run_alone", lambda *a, **k: MATCHES_ALONE)
+    alone.check("s", files, tmp_path)
+    return [json.loads(l) for l in path.read_text().splitlines()]
+
+
+def test_matching_alone_with_nothing_diverged_upstream_is_root(tmp_path, monkeypatch):
+    # pg_duckdb counted 827 rows of a table both sides built identically.
+    # Nothing it depends on diverged and no input differed: it's root.
+    monkeypatch.setitem(MATCHES_ALONE, "copied", [])
+    out = _check(tmp_path, monkeypatch, [_writer(1, "postgres_executed"), _writer(2, "match"), _reader(3)])
+    assert out[2]["isolated"]["result"] == "root"
+    assert out[2]["outcome"] == "differs"
+
+
+def test_blame_skips_writers_that_matched(tmp_path, monkeypatch):
+    w1 = _writer(1, "differs")
+    w1.update(isolated={"result": "root"})
+    out = _check(tmp_path, monkeypatch, [w1, _writer(2, "match"), _reader(3)])
+    assert out[2]["isolated"]["result"] == "knock_on"
+    assert out[2]["outcome"] == "drift"
+    assert out[2]["root"] == {"file": "f", "line": 1, "n": 0}
+
+
+def test_blame_follows_a_knock_on_chain_to_its_first_cause(tmp_path, monkeypatch):
+    w1 = _writer(1, "refused")
+    w2 = _writer(2, "drift", root={"file": "f", "line": 1}, via=["public.t"])
+    out = _check(tmp_path, monkeypatch, [w1, w2, _reader(3)])
+    assert out[2]["root"] == {"file": "f", "line": 1, "n": 0}
+    assert out[2]["reason"] == "state diverged earlier: public.t at f:1"
+
+
+def test_reset_retries_creating_the_products_database(monkeypatch):
+    # YugabyteDB drops a database in the background: "Namespace Create Failed:
+    # The namespace is in process of deletion" until it's done.
+    _no_sleep(monkeypatch)
+    monkeypatch.setattr(db, "drop_db", lambda subject, side, name: None)
+    opens = []
+
+    def get(side):
+        opens.append(side)
+        if len(opens) == 1:
+            raise psycopg.errors.InternalError_("Namespace Create Failed: The namespace is in process of deletion")
+
+    alone._reset(SimpleNamespace(subject="yugabyte.release", close=lambda: None,
+                                 name=lambda side: "x_alone", get=get))
+    assert opens == ["b", "b"]
+
+
+def test_a_knock_on_keeps_what_it_was(tmp_path, monkeypatch):
+    w1 = _writer(1, "differs")
+    r = _reader(2)
+    r["reason"] = "different rows"
+    out = _check(tmp_path, monkeypatch, [w1, r])
+    assert out[1]["outcome"] == "drift"
+    assert out[1]["was"] == {"outcome": "differs", "reason": "different rows"}
+
+
+def _proof(monkeypatch, culprit_lines):
+    """The harness's replay of a setup prefix: the table differs once any of
+    culprit_lines has run."""
+    calls = []
+
+    def stores(subject, setup, table, timeout_ms=30000):
+        calls.append(len(setup))
+        return any(st.line in culprit_lines for st in setup)
+
+    monkeypatch.setattr(alone, "_stores_other_rows", stores)
+    return calls
+
+
+def test_a_proven_write_becomes_the_counted_difference(tmp_path, monkeypatch):
+    # pg_duckdb's INSERT ... SELECT i/5 ran in DuckDB: "INSERT 0 1000" on both
+    # sides, different rows stored. Its readers point at it, and it counts.
+    _proof(monkeypatch, {1})
+    out = _check(tmp_path, monkeypatch, [_writer(1, "postgres_executed"), _reader(2)])
+    assert out[0]["outcome"] == "differs"
+    assert out[0]["reason"] == "its output matched, but it stored different rows in public.t"
+    assert out[0]["was"]["outcome"] == "postgres_executed"
+    assert out[1]["outcome"] == "drift"
+    assert out[1]["root"] == {"file": "f", "line": 1, "n": 0}
+
+
+def test_the_proof_finds_the_write_that_made_the_table_differ(tmp_path, monkeypatch):
+    idx = line(3, "CREATE INDEX ti ON t (a)", writes=["public.t"])
+    idx.update(outcome="match")
+    _proof(monkeypatch, {2})
+    out = _check(tmp_path, monkeypatch, [_writer(1, "match"), _writer(2, "match"), idx, _reader(4)])
+    assert out[3]["root"] == {"file": "f", "line": 2, "n": 1}
+    assert [l["outcome"] for l in out[:3]] == ["match", "differs", "match"]
+
+
+def test_an_unproven_copy_leaves_the_difference_root(tmp_path, monkeypatch):
+    _proof(monkeypatch, set())
+    out = _check(tmp_path, monkeypatch, [_writer(1, "match"), _reader(2)])
+    assert out[1]["isolated"]["result"] == "root"
+    assert out[0]["outcome"] == "match"
+
+
+def test_the_proof_runs_once_per_write(tmp_path, monkeypatch):
+    calls = _proof(monkeypatch, {1})
+    _check(tmp_path, monkeypatch, [_writer(1, "match"), _reader(2), _reader(3)])
+    assert len(calls) == 1
+
+
+def test_statements_sharing_a_line_are_told_apart(tmp_path, monkeypatch):
+    # "INSERT ...; SELECT ...;" on one line: the root is the INSERT, by position.
+    _proof(monkeypatch, {1})
+    w, r = _writer(1, "match"), _reader(1)
+    out = _check(tmp_path, monkeypatch, [w, r])
+    assert out[1]["root"]["n"] == 0
+    assert out[0]["outcome"] == "differs"

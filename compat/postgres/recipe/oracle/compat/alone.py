@@ -22,6 +22,7 @@ import psycopg
 from psycopg import sql as q
 
 from compat import db, replay
+from compat.graph import DIVERGING
 from compat.tag import ordered
 
 CHECKED = ("differs", "documented")
@@ -198,6 +199,7 @@ def _reset(sides) -> None:
         while True:
             try:
                 db.drop_db(sides.subject, side, sides.name(side))
+                sides.get(side)  # creates it again; YugabyteDB may still be dropping it
                 break
             except psycopg.OperationalError as e:
                 if time.time() > deadline:
@@ -249,24 +251,122 @@ def decide(line: dict, alone: dict) -> dict:
     return rec
 
 
-def _blame(line: dict, rec: dict, setup_lines: list) -> None:
-    """Make a confirmed knock-on Blocked, pointing at its root."""
-    line["outcome"] = "drift"
-    cand = line.get("candidate")
+DIVERGED = DIVERGING | {"drift"}  # a knock-on's own state change diverged too
+
+
+def _find(ref: dict, before: int, pos: dict):
+    """The ledger position a root reference names. Several statements can
+    share a file and line, so a reference carries its position "n"; one
+    without it names the latest such statement before the knock-on."""
+    if ref.get("n") is not None:
+        return ref["n"]
+    earlier = [k for k in pos.get((ref["file"], ref["line"]), ()) if k < before]
+    return max(earlier) if earlier else None
+
+
+def _ref(j: int, lines: list) -> dict:
+    return {"file": lines[j]["file"], "line": lines[j]["line"], "n": j}
+
+
+def _first_cause(j: int, lines: list, pos: dict) -> int:
+    """Follow a root that is itself a knock-on back to the statement that started it."""
+    while lines[j]["outcome"] == "drift" and lines[j].get("root"):
+        k = _find(lines[j]["root"], j, pos)
+        if k is None or k >= j:
+            break
+        j = k
+    return j
+
+
+def _cause(i: int, rec: dict, setup: list, pos: dict, lines: list, prove=None):
+    """(root position, via) for the statement at i that matched alone: an
+    earlier statement it depends on that diverged. None when nothing it
+    depends on diverged, so the difference is its own. prove(table) names
+    the setup write after which a copied table differs, when no visibly
+    diverged write explains the copy."""
+    cand = lines[i].get("candidate")
     if cand:
-        root, via = cand["root"], cand["via"]
-    else:
-        root, via = None, rec["copied"]
-        for L in reversed(setup_lines):
-            hit = sorted(set(L.get("writes", ())) & set(rec["copied"]))
-            if hit:
-                root, via = {"file": L["file"], "line": L["line"]}, hit
-                break
-    if root:
-        line["root"], line["via"] = root, via
-        line["reason"] = f"state diverged earlier: {via[0]} at {root['file']}:{root['line']}"
-    else:
-        line["reason"] = "matches when run alone"
+        j = _find(cand["root"], i, pos)
+        if j is not None:
+            return _first_cause(j, lines, pos), cand["via"]
+    copied = set(rec["copied"])
+    diverged = [j for j in setup if lines[j]["outcome"] in DIVERGED]
+    for j in reversed(diverged):
+        hit = sorted(set(lines[j].get("writes", ())) & copied)
+        if hit:
+            return _first_cause(j, lines, pos), hit
+    for table in sorted(copied):
+        w = prove(table) if prove else None
+        if w is not None:
+            return w, [table]
+    if diverged:
+        j = diverged[-1]
+        L = lines[j]
+        via = sorted(set(L.get("writes", ())) | set(L.get("creates", ()))) or [L["sql"][:60]]
+        return _first_cause(j, lines, pos), via
+    return None
+
+
+def _stores_other_rows(subject: str, setup: list, table: str, timeout_ms: int = 30000):
+    """Run setup on PostgreSQL and the product and compare one table: True
+    when it differs, False when it matches, None when it can't be told."""
+    subj = db.SUBJECTS[subject]
+    sides = replay._Sides(subject, "alone", timeout_ms)
+    try:
+        _reset(sides)
+        for st in setup:
+            for side in ("a", "b"):
+                r = _run(sides, st, side, subj)
+                if r.get("sqlstate") and side == "a":
+                    return None
+        fp = q.SQL(FINGERPRINT).format(_ident(table))
+        want = sides.get("a").execute(fp).fetchone()
+        try:
+            have = sides.get("b").execute(fp).fetchone()
+        except psycopg.Error:
+            return True  # the product lost or never made the table
+        return have != want
+    except (_Unverified, psycopg.Error):
+        return None
+    finally:
+        sides.drop()
+
+
+def _culprit(subject, table, idx, lines, stmts, timeout_ms, memo):
+    """The setup write after which the table starts to differ, and stays
+    different through the last one; None when no write is proven."""
+    writers = [j for j in idx if table in lines[j].get("writes", ())]
+    found, before = None, False
+    for w in writers:
+        key = (w, table)
+        if key not in memo:
+            memo[key] = _stores_other_rows(subject, [stmts[j] for j in idx if j <= w], table, timeout_ms)
+        now = memo[key]
+        if now is None:
+            return None
+        if now and not before:
+            found = w
+        elif not now:
+            found = None
+        before = now
+    return found if before else None
+
+
+def _count_write(line: dict, table: str) -> None:
+    """A write proven to store other rows is the difference that counts."""
+    if line["outcome"] in DIVERGED:
+        return
+    line["was"] = {"outcome": line["outcome"], "reason": line.get("reason")}
+    line["outcome"] = "differs"
+    line["reason"] = f"its output matched, but it stored different rows in {table}"
+
+
+def _blame(line: dict, root: dict, via: list) -> None:
+    """Make a confirmed knock-on Blocked, pointing at its root."""
+    line["was"] = {"outcome": line["outcome"], "reason": line.get("reason")}
+    line["outcome"] = "drift"
+    line["root"], line["via"] = root, via
+    line["reason"] = f"state diverged earlier: {via[0]} at {root['file']}:{root['line']}"
 
 
 def check(subject: str, files: list, ledger: Path, timeout_ms: int = 30000) -> None:
@@ -281,6 +381,10 @@ def check(subject: str, files: list, ledger: Path, timeout_ms: int = 30000) -> N
     if len(stmts) != len(lines):
         raise RuntimeError(f"ledger has {len(lines)} lines for {len(stmts)} statements")
     index = _index(lines)
+    pos = {}
+    for k, L in enumerate(lines):
+        pos.setdefault((L["file"], L["line"]), []).append(k)
+    memo = {}  # (write, table) -> does the table differ after it
 
     def save():
         tmp = path.with_suffix(".tmp")
@@ -298,9 +402,19 @@ def check(subject: str, files: list, ledger: Path, timeout_ms: int = 30000) -> N
             alone = run_alone(subject, [stmts[j] for j in idx], stmts[i], _inputs(line, setup_lines),
                               timeout_ms, sql=line.get("sent"))
             rec = decide(line, alone)
-            line["isolated"] = rec
             if rec["result"] == "knock_on":
-                _blame(line, rec, setup_lines)
+                def prove(table, idx=idx):
+                    return _culprit(subject, table, idx, lines, stmts, timeout_ms, memo)
+                cause = _cause(i, rec, idx, pos, lines, prove)
+                if cause:
+                    j, via = cause
+                    if lines[j]["outcome"] not in DIVERGED:
+                        _count_write(lines[j], via[0])
+                    _blame(line, _ref(j, lines), via)
+                else:
+                    rec.update(result="root", why="matches when run alone, but nothing it depends on "
+                                                  "diverged, so the difference is its own")
+            line["isolated"] = rec
             done += 1
             if done % SAVE_EVERY == 0:
                 save()

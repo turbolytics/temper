@@ -115,7 +115,7 @@ def test_knock_on_confirmed_alone(tmp_path, monkeypatch):
     assert sel["outcome"] == "drift"
     assert sel["isolated"]["result"] == "knock_on"
     assert sel["isolated"]["copied"] == ["public.t"]
-    assert sel["root"] == {"file": "t", "line": ins["line"]}
+    assert (sel["root"]["file"], sel["root"]["line"]) == ("t", ins["line"])
     assert sel["reason"] == f"state diverged earlier: public.t at t:{ins['line']}"
     assert ins["outcome"] == "differs" and ins["isolated"]["result"] == "root"
 
@@ -129,7 +129,11 @@ def test_knock_on_after_a_write_whose_output_matched(tmp_path, monkeypatch):
     lines = outcomes(tmp_path)
     sel = by_sql(lines, SELECT_T)
     assert sel["outcome"] == "drift", sel
-    assert sel["root"]["line"] == by_sql(lines, "INSERT INTO t VALUES (1),(2)")["line"]
+    ins = by_sql(lines, "INSERT INTO t VALUES (1),(2)")
+    assert sel["root"]["line"] == ins["line"]
+    # The write that stored other rows is the difference that counts.
+    assert ins["outcome"] == "differs"
+    assert ins["reason"] == "its output matched, but it stored different rows in public.t"
 
 
 def test_root_confirmed_alone(tmp_path, monkeypatch):
@@ -194,3 +198,24 @@ def test_reference_stays_clean(tmp_path):
     lines = outcomes(tmp_path)
     assert not any("isolated" in l for l in lines)
     assert [l["outcome"] for l in lines] == ["match", "match", "match", "noise"]
+
+
+def test_identical_tables_are_not_copied_on_pg_duckdb():
+    # pg_duckdb ran the md5 fingerprint in DuckDB and called identical tables
+    # different, so every check copied every table and rewrote its storage.
+    from compat import alone
+    sides = replay._Sides("pg_duckdb.release", "copycheck", 30000)
+    try:
+        sides.fresh()
+        for side in ("a", "b"):
+            c = sides.get(side)
+            c.execute("CREATE TABLE t (a INT, b BIGINT, c float8, d timestamptz)")
+            # Literal rows: an INSERT ... SELECT would run in DuckDB on side b.
+            with c.cursor() as cur:
+                cur.executemany("INSERT INTO t VALUES (%s, %s, %s, %s)",
+                                [(i // 5, i // 10, i / 3, f"2020-01-01 {i % 24:02}:00:00+00") for i in range(1, 1001)])
+        assert alone._copy(sides, ["public.t"]) == []
+        sides.get("b").execute("DELETE FROM t WHERE a = 7")
+        assert alone._copy(sides, ["public.t"]) == ["public.t"]
+    finally:
+        sides.drop()

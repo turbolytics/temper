@@ -121,3 +121,17 @@ def test_no_root_causes():
     section = text.split("## Root causes", 1)[1].split("\n## ", 1)[0]
     assert "\nNone.\n" in section
     assert "or an object an earlier statement changed differently" in text
+
+
+def test_root_on_a_shared_line_shows_its_own_statement():
+    # "INSERT ...; SELECT ...;" on one line: the root names the INSERT by position.
+    ins = o(["sql.function/abs"], "differs", sql="INSERT INTO t VALUES (1)")
+    sel = o(["sql.function/abs"], "match", sql="SELECT 42")
+    ins["line"] = sel["line"] = 5
+    k = knock(5)
+    k["root"]["n"] = 0
+    outs = [ins, sel, k]
+    text = render_report("s", decide(outs), outs, {}, set())
+    section = text.split("## Root causes", 1)[1].split("\n## ", 1)[0]
+    row = next(l for l in section.splitlines() if l.startswith("| regress:x:5 |"))
+    assert "INSERT INTO t VALUES (1)" in row and "| differs |" in row

@@ -104,22 +104,27 @@ def _root_causes(outcomes: list) -> list:
     L = ["## Root causes", "",
          "Each difference that matched PostgreSQL when run alone, with PostgreSQL's inputs, is a knock-on of an "
          "earlier statement. These are those statements.", ""]
-    by_root, objects = Counter(), {}
+    # Several statements can share a file and line: a root's position "n",
+    # when it has one, names the statement exactly.
+    by_root, objects, stmt = Counter(), {}, {}
+    where = {(o["file"], o["line"]): o for o in outcomes}
     for o in outcomes:
         r = o.get("root")
         if o["outcome"] == "drift" and r:
-            key = (r["file"], r["line"])
+            n = r.get("n")
+            key = (r["file"], r["line"], -1 if n is None else n)
             by_root[key] += 1
             objects.setdefault(key, set()).update(o.get("via") or ())
-    where = {(o["file"], o["line"]): o for o in outcomes}
+            stmt[key] = outcomes[n] if n is not None and n < len(outcomes) else where.get((r["file"], r["line"]), {})
     if not by_root:
         L += ["None.", ""]
     else:
         L += ["| Root | Statement | Outcome | Knock-ons | Objects |", "|---|---|---|---|---|"]
-        for (f, n), count in sorted(by_root.items(), key=lambda kv: (-kv[1], kv[0]))[:TOP]:
-            o = where.get((f, n), {})
+        for key, count in sorted(by_root.items(), key=lambda kv: (-kv[1], str(kv[0])))[:TOP]:
+            f, n, _ = key
+            o = stmt[key]
             L.append(f"| {f}:{n} | `{_cell(_shown(o), 80) if o else ''}` | {o.get('outcome', '')} | {count} | "
-                     f"{', '.join(f'`{x}`' for x in sorted(objects[(f, n)]))} |")
+                     f"{', '.join(f'`{x}`' for x in sorted(objects[key]))} |")
         L.append("")
     unverified = [o for o in outcomes if (o.get("isolated") or {}).get("result") == "unverified"]
     L += [f"{len(unverified)} differences were checked alone and could not be verified; they still count.", ""]

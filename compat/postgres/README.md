@@ -51,6 +51,6 @@ Every statement ends with one of 11 outcomes. Crashes and silent wrong answers a
 | Outcome | Meaning |
 |---|---|
 | Not claimed | Your product doesn't claim the feature, or handed the statement to PostgreSQL to run. See Claims on the [method page](https://temper.turbolytics.io/compatibility/method/#claims). |
-| Blocked | An earlier difference prevents a fair test. Examples are an aborted transaction, a table only one side has, or a table an earlier statement changed differently on your product. A different answer becomes Blocked this last way only when it matches PostgreSQL run alone, with PostgreSQL's rows copied in. |
+| Blocked | An earlier difference prevents a fair test. Examples are an aborted transaction, a table only one side has, or a table an earlier statement changed differently on your product. A different answer becomes Blocked this last way only when it matches PostgreSQL run alone, with PostgreSQL's rows copied in, and an earlier statement it depends on is shown to differ. That statement counts instead. A write can report the same result as PostgreSQL and still store different rows; the harness finds it by replaying the writes one at a time, and it counts as a different answer. |
 | Row order | The same rows in a different order, where `ORDER BY` leaves ties. |
 | Noise | PostgreSQL disagreed with itself. |
