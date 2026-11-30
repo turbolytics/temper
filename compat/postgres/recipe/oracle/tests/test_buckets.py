@@ -148,3 +148,18 @@ def test_bucket_fields():
                        "members", "app_members", "representative", "locations"}
     assert bk["scored"] is True and bk["app_members"] == 1
     assert bk["representative"] == {"file": "app:django", "line": 4, "sql": "SELECT 1"}
+
+
+def test_type_signature_names_only_the_columns_that_differ():
+    # varchar returned as text is one cause, whatever columns sit beside it.
+    def t(a_cols, b_cols):
+        side = lambda cols: {"sqlstate": None, "error": None, "cols": [[f"c{i}", c] for i, c in enumerate(cols)],
+                             "rows": [["1"] * len(cols)], "nrows": 1}
+        return L("differs", a=side(a_cols), b=side(b_cols), reason="different column types, same values")
+    two = t(["integer", "character varying"], ["integer", "text"])
+    three = t(["integer", "character varying", "integer"], ["integer", "text", "integer"])
+    assert signature(two, "type") == signature(three, "type") == "character varying -> text"
+    assert signature(t(["numeric", "integer"], ["bigint", "text"]), "type") == "numeric -> bigint, integer -> text"
+    assert len(build([two, three], set(), set(), {})) == 1
+    both = t(["character varying", "character varying"], ["text", "text"])
+    assert signature(both, "type") == "character varying -> text"

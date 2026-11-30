@@ -54,6 +54,10 @@ def signature(line: dict, k: str) -> str:
     if k in ("wrong_error", "refused", "crash"):
         return f"{a.get('sqlstate')} / {b.get('sqlstate')}: {normalize(b.get('error'))}"
     if k == "type":
+        # Only the columns whose types differ: one cause, whatever sits beside it.
+        pairs = [(str(x), str(y)) for (_, x), (_, y) in zip(a.get("cols") or [], b.get("cols") or []) if x != y]
+        if pairs and len(a.get("cols") or []) == len(b.get("cols") or []):
+            return ", ".join(f"{x} -> {y}" for x, y in dict.fromkeys(pairs))  # each pair once, in order
         return f"{_types(a)} -> {_types(b)}"
     if a.get("nrows") != b.get("nrows"):
         return "row count differs"
