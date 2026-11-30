@@ -221,3 +221,15 @@ def test_representative_carries_both_answers():
     [bk] = build([t], set(), set(), {})
     assert bk["representative"]["postgres"] == '[["1"]] (integer)'
     assert bk["representative"]["product"] == '[["1"]] (bigint)'
+
+
+def test_buckets_record_ledger_positions():
+    lines = [L("match"), L("differs", line=2, sql="SELECT 2"), L("differs", line=2, sql="SELECT 3")]
+    b = build(lines, set(), {"sql.function/abs"}, {})[0]
+    assert b["positions"] == [1, 2]
+    assert b["representative"]["n"] in (1, 2)
+    assert lines[b["representative"]["n"]]["sql"] == b["representative"]["sql"]
+
+
+def test_positions_leave_bucket_ids_unchanged():
+    assert build([L("differs")], set(), {"sql.function/abs"}, {})[0]["id"] == "36cf332882"
