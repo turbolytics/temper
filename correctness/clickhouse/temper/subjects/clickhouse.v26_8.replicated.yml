@@ -1,0 +1,11 @@
+# ClickHouse 26.8: two replicas and three Keeper nodes, ReplicatedMergeTree.
+id: clickhouse.v26_8.replicated
+kind: deployment
+feature: subject.v26_8
+implements: [Replicated]
+answers:
+  insert.mode:
+    sync: supported
+    async_wait: supported
+    async_no_wait: supported
+    insert_select: supported

@@ -1,0 +1,139 @@
+# Quorum writes, sequential reads and delete visibility.
+#
+# The quorum scenarios run three replicas with insert_quorum=2, so one replica
+# is free to lag. Each ends by losing one replica for good, drawn from the seed.
+
+- id: quorum.conformance
+  runner: temper
+  name: "Three replicas, quorum of two: one writer and one reader, no faults"
+  description: >
+    Writers insert with insert_quorum=2 and insert_quorum_parallel=0. Readers
+    ask for select_sequential_consistency and must see every insert
+    acknowledged before the read began. Then one replica is lost, and every
+    acknowledged insert must be on the two that remain.
+  seed: 7
+  subjects:
+    clickhouse.v26_11.replicated: {keeper-2611-1: 1, keeper-2611-2: 1, keeper-2611-3: 1, ch-2611-a: 1, ch-2611-b: 1, ch-2611-c: 1}
+    clickhouse.v26_8.replicated: {keeper-268-1: 1, keeper-268-2: 1, keeper-268-3: 1, ch-268-a: 1, ch-268-b: 1, ch-268-c: 1}
+    clickhouse.v26_3.replicated: {keeper-263-1: 1, keeper-263-2: 1, keeper-263-3: 1, ch-263-a: 1, ch-263-b: 1, ch-263-c: 1}
+  covers: [replication.quorum_survives_one_loss, replication.sequential_read, replication.insert_quorum, replication.sequential_select]
+  events:
+    - up: {$subject: true}
+    - run: [probe, quorum-setup, "{subject}"]
+    - run: [probe, quorum-write, "{subject}", conformance]
+    - fault: lose_one
+    - check: {results: {run: [probe, quorum-verdict, "{subject}", conformance], decides: [replication.quorum_survives_one_loss, replication.sequential_read, replication.insert_quorum, replication.sequential_select]}}
+
+- id: quorum.concurrency
+  runner: temper
+  name: "Three replicas, quorum of two: four writers and four readers, no faults"
+  description: >
+    Writers insert with insert_quorum=2 and insert_quorum_parallel=0. Readers
+    ask for select_sequential_consistency and must see every insert
+    acknowledged before the read began. Then one replica is lost, and every
+    acknowledged insert must be on the two that remain.
+  seed: 7
+  subjects:
+    clickhouse.v26_11.replicated: {keeper-2611-1: 1, keeper-2611-2: 1, keeper-2611-3: 1, ch-2611-a: 1, ch-2611-b: 1, ch-2611-c: 1}
+    clickhouse.v26_8.replicated: {keeper-268-1: 1, keeper-268-2: 1, keeper-268-3: 1, ch-268-a: 1, ch-268-b: 1, ch-268-c: 1}
+    clickhouse.v26_3.replicated: {keeper-263-1: 1, keeper-263-2: 1, keeper-263-3: 1, ch-263-a: 1, ch-263-b: 1, ch-263-c: 1}
+  covers: [replication.quorum_survives_one_loss, replication.sequential_read, replication.insert_quorum, replication.sequential_select]
+  events:
+    - up: {$subject: true}
+    - run: [probe, quorum-setup, "{subject}"]
+    - run: [probe, quorum-write, "{subject}", concurrency]
+    - fault: lose_one
+    - check: {results: {run: [probe, quorum-verdict, "{subject}", concurrency], decides: [replication.quorum_survives_one_loss, replication.sequential_read, replication.insert_quorum, replication.sequential_select]}}
+
+- id: quorum.faults
+  runner: temper
+  name: "Three replicas, quorum of two: four writers and four readers while replicas and Keeper nodes fail"
+  description: >
+    Writers insert with insert_quorum=2 and insert_quorum_parallel=0. Readers
+    ask for select_sequential_consistency and must see every insert
+    acknowledged before the read began. Then one replica is lost, and every
+    acknowledged insert must be on the two that remain.
+  seed: 7
+  subjects:
+    clickhouse.v26_11.replicated: {keeper-2611-1: 1, keeper-2611-2: 1, keeper-2611-3: 1, ch-2611-a: 1, ch-2611-b: 1, ch-2611-c: 1}
+    clickhouse.v26_8.replicated: {keeper-268-1: 1, keeper-268-2: 1, keeper-268-3: 1, ch-268-a: 1, ch-268-b: 1, ch-268-c: 1}
+    clickhouse.v26_3.replicated: {keeper-263-1: 1, keeper-263-2: 1, keeper-263-3: 1, ch-263-a: 1, ch-263-b: 1, ch-263-c: 1}
+  covers: [replication.quorum_survives_one_loss, replication.sequential_read, replication.insert_quorum, replication.sequential_select]
+  events:
+    - up: {$subject: true}
+    - run: [probe, quorum-setup, "{subject}"]
+    - hold: {name: writers, run: [probe, quorum-write, "{subject}", faults, "7"]}
+    - sleep: 5s
+    - chaos: {duration: 90s, every: 1s-4s, faults: [ch.kill, ch.pause, ch.stop, ch.disconnect, keeper.kill, keeper.pause, keeper.disconnect]}
+    - run: [probe, stop]
+    - drain: {remaining: {run: [probe, remaining]}, stall: 90s, max: 8m, covers: replication.insert_quorum}
+    - fault: lose_one
+    - check: {results: {run: [probe, quorum-verdict, "{subject}", faults], decides: [replication.quorum_survives_one_loss, replication.sequential_read, replication.insert_quorum, replication.sequential_select]}}
+
+- id: delete.single.conformance
+  runner: temper
+  name: "Lightweight DELETE, one server: one client"
+  description: >
+    Each client inserts a batch, deletes a third of it with DELETE FROM, and
+    reads the batch back at once. No deleted row may come back, then or at
+    the end of the run.
+  subjects:
+    clickhouse.v26_11.single: {ch-2611-s: 1}
+    clickhouse.v26_8.single: {ch-268-s: 1}
+    clickhouse.v26_3.single: {ch-263-s: 1}
+  covers: [mutate.delete_visible, mutate.delete.lightweight]
+  events:
+    - up: {$subject: true}
+    - run: [probe, delete-run, "{subject}", conformance]
+    - check: {results: {run: [probe, delete-verdict, "{subject}", conformance], decides: [mutate.delete_visible, mutate.delete.lightweight]}}
+
+- id: delete.replicated.conformance
+  runner: temper
+  name: "Lightweight DELETE, two replicas: one client"
+  description: >
+    Each client inserts a batch, deletes a third of it with DELETE FROM, and
+    reads the batch back at once. No deleted row may come back, then or at
+    the end of the run.
+  subjects:
+    clickhouse.v26_11.replicated: {keeper-2611-1: 1, keeper-2611-2: 1, keeper-2611-3: 1, ch-2611-a: 1, ch-2611-b: 1}
+    clickhouse.v26_8.replicated: {keeper-268-1: 1, keeper-268-2: 1, keeper-268-3: 1, ch-268-a: 1, ch-268-b: 1}
+    clickhouse.v26_3.replicated: {keeper-263-1: 1, keeper-263-2: 1, keeper-263-3: 1, ch-263-a: 1, ch-263-b: 1}
+  covers: [mutate.delete_visible, mutate.delete.lightweight]
+  events:
+    - up: {$subject: true}
+    - run: [probe, delete-run, "{subject}", conformance]
+    - check: {results: {run: [probe, delete-verdict, "{subject}", conformance], decides: [mutate.delete_visible, mutate.delete.lightweight]}}
+
+- id: delete.single.concurrency
+  runner: temper
+  name: "Lightweight DELETE, one server: eight clients, with merges forced at the same time"
+  description: >
+    Each client inserts a batch, deletes a third of it with DELETE FROM, and
+    reads the batch back at once. No deleted row may come back, then or at
+    the end of the run.
+  subjects:
+    clickhouse.v26_11.single: {ch-2611-s: 1}
+    clickhouse.v26_8.single: {ch-268-s: 1}
+    clickhouse.v26_3.single: {ch-263-s: 1}
+  covers: [mutate.delete_visible, mutate.delete.lightweight]
+  events:
+    - up: {$subject: true}
+    - run: [probe, delete-run, "{subject}", concurrency]
+    - check: {results: {run: [probe, delete-verdict, "{subject}", concurrency], decides: [mutate.delete_visible, mutate.delete.lightweight]}}
+
+- id: delete.replicated.concurrency
+  runner: temper
+  name: "Lightweight DELETE, two replicas: eight clients, with merges forced at the same time"
+  description: >
+    Each client inserts a batch, deletes a third of it with DELETE FROM, and
+    reads the batch back at once. No deleted row may come back, then or at
+    the end of the run.
+  subjects:
+    clickhouse.v26_11.replicated: {keeper-2611-1: 1, keeper-2611-2: 1, keeper-2611-3: 1, ch-2611-a: 1, ch-2611-b: 1}
+    clickhouse.v26_8.replicated: {keeper-268-1: 1, keeper-268-2: 1, keeper-268-3: 1, ch-268-a: 1, ch-268-b: 1}
+    clickhouse.v26_3.replicated: {keeper-263-1: 1, keeper-263-2: 1, keeper-263-3: 1, ch-263-a: 1, ch-263-b: 1}
+  covers: [mutate.delete_visible, mutate.delete.lightweight]
+  events:
+    - up: {$subject: true}
+    - run: [probe, delete-run, "{subject}", concurrency]
+    - check: {results: {run: [probe, delete-verdict, "{subject}", concurrency], decides: [mutate.delete_visible, mutate.delete.lightweight]}}

@@ -1,0 +1,33 @@
+temper: "0.1"
+project: clickhouse-correctness
+
+# A correctness audit of ClickHouse's documented insert, materialized view and
+# replication guarantees. The inventory in temper/ is the whole surface an end
+# user can reach. The first slice tests the dedup, mv, ingest, replication and
+# mutate claims. Everything else is declared and reads missing.
+#
+# This folder is the method only. Results go to a private repository:
+#   temper --root correctness/clickhouse run --out <results>/clickhouse --level faults -- ...
+levels:
+  - name: conformance
+    description: One client, no faults. Every operation does what its documentation says.
+  - name: concurrency
+    description: Many clients at once, mixing insert modes, with no faults.
+  - name: faults
+    description: Server kills, Keeper leader kills, pauses past session timeouts and network cuts, on shortened timeouts, while clients retry.
+  - name: versioning
+    description: Behavior across versions, upgrades and the compatibility setting.
+  - name: compatibility
+    description: Real client libraries and protocols.
+  - name: security
+    description: Users, roles, row policies and quotas.
+  - name: operations
+    description: Backup, restore, attach, detach and partition moves.
+
+packs:
+  - pack: service
+    as: ch
+    with: {target: "ch-*"}
+  - pack: service
+    as: keeper
+    with: {target: "keeper-*"}
