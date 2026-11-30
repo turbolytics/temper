@@ -191,3 +191,65 @@ func TestGenericCompatibilityPagesNameNoPublishedProduct(t *testing.T) {
 		}
 	}
 }
+
+func TestFindingsNeedTenRunsToCountAsConfirmed(t *testing.T) {
+	temper.Covers(t, "site.compatibility_published")
+	out := buildReports(t, func(name, src string) {
+		if name == "acmedb.release" {
+			p := filepath.Join(src, "confirm.json")
+			b, _ := os.ReadFile(p)
+			s := strings.Replace(string(b), `"confirmed": 10,
+  "runs": 10,
+  "statement": "app:django:20"`, `"confirmed": 2,
+  "runs": 2,
+  "statement": "app:django:20"`, 1)
+			if s == string(b) {
+				t.Fatal("fixture edit missed")
+			}
+			os.WriteFile(p, []byte(s), 0o644)
+		}
+	})
+	page := read(t, filepath.Join(out, acmePage))
+	if got := strings.Join(ranks(reportSection(t, page, "findings")), ","); got != "1,4" {
+		t.Fatalf("a 2/2 finding counts as confirmed: %s", got)
+	}
+}
+
+func TestReportNamesMustBeSafePathSegments(t *testing.T) {
+	temper.Covers(t, "site.compatibility_published")
+	reports := filepath.Join(t.TempDir(), "reports")
+	src := fixture(t, "acmedb.release")
+	edit(t, filepath.Join(src, "review.yml"), "name: acmedb", "name: acme db")
+	if err := publish(src, filepath.Join(reports, "postgres-17", "acmedb.release")); err == nil {
+		if _, err := loadReports(reports); err == nil {
+			t.Fatal("a name with a space became a page path")
+		}
+	}
+}
+
+func TestTwoSnapshotsWithOnePageFail(t *testing.T) {
+	temper.Covers(t, "site.compatibility_published")
+	reports := filepath.Join(t.TempDir(), "reports")
+	for _, dir := range []string{"acmedb.release", "acmedb.copy"} {
+		if err := publish(fixture(t, "acmedb.release"), filepath.Join(reports, "postgres-17", dir)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := loadReports(reports); err == nil || !strings.Contains(err.Error(), "acmedb-2.0.1") {
+		t.Fatalf("two snapshots for one page: %v", err)
+	}
+}
+
+func TestALeftoverOldSnapshotIsNotAReport(t *testing.T) {
+	temper.Covers(t, "site.compatibility_published")
+	reports := filepath.Join(t.TempDir(), "reports")
+	for _, dir := range []string{"acmedb.release", "acmedb.release.old"} {
+		if err := publish(fixture(t, "acmedb.release"), filepath.Join(reports, "postgres-17", dir)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rs, err := loadReports(reports)
+	if err != nil || len(rs) != 1 {
+		t.Fatalf("loaded %d reports, err %v", len(rs), err)
+	}
+}

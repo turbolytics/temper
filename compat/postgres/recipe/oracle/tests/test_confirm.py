@@ -58,7 +58,7 @@ def test_a_different_failure_is_a_miss():
 def test_a_crash_bucket_reproduces_when_the_connection_drops():
     crash = bucket("c1", [0], 0, "SELECT 1", type_="crash", signature="None / None: ")
     assert confirm.reproduces(line("SELECT 1", outcome="crash"), crash,
-                              {"error": "the product's connection dropped: server closed"}) == (True, "")
+                              {"a": A, "a2": A, "error": "the product's connection dropped: server closed"}) == (True, "")
 
 
 def test_postgres_changing_its_answer_is_a_miss():
@@ -134,3 +134,72 @@ def test_buckets_without_positions_ask_for_a_new_report(tmp_path):
     ledger, reports, files = setup(tmp_path, [line("SELECT 1")], [old])
     with pytest.raises(SystemExit, match="rerun oracle report"):
         confirm.run_round("s", ledger, reports, run=fake(), files=files)
+
+
+CRASH = bucket("c1", [0], 0, "SELECT 1", type_="crash", signature="None / None: ")
+
+
+def test_a_crash_during_setup_doesnt_confirm_a_crash_bucket():
+    # a and a2 never ran: the statement itself didn't run, so nothing reproduced
+    ok, why = confirm.reproduces(line("SELECT 1", outcome="crash"), CRASH,
+                                 {"a": None, "a2": None, "error": "the product's connection dropped: setup"})
+    assert not ok and "didn't reach the statement" in why
+
+
+def test_a_crash_while_copying_doesnt_confirm_a_crash_bucket():
+    ok, _ = confirm.reproduces(line("SELECT 1", outcome="crash"), CRASH,
+                               {"a": A, "a2": A, "error": "the product's connection dropped while copying t: boom"})
+    assert not ok
+
+
+def test_a_crash_confirms_only_when_postgres_still_gives_its_answer():
+    other = dict(A, rows=[["9"]])
+    ok, why = confirm.reproduces(line("SELECT 1", outcome="crash"), CRASH,
+                                 {"a": other, "a2": other, "error": "the product's connection dropped: x"})
+    assert (ok, why) == (False, "PostgreSQL's answer changed")
+    assert confirm.reproduces(line("SELECT 1", outcome="crash"), CRASH,
+                              {"a": A, "a2": A, "error": "the product's connection dropped: x"}) == (True, "")
+
+
+def test_a_picked_member_that_no_longer_fits_its_bucket_is_refused(tmp_path):
+    # the representative isn't a root, so pick takes position 1, whose ledger line is now a match
+    lines = [line("SELECT 1", result="unverified"), dict(line("SELECT 2"), outcome="match", reason="", b=A)]
+    ledger, reports, files = setup(tmp_path, lines, [bucket("b1", [0, 1], 0, "SELECT 1")])
+    with pytest.raises(SystemExit, match="b1"):
+        confirm.run_round("s", ledger, reports, run=fake(), files=files)
+
+
+def test_rounds_for_another_report_are_refused(tmp_path):
+    ledger, reports, files = setup(tmp_path, [line("SELECT 1")], [bucket("b1", [0], 0, "SELECT 1")])
+    confirm.run_round("s", ledger, reports, run=fake(), files=files)
+    (reports / "buckets.json").write_text(json.dumps({"subject": "s", "buckets": [bucket("b1", [0], 0, "SELECT 1"),
+                                                                                  bucket("b2", [0], 0, "SELECT 1")]}))
+    with pytest.raises(SystemExit, match="older report"):
+        confirm.run_round("s", ledger, reports, run=fake(), files=files)
+
+
+def test_complete_rounds_are_counted(tmp_path):
+    ledger, reports, files = setup(tmp_path, [line("SELECT 1")], [bucket("b1", [0], 0, "SELECT 1")])
+    assert confirm.complete_rounds("s", ledger, reports) == 0
+    confirm.run_round("s", ledger, reports, run=fake(), files=files)
+    confirm.run_round("s", ledger, reports, run=fake(), files=files)
+    assert confirm.complete_rounds("s", ledger, reports) == 2
+
+
+def test_a_line_cut_off_mid_write_is_ignored(tmp_path):
+    ledger, reports, files = setup(tmp_path, [line("SELECT 1")], [bucket("b1", [0], 0, "SELECT 1")])
+    confirm.run_round("s", ledger, reports, run=fake(), files=files)
+    p = ledger / "s" / "confirm" / "round-1.jsonl"
+    p.write_text(p.read_text() + '{"id": "b1", "repro')  # a stop mid-write
+    assert confirm.tally("s", ledger)["b1"]["runs"] == 1
+
+
+def test_a_rerun_signature_matches_the_ledger_s_shortened_answers():
+    # A fresh run's answers aren't shortened: no nrows, every row. The ledger's
+    # signature came from shortened answers, so the rerun must use them too.
+    rows_line = dict(line("SELECT g"), a=dict(A, rows=[], nrows=0), b=dict(B, rows=[["{}"]], nrows=1))
+    rows_line["akey"] = answer_key(dict(A, rows=[], nrows=0), False)
+    fresh_a = {"sqlstate": None, "error": None, "cols": [["x", "integer"]], "rows": []}
+    fresh_b = {"sqlstate": None, "error": None, "cols": [["x", "integer"]], "rows": [["{}"]]}
+    count = bucket("g1", [0], 0, "SELECT g", signature="row count differs")
+    assert confirm.reproduces(rows_line, count, {"a": fresh_a, "a2": fresh_a, "b": fresh_b, "error": None}) == (True, "")

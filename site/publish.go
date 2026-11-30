@@ -1,9 +1,11 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"sort"
@@ -55,7 +57,7 @@ func publish(src, dst string) error {
 	// What a withheld bucket could leak, and what the kept buckets share with it.
 	var kept []any
 	var leaks []string
-	keptFeature, keptLoc := map[string]bool{}, map[string]bool{}
+	keptFeature, keptLoc, keptSig := map[string]bool{}, map[string]bool{}, map[string]bool{}
 	withheld := map[string]map[string]any{}
 	for _, b := range all {
 		bm := b.(map[string]any)
@@ -65,6 +67,7 @@ func publish(src, dst string) error {
 		}
 		kept = append(kept, b)
 		keptFeature[str(bm, "feature")] = true
+		keptSig[str(bm, "signature")] = true
 		for _, l := range list(bm, "locations") {
 			keptLoc[l] = true
 		}
@@ -76,6 +79,9 @@ func publish(src, dst string) error {
 		}
 		if f := str(bm, "feature"); !keptFeature[f] {
 			leaks = append(leaks, f)
+		}
+		if sig := str(bm, "signature"); !keptSig[sig] { // "rows differ" names nothing
+			leaks = append(leaks, sig)
 		}
 		for _, l := range list(bm, "locations") {
 			if !keptLoc[l] { // a file and line can hold several statements
@@ -89,7 +95,8 @@ func publish(src, dst string) error {
 	if err := readJSON(filepath.Join(src, "report.json"), &rep); err != nil {
 		return err
 	}
-	dropSummaryLines(rep, withheld, keptFeature)
+	leaks = append(leaks, dropCrashes(rep, withheld)...)
+	dropSummaryLines(rep, withheld)
 
 	var conf map[string]any
 	hasConfirm := true
@@ -127,44 +134,132 @@ func publish(src, dst string) error {
 	if out["review.yml"], err = yaml.Marshal(rv); err != nil {
 		return err
 	}
-	for name, b := range out {
-		for _, l := range leaks {
-			if strings.TrimSpace(l) != "" && strings.Contains(string(b), l) {
-				return fmt.Errorf("%s would hold %q from a withheld bucket", name, l)
-			}
-		}
+	if err := scanLeaks(out, leakTerms(leaks)); err != nil {
+		return err
 	}
 	return replaceDir(dst, out)
 }
 
-// dropSummaryLines removes the summary's lines that name only withheld
-// buckets. Counts stay: they come from the harness, and name nothing.
-func dropSummaryLines(rep map[string]any, withheld map[string]map[string]any, keptFeature map[string]bool) {
+// dropCrashes removes report.json's crash statements at a withheld bucket's
+// locations, and returns their text for the leak scan.
+func dropCrashes(rep map[string]any, withheld map[string]map[string]any) []string {
+	locs := map[string]bool{}
+	for _, bm := range withheld {
+		for _, l := range list(bm, "locations") {
+			locs[l] = true
+		}
+	}
+	crashes, _ := rep["crashes"].([]any)
+	if len(crashes) == 0 || len(locs) == 0 {
+		return nil
+	}
+	var kept []any
+	var leaks []string
+	for _, c := range crashes {
+		cm, _ := c.(map[string]any)
+		if locs[fmt.Sprintf("%v:%v", cm["file"], cm["line"])] {
+			leaks = append(leaks, str(cm, "sql"), str(cm, "reason"))
+			continue
+		}
+		kept = append(kept, c)
+	}
+	if kept == nil {
+		kept = []any{}
+	}
+	rep["crashes"] = kept
+	return leaks
+}
+
+// dropSummaryLines removes the summary's lines that could name a withheld
+// bucket: a largest-unscored line with its feature, type and signature, and
+// a failing-feature line for any feature it blames. When a kept bucket
+// shares that feature, the line still goes: withholding wins. Counts stay:
+// they come from the harness, and name nothing.
+func dropSummaryLines(rep map[string]any, withheld map[string]map[string]any) {
 	sum, _ := rep["summary"].(map[string]any)
 	if sum == nil || len(withheld) == 0 {
 		return
 	}
-	hidden := map[string]bool{}
+	features, triples := map[string]bool{}, map[string]bool{}
 	for _, bm := range withheld {
-		if f := str(bm, "feature"); !keptFeature[f] {
-			hidden[f] = true
+		for _, f := range append(list(bm, "features"), str(bm, "feature")) {
+			for _, part := range strings.Split(f, "|") {
+				features[part] = true
+			}
 		}
+		triples[str(bm, "feature")+"\x1f"+str(bm, "type")+"\x1f"+str(bm, "signature")] = true
 	}
-	keep := func(items []any) []any {
+	filter := func(items []any, drop func(any) bool) []any {
 		out := []any{}
 		for _, it := range items {
-			if !hidden[str(it, "feature")] {
+			if !drop(it) {
 				out = append(out, it)
 			}
 		}
 		return out
 	}
 	if tf, ok := sum["top_failing"].([]any); ok {
-		sum["top_failing"] = keep(tf)
+		sum["top_failing"] = filter(tf, func(it any) bool { return features[str(it, "feature")] })
 	}
 	if un, ok := sum["unscored"].(map[string]any); ok {
 		if lg, ok := un["largest"].([]any); ok {
-			un["largest"] = keep(lg)
+			un["largest"] = filter(lg, func(it any) bool {
+				return features[str(it, "feature")] || triples[str(it, "feature")+"\x1f"+str(it, "type")+"\x1f"+str(it, "signature")]
+			})
+		}
+	}
+}
+
+// leakTerms are the non-empty texts a withheld bucket could leak.
+func leakTerms(raw []string) []string {
+	var out []string
+	for _, t := range raw {
+		if t = strings.TrimSpace(t); t != "" {
+			out = append(out, t)
+		}
+	}
+	return out
+}
+
+// scanLeaks decodes each file and looks for a term in every string, key
+// included, so JSON or YAML escaping can't hide one.
+func scanLeaks(files map[string][]byte, terms []string) error {
+	for name, b := range files {
+		var v any
+		var err error
+		if strings.HasSuffix(name, ".json") {
+			err = json.Unmarshal(b, &v)
+		} else {
+			err = yaml.Unmarshal(b, &v)
+		}
+		if err != nil {
+			return fmt.Errorf("%s: %w", name, err)
+		}
+		texts := []string{string(b)}
+		collectStrings(v, &texts)
+		for _, s := range texts {
+			for _, t := range terms {
+				if strings.Contains(s, t) {
+					return fmt.Errorf("%s would hold %q from a withheld bucket", name, t)
+				}
+			}
+		}
+	}
+	return nil
+}
+
+func collectStrings(v any, out *[]string) {
+	switch x := v.(type) {
+	case string:
+		*out = append(*out, x)
+	case []any:
+		for _, it := range x {
+			collectStrings(it, out)
+		}
+	case map[string]any:
+		for k, it := range x {
+			*out = append(*out, k)
+			collectStrings(it, out)
 		}
 	}
 }
@@ -200,6 +295,8 @@ func replaceDir(dst string, files map[string][]byte) error {
 		return err
 	}
 	if err := os.Rename(tmp, dst); err != nil {
+		os.Rename(old, dst) // put the old snapshot back
+		os.RemoveAll(tmp)
 		return err
 	}
 	for _, name := range snapshotFiles { // the old snapshot: only its known files
@@ -225,7 +322,9 @@ func readYAML(path string, v any) error {
 	if err != nil {
 		return err
 	}
-	if err := yaml.Unmarshal(b, v); err != nil {
+	dec := yaml.NewDecoder(bytes.NewReader(b))
+	dec.KnownFields(true) // a misspelled key, such as witheld, must fail, not be ignored
+	if err := dec.Decode(v); err != nil && !errors.Is(err, io.EOF) {
 		return fmt.Errorf("%s: %w", path, err)
 	}
 	return nil
