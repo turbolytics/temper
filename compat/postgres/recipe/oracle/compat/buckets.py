@@ -1,0 +1,135 @@
+"""Group every scored difference into a bucket with a type, an impact tier
+and a deterministic score.
+
+A bucket is the set of ledger lines that share a type, a feature and a
+signature (docs/superpowers/specs/2026-11-29-compat-buckets-design.md).
+Score = severity x impact. Nothing here runs SQL or reads a database.
+"""
+import re
+
+from compat.replay import REFUSED
+
+SEVERITY = {"crash": 5, "silent": 4, "wrong_error": 3, "type": 2, "refused": 1}
+BUCKETED = ("crash", "differs", "refused", "documented")
+FLOOR = 0.01
+# A line whose features all pass elsewhere takes its most specific one.
+SPECIFIC = ("sql.function", "sql.type", "sql.operator", "sql.syntax", "sql.command")
+TYPE_REASON = "different column types, same values"
+
+
+def kind(line: dict) -> str | None:
+    """The bucket type of a ledger line, or None for an outcome that isn't bucketed."""
+    o = line.get("outcome")
+    if o not in BUCKETED:
+        return None
+    if o == "crash":
+        return "crash"
+    if o == "refused":
+        return "refused"
+    a, b = line.get("a") or {}, line.get("b") or {}
+    if o == "documented" and (b.get("sqlstate") == "0A000" or REFUSED.search(b.get("error") or "")):
+        return "refused"
+    if TYPE_REASON in (line.get("reason") or ""):
+        return "type"
+    if a.get("sqlstate") or b.get("sqlstate"):
+        return "wrong_error"
+    return "silent"
+
+
+def normalize(message: str | None) -> str:
+    """An error message with names, strings and numbers replaced by placeholders."""
+    m = message or ""
+    m = re.sub(r'"[^"]*"', '"<name>"', m)
+    m = re.sub(r"'[^']*'", "'<s>'", m)
+    m = re.sub(r"\d+", "<n>", m)
+    return " ".join(m.split())
+
+
+def _types(side: dict) -> str:
+    return ", ".join(t for _, t in side.get("cols") or [])
+
+
+def signature(line: dict, k: str) -> str:
+    a, b = line.get("a") or {}, line.get("b") or {}
+    if k in ("wrong_error", "refused", "crash"):
+        return f"{a.get('sqlstate')} / {b.get('sqlstate')}: {normalize(b.get('error'))}"
+    if k == "type":
+        return f"{_types(a)} -> {_types(b)}"
+    if a.get("nrows") != b.get("nrows"):
+        return "row count differs"
+    for ra, rb in zip(a.get("rows") or [], b.get("rows") or []):
+        if any((x is None) != (y is None) for x, y in zip(ra, rb)):
+            return "NULL on one side"
+    return "rows differ"
+
+
+def _specificity(ref: str):
+    group = ref.split("/", 1)[0]
+    return (SPECIFIC.index(group) if group in SPECIFIC else len(SPECIFIC), ref)
+
+
+def feature(line: dict, passed: set) -> str:
+    """The one unproven feature; "a|b|c" when blame is undecided; else, when
+    every feature passes elsewhere, the most specific one."""
+    refs = sorted(set(line.get("refs") or ()))
+    unproven = [r for r in refs if r not in passed]
+    if len(unproven) == 1:
+        return unproven[0]
+    if unproven:
+        return "|".join(unproven)
+    if refs:
+        return min(refs, key=_specificity)
+    return "unattributed"
+
+
+def scored(feat: str, failed: set) -> bool:
+    """Whether the score sees the bucket: any part of its feature fails."""
+    return any(part in failed for part in feat.split("|"))
+
+
+def impact(members: list, feat: str, weights: dict) -> int:
+    if any(str(m.get("file", "")).startswith("app:") for m in members):
+        return 10
+    w = max(weights.get(part, FLOOR) for part in feat.split("|"))
+    if w >= 0.1:
+        return 10
+    if w > FLOOR:
+        return 5
+    return 1
+
+
+def _setup(m: dict) -> float:
+    iso = m.get("isolated")
+    return iso["setup"] if isinstance(iso, dict) and "setup" in iso else float("inf")
+
+
+def build(lines: list, passed: set, failed: set, weights: dict) -> list:
+    """Every bucketed line in exactly one bucket, ranked."""
+    groups = {}
+    for pos, line in enumerate(lines):
+        k = kind(line)
+        if not k:
+            continue
+        feat = feature(line, passed)
+        key = (k, line.get("outcome") == "documented", feat, signature(line, k))
+        groups.setdefault(key, []).append(line)
+    out = []
+    for (k, documented, feat, sig), members in groups.items():
+        # Input order must not matter: members sort by location.
+        members = sorted(members, key=lambda m: (str(m.get("file")), m.get("line") or 0, m.get("sql") or ""))
+        rep = min(members, key=lambda m: (_setup(m), str(m.get("file")), m.get("line") or 0))
+        imp = impact(members, feat, weights)
+        out.append({
+            "score": SEVERITY[k] * imp, "severity": SEVERITY[k], "impact": imp, "type": k,
+            "documented": documented, "feature": feat, "scored": scored(feat, failed), "signature": sig,
+            "members": len(members),
+            "app_members": sum(1 for m in members if str(m.get("file", "")).startswith("app:")),
+            "representative": {"file": rep.get("file"), "line": rep.get("line"), "sql": rep.get("sql")},
+            "locations": [f"{m.get('file')}:{m.get('line')}" for m in members],
+            "_key": "\x1f".join([k, str(documented), feat, sig]),
+        })
+    out.sort(key=lambda b: (-b["score"], -b["app_members"], -b["members"], b["_key"]))
+    for rank, b in enumerate(out, 1):
+        b["rank"] = rank
+        del b["_key"]
+    return out
