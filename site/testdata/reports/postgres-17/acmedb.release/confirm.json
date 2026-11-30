@@ -1,0 +1,48 @@
+{
+ "aaaa000001": {
+  "confirmed": 10,
+  "runs": 10,
+  "statement": "regress:boom:10",
+  "misses": []
+ },
+ "aaaa000002": {
+  "confirmed": 10,
+  "runs": 10,
+  "statement": "app:django:20",
+  "misses": []
+ },
+ "aaaa000003": {
+  "confirmed": 10,
+  "runs": 10,
+  "statement": "regress:secret:30",
+  "misses": []
+ },
+ "aaaa000004": {
+  "confirmed": 10,
+  "runs": 10,
+  "statement": "regress:div:40",
+  "misses": []
+ },
+ "aaaa000005": {
+  "confirmed": 6,
+  "runs": 10,
+  "statement": "regress:types:50",
+  "misses": [
+   {
+    "round": 3,
+    "why": "PostgreSQL's answer changed"
+   }
+  ]
+ },
+ "aaaa000006": {
+  "confirmed": 0,
+  "runs": 10,
+  "statement": "regress:listen:60",
+  "misses": [
+   {
+    "round": 1,
+    "why": "the product matched PostgreSQL"
+   }
+  ]
+ }
+}
