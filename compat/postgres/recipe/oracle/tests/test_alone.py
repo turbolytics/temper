@@ -334,3 +334,19 @@ def test_statements_sharing_a_line_are_told_apart(tmp_path, monkeypatch):
     out = _check(tmp_path, monkeypatch, [w, r])
     assert out[1]["root"]["n"] == 0
     assert out[0]["outcome"] == "differs"
+
+
+def test_a_chain_through_an_aborted_transaction_reaches_the_error(tmp_path, monkeypatch):
+    # Blocked by the older rule: "current transaction is aborted" on the
+    # product, with no root recorded. The root is the statement in that
+    # transaction that errored on the product but not on PostgreSQL.
+    begin = line(1, "BEGIN", txn=["begin", None])
+    bad = _writer(2, "differs")
+    bad["a"], bad["b"] = {"sqlstate": None}, {"sqlstate": "XX000"}
+    blocked = line(3, "SELECT 1")
+    blocked.update(outcome="drift", reason="state diverged earlier: only the subject errored: 25P02",
+                   b={"sqlstate": "25P02"})
+    target = _reader(4)
+    target["candidate"] = {"root": {"file": "f", "line": 3}, "via": ["public.t"]}
+    out = _check(tmp_path, monkeypatch, [begin, bad, blocked, target])
+    assert out[3]["root"]["n"] == 1

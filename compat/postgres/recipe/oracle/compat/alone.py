@@ -326,10 +326,37 @@ def _ref(j: int, lines: list) -> dict:
     return {"file": lines[j]["file"], "line": lines[j]["line"], "n": j}
 
 
+ABORTED = "25P02"  # current transaction is aborted
+
+
+def _aborted_by(j: int, lines: list):
+    """For a line Blocked because the product's transaction was aborted: the
+    statement in that transaction that errored on the product but not on
+    PostgreSQL. None when there is none."""
+    f = lines[j]["file"]
+    for k in range(j - 1, -1, -1):
+        L = lines[k]
+        if L["file"] != f:
+            break
+        a, b = L.get("a") or {}, L.get("b") or {}
+        if b.get("sqlstate") and b.get("sqlstate") != ABORTED and not a.get("sqlstate") \
+                and L["outcome"] in DIVERGING:
+            return k
+        txn = L.get("txn")
+        if txn and txn[0] == "begin":
+            break
+    return None
+
+
 def _first_cause(j: int, lines: list, pos: dict) -> int:
     """Follow a root that is itself a knock-on back to the statement that started it."""
-    while lines[j]["outcome"] == "drift" and lines[j].get("root"):
-        k = _find(lines[j]["root"], j, pos)
+    while lines[j]["outcome"] == "drift":
+        if lines[j].get("root"):
+            k = _find(lines[j]["root"], j, pos)
+        elif (lines[j].get("b") or {}).get("sqlstate") == ABORTED:
+            k = _aborted_by(j, lines)
+        else:
+            k = None
         if k is None or k >= j:
             break
         j = k
