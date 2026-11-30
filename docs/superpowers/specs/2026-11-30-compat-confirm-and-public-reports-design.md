@@ -155,9 +155,11 @@ The target:
 
 1. Refuses unless `review.yml` says `status: published`.
 2. Copies the four inputs into the snapshot, leaving out every withheld
-   bucket: its entry, its statements and its locations.
-3. Fails if a withheld bucket's id, statement or location appears anywhere in
-   the snapshot.
+   bucket: its entry, its statements and its locations. The snapshot's
+   `review.yml` keeps only the number of withheld buckets, never their ids or
+   reasons.
+3. Fails if a withheld bucket's id, statement, location or reason appears
+   anywhere in the snapshot.
 
 The snapshot then goes through a normal pull request. Merging it publishes
 the page.
@@ -218,7 +220,7 @@ The existing `issue`, `impact`, `teaser` and `corrections` keys stay.
    > versions and your customers' workloads, then rerun it on every release.
    > [Get in touch]
 
-   Under it, one line for maintainers: "Maintainers: corrections welcome.
+   "Get in touch" opens the site's existing contact link. Under it, one line for maintainers: "Maintainers: corrections welcome.
    Reply on <discussion> or open an issue."
 
 ### Left out
@@ -238,6 +240,13 @@ still name no product, with one exception: the list of published reports on
 Report pages name their own product. The site test changes to allow exactly
 this.
 
+## Temper declarations
+
+As this repository requires, the new behavior gets features in
+`temper/features.yml` before the code: one for confirmation in the compat
+oracle, and one for the published report pages in the site. Every new test
+says which feature it covers.
+
 ## Tests that prove it
 
 - Confirmation:
@@ -247,8 +256,8 @@ this.
   - Rounds resume after an interruption.
 - Publishing:
   - It refuses a subject that isn't `status: published`.
-  - A withheld bucket's id, statement and locations don't appear in any
-    snapshot file.
+  - A withheld bucket's id, statement, locations and reason don't appear in
+    any snapshot file.
 - Page:
   - Every confirmed, non-withheld bucket appears, in rank order.
   - Intermittent buckets appear only in their section.
