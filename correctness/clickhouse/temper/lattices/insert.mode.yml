@@ -1,0 +1,9 @@
+id: insert.mode
+description: Every way a client can send an insert. A retry in each mode must add nothing.
+applies_to: deployment
+requires: [conformance, faults]
+members:
+  - {key: sync}
+  - {key: async_wait}
+  - {key: async_no_wait}
+  - {key: insert_select}

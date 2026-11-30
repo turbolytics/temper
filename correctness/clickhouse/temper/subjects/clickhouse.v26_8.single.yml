@@ -1,0 +1,10 @@
+# ClickHouse 26.8: one server, MergeTree with non_replicated_deduplication_window set.
+id: clickhouse.v26_8.single
+kind: deployment
+feature: subject.v26_8
+answers:
+  insert.mode:
+    sync: supported
+    async_wait: supported
+    async_no_wait: supported
+    insert_select: supported

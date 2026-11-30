@@ -1,0 +1,91 @@
+# The inventory: every job an end user needs ClickHouse for, one group per id
+# prefix, one feature per operation. Sources are the ClickHouse docs at
+# https://clickhouse.com/docs. A group marked "first slice" is tested now.
+# Every other feature is declared so its cells read missing.
+features:
+  # subjects
+  - {id: subject.v26_11, description: "ClickHouse 26.11, the current stable release (clickhouse/clickhouse-server:26.11).", requires: []}
+  - {id: subject.v26_8, description: "ClickHouse 26.8, a long-term support release (clickhouse/clickhouse-server:26.8).", requires: []}
+  - {id: subject.v26_3, description: "ClickHouse 26.3, a long-term support release (clickhouse/clickhouse-server:26.3).", requires: []}
+
+  # ingest. (first slice) concepts/features/operations/insert
+  - {id: ingest.insert.sync, description: "Writes one INSERT's rows as parts before it returns.", requires: [conformance, concurrency, faults]}
+  - {id: ingest.insert.async_wait, description: "Buffers an INSERT on the server and acknowledges it after the flush (async_insert=1, wait_for_async_insert=1).", requires: [conformance, concurrency, faults]}
+  - {id: ingest.insert.async_no_wait, description: "Buffers an INSERT and acknowledges it before the flush (wait_for_async_insert=0).", requires: [conformance, concurrency]}
+  - {id: ingest.insert.select, description: "Writes the result of a SELECT with INSERT ... SELECT.", requires: [conformance, faults]}
+  - {id: ingest.protocol.http, description: "Accepts inserts and queries over HTTP on port 8123.", requires: [conformance, faults]}
+  - {id: ingest.protocol.native, description: "Accepts inserts and queries over the native protocol on port 9000.", requires: [conformance, faults]}
+  - {id: ingest.formats, description: "Reads and writes rows in the documented input and output formats.", requires: [conformance]}
+
+  # dedup. (first slice) concepts/features/operations/insert/deduplicating-inserts-on-retries
+  - {id: dedup.block_hash, description: "Recognizes a retried insert by the hash of its data.", requires: [conformance, concurrency, faults]}
+  - {id: dedup.token, description: "Recognizes a retried insert by its insert_deduplication_token.", requires: [conformance, faults]}
+  - {id: dedup.window, description: "Keeps a deduplication log of the last N inserts per table.", requires: [conformance, concurrency]}
+  - {id: dedup.insert_select, description: "Deduplicates a retried INSERT ... SELECT whose SELECT is stable.", requires: [conformance]}
+  - {id: dedup.compatibility_setting, description: "Restores the pre-26.2 deduplication defaults through the compatibility setting.", requires: [versioning]}
+
+  # mv. (first slice: incremental and chained) materialized-view
+  - {id: mv.incremental, description: "Runs a view's query on each inserted block and writes the result to the view's target table.", requires: [conformance, concurrency, faults]}
+  - {id: mv.chained, description: "Feeds one materialized view's target into another view.", requires: [conformance, faults]}
+  - {id: mv.aggregating, description: "Keeps aggregate states in an AggregatingMergeTree or SummingMergeTree target.", requires: [conformance, faults]}
+  - {id: mv.parallel_processing, description: "Runs a table's views in parallel with parallel_view_processing.", requires: [conformance, concurrency]}
+  - {id: mv.refreshable, description: "Recomputes a view's whole result on a schedule.", requires: [conformance, faults]}
+
+  # replication. (first slice) engines/table-engines/mergetree-family/replication
+  - {id: replication.replicated_merge_tree, description: "Copies every part to every replica of a ReplicatedMergeTree table.", requires: [conformance, concurrency, faults]}
+  - {id: replication.insert_quorum, description: "Acknowledges an insert only after insert_quorum replicas hold it.", requires: [conformance, faults]}
+  - {id: replication.sequential_select, description: "Reads only quorum-complete data with select_sequential_consistency.", requires: [conformance, concurrency, faults]}
+  - {id: replication.replica_recovery, description: "Brings a restarted or lagging replica back to the shared set of parts.", requires: [faults]}
+  - {id: replication.replicated_database, description: "Replicates DDL across the replicas of a Replicated database.", requires: [conformance, faults]}
+  - {id: replication.on_cluster_ddl, description: "Runs DDL on every node with ON CLUSTER.", requires: [conformance, faults]}
+
+  # keeper. (a fault target in the first slice) guides/sre/keeper
+  - {id: keeper.coordination, description: "Keeps replication metadata in a Raft-replicated store, ClickHouse Keeper.", requires: [faults]}
+  - {id: keeper.reconfiguration, description: "Adds and removes Keeper nodes while the cluster runs.", requires: [operations]}
+
+  # mutate. (first slice: delete visibility) sql-reference/statements/delete, alter
+  - {id: mutate.delete.lightweight, description: "Hides rows with DELETE FROM, and removes them at a later merge.", requires: [conformance, concurrency]}
+  - {id: mutate.delete.alter, description: "Rewrites parts without the rows that ALTER TABLE ... DELETE matches.", requires: [conformance, faults]}
+  - {id: mutate.update.alter, description: "Rewrites parts with the values that ALTER TABLE ... UPDATE sets.", requires: [conformance, faults]}
+  - {id: mutate.update.lightweight, description: "Updates rows with UPDATE through patch parts.", requires: [conformance, concurrency]}
+
+  # engine. engines/table-engines/mergetree-family
+  - {id: engine.replacing, description: "Keeps the latest row per sorting key in ReplacingMergeTree.", requires: [conformance]}
+  - {id: engine.summing, description: "Sums rows per sorting key in SummingMergeTree.", requires: [conformance]}
+  - {id: engine.aggregating, description: "Merges aggregate states per sorting key in AggregatingMergeTree.", requires: [conformance]}
+  - {id: engine.collapsing, description: "Cancels row pairs by sign in CollapsingMergeTree and VersionedCollapsingMergeTree.", requires: [conformance]}
+  - {id: engine.ttl, description: "Deletes or moves rows and columns when their TTL expires.", requires: [conformance]}
+  - {id: engine.projections, description: "Keeps projections consistent with their table.", requires: [conformance, faults]}
+  - {id: engine.skip_indexes, description: "Skips granules with data-skipping indexes without changing a query's result.", requires: [conformance]}
+
+  # distributed. engines/table-engines/special/distributed
+  - {id: distributed.table.select, description: "Fans a SELECT out to every shard and merges the results.", requires: [conformance, faults]}
+  - {id: distributed.table.insert, description: "Routes inserted rows to shards by the sharding key, synchronously or from a local queue.", requires: [conformance, faults]}
+  - {id: distributed.parallel_replicas, description: "Splits one query's work across replicas of a shard.", requires: [conformance, faults]}
+
+  # query. sql-reference. Out of scope: ClickHouse's AST fuzzer, SQLancer, SQLsmith and BuzzHouse cover it.
+  - {id: query.select, description: "Answers SELECT queries: joins, aggregates, window functions and FINAL.", requires: []}
+
+  # ops. operations
+  - {id: ops.backup_restore, description: "Backs a table or database up and restores it with BACKUP and RESTORE.", requires: [operations]}
+  - {id: ops.attach_detach, description: "Detaches and attaches parts, partitions and tables.", requires: [operations]}
+  - {id: ops.partition_move, description: "Moves or replaces a partition between tables.", requires: [operations]}
+  - {id: ops.schema_alter, description: "Adds, drops and modifies columns with ALTER TABLE.", requires: [operations]}
+  - {id: ops.upgrade, description: "Keeps data and deduplication state across an upgrade to a newer release.", requires: [versioning]}
+
+  # security. operations/access-rights
+  - {id: security.rbac, description: "Limits each user to the privileges its roles grant.", requires: [security]}
+  - {id: security.row_policy, description: "Filters the rows a user can read with row policies.", requires: [security]}
+  - {id: security.quotas, description: "Limits a user's resource use with quotas.", requires: [security]}
+
+  # integrations. integrations. PeerDB is its own audit target.
+  - {id: integrations.kafka_engine, description: "Consumes Kafka topics into tables through the Kafka engine and a materialized view.", requires: [conformance, faults]}
+  - {id: integrations.s3, description: "Reads and writes files in object storage with the s3 table function and S3 engines.", requires: [conformance]}
+  - {id: integrations.postgresql, description: "Reads PostgreSQL tables through the PostgreSQL engine and table function.", requires: [conformance]}
+  - {id: integrations.data_lakes, description: "Reads Iceberg, Delta Lake and Hudi tables.", requires: [conformance]}
+
+  # clients. integrations/language-clients
+  - {id: clients.go, description: "Serves the official Go client, clickhouse-go.", requires: [compatibility]}
+  - {id: clients.python, description: "Serves the official Python client, clickhouse-connect.", requires: [compatibility]}
+  - {id: clients.java, description: "Serves the official Java client and JDBC driver.", requires: [compatibility]}
+  - {id: clients.js, description: "Serves the official JavaScript client.", requires: [compatibility]}

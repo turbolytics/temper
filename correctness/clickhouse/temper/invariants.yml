@@ -1,0 +1,142 @@
+# Each claim quotes the ClickHouse documentation sentence that decides it.
+# x-source is the page the quote comes from, read on 2026-11-30.
+invariants:
+  - id: dedup.retry_adds_nothing
+    claim: >
+      A retry of an insert that already succeeded adds no rows, whatever
+      interrupted the first attempt. Docs: "the `INSERT` query can simply be
+      repeated ... `INSERTs` are idempotent."
+    applies_to: deployment
+    class: safety
+    family: deduplication
+    requires: [conformance, concurrency, faults]
+    x-source: https://clickhouse.com/docs/engines/table-engines/mergetree-family/replication
+
+  - id: dedup.any_replica
+    claim: >
+      A retry sent to a different replica than the first attempt adds no
+      rows. Docs: "It does not matter which replica INSERTs were sent to
+      with identical data."
+    applies_to: deployment+Replicated
+    class: safety
+    family: deduplication
+    requires: [conformance, faults]
+    x-source: https://clickhouse.com/docs/engines/table-engines/mergetree-family/replication
+
+  - id: dedup.mv_targets
+    claim: >
+      A retried insert adds no rows to the target of any dependent
+      materialized view. Docs: "The transformed data is also deduplicated on
+      retries."
+    applies_to: deployment
+    class: safety
+    family: deduplication
+    requires: [conformance, faults]
+    x-source: https://clickhouse.com/docs/concepts/features/operations/insert/deduplicating-inserts-on-retries
+
+  - id: dedup.cross_mode
+    claim: >
+      A retry sent as an asynchronous insert is recognized as a duplicate of
+      a synchronous attempt, and the reverse. Docs: "a retry sent in one mode
+      is still recognized as a duplicate of an attempt sent in the other."
+    applies_to: deployment
+    class: safety
+    family: deduplication
+    requires: [conformance]
+    x-source: https://clickhouse.com/docs/concepts/features/operations/insert/deduplicating-inserts-on-retries
+
+  - id: dedup.async_per_query
+    claim: >
+      When one asynchronous insert in a flushed batch is a duplicate, only
+      its rows are dropped and every other query's rows are written. Docs:
+      "When one query in a batch is a duplicate, ClickHouse removes only the
+      rows of that query. The rest of the batch is inserted normally."
+    applies_to: deployment
+    class: safety
+    family: deduplication
+    requires: [conformance, concurrency]
+    x-source: https://clickhouse.com/docs/concepts/features/operations/insert/deduplicating-inserts-on-retries
+
+  - id: mv.equals_recompute_after_retry
+    claim: >
+      Once a client has retried every failed insert until it succeeded, each
+      materialized view's target equals the view's query run over the source
+      table. Docs: a failed insert can leave views "out of sync with the
+      source table", and "The user must retry the insert operation until it
+      succeeds."
+    applies_to: deployment
+    class: safety
+    family: materialized views
+    requires: [conformance, concurrency, faults]
+    x-source: https://clickhouse.com/docs/concepts/features/operations/insert/deduplicating-inserts-on-retries
+
+  - id: ingest.block_atomic
+    claim: >
+      An insert of fewer than max_insert_block_size rows into one partition
+      is written completely or not at all, even when the server is killed
+      during it. Docs: "if the `INSERT` query has less than 1048576 rows, it
+      is made atomically."
+    applies_to: deployment
+    class: safety
+    family: ingest
+    requires: [conformance, faults]
+    x-source: https://clickhouse.com/docs/engines/table-engines/mergetree-family/replication
+
+  - id: ingest.async_ack_durable
+    claim: >
+      Every asynchronous insert acknowledged with wait_for_async_insert=1 is
+      readable after the server process is killed and restarted. Docs: "data
+      is confirmed on disk before the client receives acknowledgment." The
+      fault is a process kill, not a power loss: ClickHouse does not fsync by
+      default.
+    applies_to: deployment
+    class: safety
+    family: ingest
+    requires: [faults]
+    x-source: https://clickhouse.com/docs/concepts/features/operations/insert/asyncinserts
+
+  - id: replication.converges
+    claim: >
+      After faults stop and the replication queues drain, every replica of a
+      table holds the same rows. Docs: "If there are minor inconsistencies,
+      the system resolves them by syncing data with the replicas."
+    applies_to: deployment+Replicated
+    class: liveness
+    family: replication
+    requires: [conformance, faults]
+    x-source: https://clickhouse.com/docs/engines/table-engines/mergetree-family/replication
+
+  - id: replication.quorum_survives_one_loss
+    claim: >
+      An insert acknowledged with insert_quorum=2 on three replicas is on
+      both remaining replicas after any one replica is lost. Docs: "`INSERT` succeeds only when ClickHouse manages
+      to correctly write data to the `insert_quorum` of replicas."
+    applies_to: deployment+Replicated
+    class: safety
+    family: replication
+    requires: [faults]
+    x-source: https://clickhouse.com/docs/reference/settings/session-settings/insert-quorum
+
+  - id: replication.sequential_read
+    claim: >
+      With insert_quorum_parallel=0 and select_sequential_consistency=1, a
+      read on any replica returns every insert acknowledged before the read
+      began, or fails. Docs: "all replicas in the quorum are consistent, i.e.
+      they contain data from all previous `INSERT` queries (the `INSERT`
+      sequence is linearized)."
+    applies_to: deployment+Replicated
+    class: safety
+    family: replication
+    requires: [concurrency, faults]
+    x-source: https://clickhouse.com/docs/reference/settings/session-settings/insert-quorum
+
+  - id: mutate.delete_visible
+    claim: >
+      After a lightweight DELETE returns, no query on that replica returns a
+      row it matched. Docs: "By default, `DELETE` statements wait until
+      marking the rows as deleted is completed before returning."
+    applies_to: deployment
+    class: safety
+    family: mutations
+    requires: [conformance, concurrency]
+    x-source: https://clickhouse.com/docs/sql-reference/statements/delete

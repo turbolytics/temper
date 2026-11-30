@@ -1,0 +1,27 @@
+<clickhouse>
+    <!-- One Keeper node of three. Timeouts are shortened so a fault plays out
+         in seconds. Defaults: session 30000, heartbeat 500, election 1000-2000. -->
+    <logger><level>information</level><console>true</console></logger>
+    <listen_host>0.0.0.0</listen_host>
+    <keeper_server>
+        <tcp_port>9181</tcp_port>
+        <server_id from_env="KEEPER_ID"/>
+        <log_storage_path>/var/lib/clickhouse/coordination/log</log_storage_path>
+        <snapshot_storage_path>/var/lib/clickhouse/coordination/snapshots</snapshot_storage_path>
+        <coordination_settings>
+            <operation_timeout_ms>3000</operation_timeout_ms>
+            <min_session_timeout_ms>2000</min_session_timeout_ms>
+            <session_timeout_ms>6000</session_timeout_ms>
+            <dead_session_check_period_ms>200</dead_session_check_period_ms>
+            <heart_beat_interval_ms>200</heart_beat_interval_ms>
+            <election_timeout_lower_bound_ms>600</election_timeout_lower_bound_ms>
+            <election_timeout_upper_bound_ms>1200</election_timeout_upper_bound_ms>
+            <raft_logs_level>warning</raft_logs_level>
+        </coordination_settings>
+        <raft_configuration>
+            <server><id>1</id><hostname from_env="KEEPER1"/><port>9234</port></server>
+            <server><id>2</id><hostname from_env="KEEPER2"/><port>9234</port></server>
+            <server><id>3</id><hostname from_env="KEEPER3"/><port>9234</port></server>
+        </raft_configuration>
+    </keeper_server>
+</clickhouse>

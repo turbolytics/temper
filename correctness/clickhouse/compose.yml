@@ -1,0 +1,140 @@
+# One ClickHouse deployment per subject. A version runs either as one server
+# (ch-<v>-s) or as two replicas (ch-<v>-a, ch-<v>-b) with three Keeper nodes
+# (keeper-<v>-1..3). The quorum scenarios add a third replica, ch-<v>-c, so
+# that a quorum of two leaves one replica free to lag. The probe drives the workload over HTTP and decides the
+# checks. Its ledger of acknowledged inserts lives in the ledger volume.
+#
+# Timeouts are shortened in recipe/config, with the defaults in comments.
+# Images are pinned by tag; a run records the digests in PROVENANCE.md.
+
+x-ch: &ch
+  environment: &ch_env {CLICKHOUSE_SKIP_USER_SETUP: "1"}
+  healthcheck: {test: [CMD, clickhouse-client, -q, "SELECT 1"], interval: 1s, retries: 90}
+  ulimits: {nofile: {soft: 262144, hard: 262144}}
+  mem_limit: 2g
+
+# A Keeper node has no health check: one node alone has no quorum, and the
+# runner starts services one at a time. The probe's setup waits for Keeper.
+x-keeper: &keeper
+  mem_limit: 512m
+
+services:
+  # No profile: `temper scenarios run --build` skips services behind one, and a
+  # stale probe image would then decide the checks.
+  probe:
+    build: recipe/probe
+    volumes: [ledger:/ledger]
+
+  # ClickHouse 26.11
+  ch-2611-s:
+    <<: *ch
+    image: clickhouse/clickhouse-server:26.11
+    volumes: [./recipe/config/single.xml:/etc/clickhouse-server/config.d/audit.xml:ro]
+  ch-2611-a:
+    <<: *ch
+    image: clickhouse/clickhouse-server:26.11
+    environment: {CLICKHOUSE_SKIP_USER_SETUP: "1", REPLICA: ch-2611-a, KEEPER1: keeper-2611-1, KEEPER2: keeper-2611-2, KEEPER3: keeper-2611-3}
+    volumes: [./recipe/config/replicated.xml:/etc/clickhouse-server/config.d/audit.xml:ro]
+  ch-2611-b:
+    <<: *ch
+    image: clickhouse/clickhouse-server:26.11
+    environment: {CLICKHOUSE_SKIP_USER_SETUP: "1", REPLICA: ch-2611-b, KEEPER1: keeper-2611-1, KEEPER2: keeper-2611-2, KEEPER3: keeper-2611-3}
+    volumes: [./recipe/config/replicated.xml:/etc/clickhouse-server/config.d/audit.xml:ro]
+
+  ch-2611-c:
+    <<: *ch
+    image: clickhouse/clickhouse-server:26.11
+    environment: {CLICKHOUSE_SKIP_USER_SETUP: "1", REPLICA: ch-2611-c, KEEPER1: keeper-2611-1, KEEPER2: keeper-2611-2, KEEPER3: keeper-2611-3}
+    volumes: [./recipe/config/replicated.xml:/etc/clickhouse-server/config.d/audit.xml:ro]
+  keeper-2611-1:
+    <<: *keeper
+    image: clickhouse/clickhouse-keeper:26.11
+    environment: {KEEPER_ID: "1", KEEPER1: keeper-2611-1, KEEPER2: keeper-2611-2, KEEPER3: keeper-2611-3}
+    volumes: [./recipe/config/keeper.xml:/etc/clickhouse-keeper/keeper_config.xml:ro]
+  keeper-2611-2:
+    <<: *keeper
+    image: clickhouse/clickhouse-keeper:26.11
+    environment: {KEEPER_ID: "2", KEEPER1: keeper-2611-1, KEEPER2: keeper-2611-2, KEEPER3: keeper-2611-3}
+    volumes: [./recipe/config/keeper.xml:/etc/clickhouse-keeper/keeper_config.xml:ro]
+  keeper-2611-3:
+    <<: *keeper
+    image: clickhouse/clickhouse-keeper:26.11
+    environment: {KEEPER_ID: "3", KEEPER1: keeper-2611-1, KEEPER2: keeper-2611-2, KEEPER3: keeper-2611-3}
+    volumes: [./recipe/config/keeper.xml:/etc/clickhouse-keeper/keeper_config.xml:ro]
+
+  # ClickHouse 26.8
+  ch-268-s:
+    <<: *ch
+    image: clickhouse/clickhouse-server:26.8
+    volumes: [./recipe/config/single.xml:/etc/clickhouse-server/config.d/audit.xml:ro]
+  ch-268-a:
+    <<: *ch
+    image: clickhouse/clickhouse-server:26.8
+    environment: {CLICKHOUSE_SKIP_USER_SETUP: "1", REPLICA: ch-268-a, KEEPER1: keeper-268-1, KEEPER2: keeper-268-2, KEEPER3: keeper-268-3}
+    volumes: [./recipe/config/replicated.xml:/etc/clickhouse-server/config.d/audit.xml:ro]
+  ch-268-b:
+    <<: *ch
+    image: clickhouse/clickhouse-server:26.8
+    environment: {CLICKHOUSE_SKIP_USER_SETUP: "1", REPLICA: ch-268-b, KEEPER1: keeper-268-1, KEEPER2: keeper-268-2, KEEPER3: keeper-268-3}
+    volumes: [./recipe/config/replicated.xml:/etc/clickhouse-server/config.d/audit.xml:ro]
+
+  ch-268-c:
+    <<: *ch
+    image: clickhouse/clickhouse-server:26.8
+    environment: {CLICKHOUSE_SKIP_USER_SETUP: "1", REPLICA: ch-268-c, KEEPER1: keeper-268-1, KEEPER2: keeper-268-2, KEEPER3: keeper-268-3}
+    volumes: [./recipe/config/replicated.xml:/etc/clickhouse-server/config.d/audit.xml:ro]
+  keeper-268-1:
+    <<: *keeper
+    image: clickhouse/clickhouse-keeper:26.8
+    environment: {KEEPER_ID: "1", KEEPER1: keeper-268-1, KEEPER2: keeper-268-2, KEEPER3: keeper-268-3}
+    volumes: [./recipe/config/keeper.xml:/etc/clickhouse-keeper/keeper_config.xml:ro]
+  keeper-268-2:
+    <<: *keeper
+    image: clickhouse/clickhouse-keeper:26.8
+    environment: {KEEPER_ID: "2", KEEPER1: keeper-268-1, KEEPER2: keeper-268-2, KEEPER3: keeper-268-3}
+    volumes: [./recipe/config/keeper.xml:/etc/clickhouse-keeper/keeper_config.xml:ro]
+  keeper-268-3:
+    <<: *keeper
+    image: clickhouse/clickhouse-keeper:26.8
+    environment: {KEEPER_ID: "3", KEEPER1: keeper-268-1, KEEPER2: keeper-268-2, KEEPER3: keeper-268-3}
+    volumes: [./recipe/config/keeper.xml:/etc/clickhouse-keeper/keeper_config.xml:ro]
+
+  # ClickHouse 26.3
+  ch-263-s:
+    <<: *ch
+    image: clickhouse/clickhouse-server:26.3
+    volumes: [./recipe/config/single.xml:/etc/clickhouse-server/config.d/audit.xml:ro]
+  ch-263-a:
+    <<: *ch
+    image: clickhouse/clickhouse-server:26.3
+    environment: {CLICKHOUSE_SKIP_USER_SETUP: "1", REPLICA: ch-263-a, KEEPER1: keeper-263-1, KEEPER2: keeper-263-2, KEEPER3: keeper-263-3}
+    volumes: [./recipe/config/replicated.xml:/etc/clickhouse-server/config.d/audit.xml:ro]
+  ch-263-b:
+    <<: *ch
+    image: clickhouse/clickhouse-server:26.3
+    environment: {CLICKHOUSE_SKIP_USER_SETUP: "1", REPLICA: ch-263-b, KEEPER1: keeper-263-1, KEEPER2: keeper-263-2, KEEPER3: keeper-263-3}
+    volumes: [./recipe/config/replicated.xml:/etc/clickhouse-server/config.d/audit.xml:ro]
+
+  ch-263-c:
+    <<: *ch
+    image: clickhouse/clickhouse-server:26.3
+    environment: {CLICKHOUSE_SKIP_USER_SETUP: "1", REPLICA: ch-263-c, KEEPER1: keeper-263-1, KEEPER2: keeper-263-2, KEEPER3: keeper-263-3}
+    volumes: [./recipe/config/replicated.xml:/etc/clickhouse-server/config.d/audit.xml:ro]
+  keeper-263-1:
+    <<: *keeper
+    image: clickhouse/clickhouse-keeper:26.3
+    environment: {KEEPER_ID: "1", KEEPER1: keeper-263-1, KEEPER2: keeper-263-2, KEEPER3: keeper-263-3}
+    volumes: [./recipe/config/keeper.xml:/etc/clickhouse-keeper/keeper_config.xml:ro]
+  keeper-263-2:
+    <<: *keeper
+    image: clickhouse/clickhouse-keeper:26.3
+    environment: {KEEPER_ID: "2", KEEPER1: keeper-263-1, KEEPER2: keeper-263-2, KEEPER3: keeper-263-3}
+    volumes: [./recipe/config/keeper.xml:/etc/clickhouse-keeper/keeper_config.xml:ro]
+  keeper-263-3:
+    <<: *keeper
+    image: clickhouse/clickhouse-keeper:26.3
+    environment: {KEEPER_ID: "3", KEEPER1: keeper-263-1, KEEPER2: keeper-263-2, KEEPER3: keeper-263-3}
+    volumes: [./recipe/config/keeper.xml:/etc/clickhouse-keeper/keeper_config.xml:ro]
+
+volumes:
+  ledger: {}

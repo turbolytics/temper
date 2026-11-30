@@ -1,0 +1,4 @@
+faults:
+  # One replica is lost for good: stopped and never started again. The seed
+  # draws which one.
+  lose_one: {target: "ch-*", do: stop}

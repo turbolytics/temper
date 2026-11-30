@@ -1,0 +1,125 @@
+# The first slice: inserts, retries, materialized views and replication.
+# One scenario per deployment shape and level. Run one with:
+#
+#   temper run --out <results>/clickhouse --level faults -- \
+#     temper scenarios run --scenario replicated.faults --subject clickhouse.v26_11.replicated
+#
+# The probe's verdict prints one violation count per reference. Before it
+# prints, it plants a duplicate, a deletion and a stray row, and fails if any
+# check misses them. See recipe/probe/probe.py.
+
+- id: single.conformance
+  runner: temper
+  name: "One server: one client retries every insert, with no faults"
+  description: >
+    One writer sends 48 batches in four insert modes and resends every one after it succeeds. Afterwards every row is present once, every view target
+    equals its query run over the source table.
+  seed: 7
+  subjects:
+    clickhouse.v26_11.single: {ch-2611-s: 1}
+    clickhouse.v26_8.single: {ch-268-s: 1}
+    clickhouse.v26_3.single: {ch-263-s: 1}
+  covers: [dedup.retry_adds_nothing, dedup.mv_targets, dedup.cross_mode, dedup.async_per_query, mv.equals_recompute_after_retry, ingest.block_atomic, ingest.async_ack_durable, insert.mode/sync, insert.mode/async_wait, insert.mode/async_no_wait, insert.mode/insert_select, dedup.block_hash, ingest.insert.sync, ingest.insert.async_wait, ingest.insert.async_no_wait, ingest.insert.select, mv.incremental, mv.chained, mv.aggregating, ingest.protocol.http]
+  events:
+    - up: {$subject: true}
+    - run: [probe, setup, "{subject}"]
+    - run: [probe, write, "{subject}", conformance]
+    - check: {results: {run: [probe, verdict, "{subject}", conformance], decides: [dedup.retry_adds_nothing, dedup.mv_targets, dedup.cross_mode, dedup.async_per_query, mv.equals_recompute_after_retry, ingest.block_atomic, ingest.async_ack_durable, insert.mode/sync, insert.mode/async_wait, insert.mode/async_no_wait, insert.mode/insert_select, dedup.block_hash, ingest.insert.sync, ingest.insert.async_wait, ingest.insert.async_no_wait, ingest.insert.select, mv.incremental, mv.chained, mv.aggregating, ingest.protocol.http]}}
+
+- id: single.concurrency
+  runner: temper
+  name: "One server: eight clients retry inserts at once, with no faults"
+  description: >
+    Eight writers send 320 batches in four insert modes at once and resend half of them. Afterwards every row is present once, every view target
+    equals its query run over the source table.
+  seed: 7
+  subjects:
+    clickhouse.v26_11.single: {ch-2611-s: 1}
+    clickhouse.v26_8.single: {ch-268-s: 1}
+    clickhouse.v26_3.single: {ch-263-s: 1}
+  covers: [dedup.retry_adds_nothing, dedup.mv_targets, dedup.cross_mode, dedup.async_per_query, mv.equals_recompute_after_retry, ingest.block_atomic, ingest.async_ack_durable, insert.mode/sync, insert.mode/async_wait, insert.mode/async_no_wait, insert.mode/insert_select, dedup.block_hash, ingest.insert.sync, ingest.insert.async_wait, ingest.insert.async_no_wait, ingest.insert.select, mv.incremental, mv.chained, mv.aggregating, ingest.protocol.http]
+  events:
+    - up: {$subject: true}
+    - run: [probe, setup, "{subject}"]
+    - run: [probe, write, "{subject}", concurrency]
+    - check: {results: {run: [probe, verdict, "{subject}", concurrency], decides: [dedup.retry_adds_nothing, dedup.mv_targets, dedup.cross_mode, dedup.async_per_query, mv.equals_recompute_after_retry, ingest.block_atomic, ingest.async_ack_durable, insert.mode/sync, insert.mode/async_wait, insert.mode/async_no_wait, insert.mode/insert_select, dedup.block_hash, ingest.insert.sync, ingest.insert.async_wait, ingest.insert.async_no_wait, ingest.insert.select, mv.incremental, mv.chained, mv.aggregating, ingest.protocol.http]}}
+
+- id: single.faults
+  runner: temper
+  name: "One server: clients retry inserts while servers crash, freeze and lose the network"
+  description: >
+    Six writers send batches for 90 seconds while faults hit the servers, and retry every failed or timed-out insert until it succeeds. Afterwards every row is present once, every view target
+    equals its query run over the source table.
+  seed: 7
+  subjects:
+    clickhouse.v26_11.single: {ch-2611-s: 1}
+    clickhouse.v26_8.single: {ch-268-s: 1}
+    clickhouse.v26_3.single: {ch-263-s: 1}
+  covers: [dedup.retry_adds_nothing, dedup.mv_targets, dedup.cross_mode, dedup.async_per_query, mv.equals_recompute_after_retry, ingest.block_atomic, ingest.async_ack_durable, insert.mode/sync, insert.mode/async_wait, insert.mode/async_no_wait, insert.mode/insert_select, dedup.block_hash, ingest.insert.sync, ingest.insert.async_wait, ingest.insert.async_no_wait, ingest.insert.select, mv.incremental, mv.chained, mv.aggregating, ingest.protocol.http]
+  events:
+    - up: {$subject: true}
+    - run: [probe, setup, "{subject}"]
+    - hold: {name: writers, run: [probe, write, "{subject}", faults, "7"]}
+    - sleep: 5s
+    - chaos: {duration: 90s, every: 1s-4s, faults: [ch.kill, ch.pause, ch.restart, ch.stop, ch.disconnect]}
+    - run: [probe, stop]
+    - drain: {remaining: {run: [probe, remaining]}, stall: 90s, max: 8m, covers: ingest.insert.sync}
+    - check: {results: {run: [probe, verdict, "{subject}", faults], decides: [dedup.retry_adds_nothing, dedup.mv_targets, dedup.cross_mode, dedup.async_per_query, mv.equals_recompute_after_retry, ingest.block_atomic, ingest.async_ack_durable, insert.mode/sync, insert.mode/async_wait, insert.mode/async_no_wait, insert.mode/insert_select, dedup.block_hash, ingest.insert.sync, ingest.insert.async_wait, ingest.insert.async_no_wait, ingest.insert.select, mv.incremental, mv.chained, mv.aggregating, ingest.protocol.http]}}
+
+- id: replicated.conformance
+  runner: temper
+  name: "Two replicas: one client retries every insert, with no faults"
+  description: >
+    One writer sends 48 batches in four insert modes and resends every one after it succeeds. Afterwards every row is present once, every view target
+    equals its query run over the source table, and both replicas hold the same rows.
+  seed: 7
+  subjects:
+    clickhouse.v26_11.replicated: {keeper-2611-1: 1, keeper-2611-2: 1, keeper-2611-3: 1, ch-2611-a: 1, ch-2611-b: 1}
+    clickhouse.v26_8.replicated: {keeper-268-1: 1, keeper-268-2: 1, keeper-268-3: 1, ch-268-a: 1, ch-268-b: 1}
+    clickhouse.v26_3.replicated: {keeper-263-1: 1, keeper-263-2: 1, keeper-263-3: 1, ch-263-a: 1, ch-263-b: 1}
+  covers: [dedup.retry_adds_nothing, dedup.mv_targets, dedup.cross_mode, dedup.async_per_query, mv.equals_recompute_after_retry, ingest.block_atomic, ingest.async_ack_durable, insert.mode/sync, insert.mode/async_wait, insert.mode/async_no_wait, insert.mode/insert_select, dedup.block_hash, ingest.insert.sync, ingest.insert.async_wait, ingest.insert.async_no_wait, ingest.insert.select, mv.incremental, mv.chained, mv.aggregating, ingest.protocol.http, dedup.any_replica, replication.converges, replication.replicated_merge_tree]
+  events:
+    - up: {$subject: true}
+    - run: [probe, setup, "{subject}"]
+    - run: [probe, write, "{subject}", conformance]
+    - check: {results: {run: [probe, verdict, "{subject}", conformance], decides: [dedup.retry_adds_nothing, dedup.mv_targets, dedup.cross_mode, dedup.async_per_query, mv.equals_recompute_after_retry, ingest.block_atomic, ingest.async_ack_durable, insert.mode/sync, insert.mode/async_wait, insert.mode/async_no_wait, insert.mode/insert_select, dedup.block_hash, ingest.insert.sync, ingest.insert.async_wait, ingest.insert.async_no_wait, ingest.insert.select, mv.incremental, mv.chained, mv.aggregating, ingest.protocol.http, dedup.any_replica, replication.converges, replication.replicated_merge_tree]}}
+
+- id: replicated.concurrency
+  runner: temper
+  name: "Two replicas: eight clients retry inserts at once, with no faults"
+  description: >
+    Eight writers send 320 batches in four insert modes at once and resend half of them. Afterwards every row is present once, every view target
+    equals its query run over the source table, and both replicas hold the same rows.
+  seed: 7
+  subjects:
+    clickhouse.v26_11.replicated: {keeper-2611-1: 1, keeper-2611-2: 1, keeper-2611-3: 1, ch-2611-a: 1, ch-2611-b: 1}
+    clickhouse.v26_8.replicated: {keeper-268-1: 1, keeper-268-2: 1, keeper-268-3: 1, ch-268-a: 1, ch-268-b: 1}
+    clickhouse.v26_3.replicated: {keeper-263-1: 1, keeper-263-2: 1, keeper-263-3: 1, ch-263-a: 1, ch-263-b: 1}
+  covers: [dedup.retry_adds_nothing, dedup.mv_targets, dedup.cross_mode, dedup.async_per_query, mv.equals_recompute_after_retry, ingest.block_atomic, ingest.async_ack_durable, insert.mode/sync, insert.mode/async_wait, insert.mode/async_no_wait, insert.mode/insert_select, dedup.block_hash, ingest.insert.sync, ingest.insert.async_wait, ingest.insert.async_no_wait, ingest.insert.select, mv.incremental, mv.chained, mv.aggregating, ingest.protocol.http, dedup.any_replica, replication.converges, replication.replicated_merge_tree]
+  events:
+    - up: {$subject: true}
+    - run: [probe, setup, "{subject}"]
+    - run: [probe, write, "{subject}", concurrency]
+    - check: {results: {run: [probe, verdict, "{subject}", concurrency], decides: [dedup.retry_adds_nothing, dedup.mv_targets, dedup.cross_mode, dedup.async_per_query, mv.equals_recompute_after_retry, ingest.block_atomic, ingest.async_ack_durable, insert.mode/sync, insert.mode/async_wait, insert.mode/async_no_wait, insert.mode/insert_select, dedup.block_hash, ingest.insert.sync, ingest.insert.async_wait, ingest.insert.async_no_wait, ingest.insert.select, mv.incremental, mv.chained, mv.aggregating, ingest.protocol.http, dedup.any_replica, replication.converges, replication.replicated_merge_tree]}}
+
+- id: replicated.faults
+  runner: temper
+  name: "Two replicas: clients retry inserts while servers crash, freeze and lose the network"
+  description: >
+    Six writers send batches for 90 seconds while faults hit the servers, and retry every failed or timed-out insert until it succeeds. Afterwards every row is present once, every view target
+    equals its query run over the source table, and both replicas hold the same rows.
+  seed: 7
+  subjects:
+    clickhouse.v26_11.replicated: {keeper-2611-1: 1, keeper-2611-2: 1, keeper-2611-3: 1, ch-2611-a: 1, ch-2611-b: 1}
+    clickhouse.v26_8.replicated: {keeper-268-1: 1, keeper-268-2: 1, keeper-268-3: 1, ch-268-a: 1, ch-268-b: 1}
+    clickhouse.v26_3.replicated: {keeper-263-1: 1, keeper-263-2: 1, keeper-263-3: 1, ch-263-a: 1, ch-263-b: 1}
+  covers: [dedup.retry_adds_nothing, dedup.mv_targets, dedup.cross_mode, dedup.async_per_query, mv.equals_recompute_after_retry, ingest.block_atomic, ingest.async_ack_durable, insert.mode/sync, insert.mode/async_wait, insert.mode/async_no_wait, insert.mode/insert_select, dedup.block_hash, ingest.insert.sync, ingest.insert.async_wait, ingest.insert.async_no_wait, ingest.insert.select, mv.incremental, mv.chained, mv.aggregating, ingest.protocol.http, dedup.any_replica, replication.converges, replication.replicated_merge_tree]
+  events:
+    - up: {$subject: true}
+    - run: [probe, setup, "{subject}"]
+    - hold: {name: writers, run: [probe, write, "{subject}", faults, "7"]}
+    - sleep: 5s
+    - chaos: {duration: 90s, every: 1s-4s, faults: [ch.kill, ch.pause, ch.restart, ch.stop, ch.disconnect, keeper.kill, keeper.pause, keeper.disconnect]}
+    - run: [probe, stop]
+    - drain: {remaining: {run: [probe, remaining]}, stall: 90s, max: 8m, covers: ingest.insert.sync}
+    - check: {results: {run: [probe, verdict, "{subject}", faults], decides: [dedup.retry_adds_nothing, dedup.mv_targets, dedup.cross_mode, dedup.async_per_query, mv.equals_recompute_after_retry, ingest.block_atomic, ingest.async_ack_durable, insert.mode/sync, insert.mode/async_wait, insert.mode/async_no_wait, insert.mode/insert_select, dedup.block_hash, ingest.insert.sync, ingest.insert.async_wait, ingest.insert.async_no_wait, ingest.insert.select, mv.incremental, mv.chained, mv.aggregating, ingest.protocol.http, dedup.any_replica, replication.converges, replication.replicated_merge_tree]}}

@@ -3,7 +3,7 @@
 TEMPER  := go run ./cmd/temper
 EXAMPLE := examples/inventory
 
-.PHONY: test evidence matrix check-matrix example example-matrix compat-postgres check-compat-postgres site serve-site refresh-projects findings-check og-image
+.PHONY: test evidence matrix check-matrix example example-matrix compat-postgres check-compat-postgres correctness-clickhouse check-correctness-clickhouse site serve-site refresh-projects findings-check og-image
 
 test:
 	go vet ./...
@@ -60,6 +60,35 @@ compat-postgres:
 check-compat-postgres:
 	$(TEMPER) --root $(COMPAT) check
 	@if [ -n "$(RESULTS)" ]; then $(TEMPER) --root $(COMPAT) matrix --check --all-levels --out $(abspath $(RESULTS))/postgres; fi
+
+# The ClickHouse correctness audit. correctness/clickhouse holds the method
+# only; its results go to a checkout of the private results repository:
+#   make correctness-clickhouse RESULTS=../compat-results
+CH          := correctness/clickhouse
+CH_VERSIONS := v26_11 v26_8 v26_3
+CH_LEVELS   := conformance concurrency faults
+
+correctness-clickhouse:
+	@test -n "$(RESULTS)" || { echo "set RESULTS to a checkout of the private results repository"; exit 2; }
+	$(TEMPER) --root $(CH) clean --out $(abspath $(RESULTS))/clickhouse
+	for v in $(CH_VERSIONS); do for shape in single replicated; do for level in $(CH_LEVELS); do \
+		$(TEMPER) --root $(CH) run --out $(abspath $(RESULTS))/clickhouse --level $$level -- \
+			$(TEMPER) --root $(CH) scenarios run --scenario $$shape.$$level --subject clickhouse.$$v.$$shape --build || true; \
+	done; done; done
+	for v in $(CH_VERSIONS); do for level in $(CH_LEVELS); do \
+		$(TEMPER) --root $(CH) run --out $(abspath $(RESULTS))/clickhouse --level $$level -- \
+			$(TEMPER) --root $(CH) scenarios run --scenario quorum.$$level --subject clickhouse.$$v.replicated || true; \
+	done; done
+	for v in $(CH_VERSIONS); do for shape in single replicated; do for level in conformance concurrency; do \
+		$(TEMPER) --root $(CH) run --out $(abspath $(RESULTS))/clickhouse --level $$level -- \
+			$(TEMPER) --root $(CH) scenarios run --scenario delete.$$shape.$$level --subject clickhouse.$$v.$$shape || true; \
+	done; done; done
+	$(TEMPER) --root $(CH) matrix --all-levels --out $(abspath $(RESULTS))/clickhouse || test $$? -eq 1
+
+# Without RESULTS, only the declarations are checked (CI has no results).
+check-correctness-clickhouse:
+	$(TEMPER) --root $(CH) check
+	@if [ -n "$(RESULTS)" ]; then $(TEMPER) --root $(CH) matrix --check --all-levels --out $(abspath $(RESULTS))/clickhouse || test $$? -eq 1; fi
 
 # The website, for a local preview. Analytics is off.
 site:
