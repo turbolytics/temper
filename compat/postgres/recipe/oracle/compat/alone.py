@@ -22,6 +22,7 @@ import psycopg
 from psycopg import sql as q
 
 from compat import db, replay
+from compat.access import roles as _role_access
 from compat.graph import DIVERGING
 from compat.tag import ordered
 
@@ -139,9 +140,47 @@ def _ident(name: str):
 FINGERPRINT = "SELECT count(*), md5(coalesce(string_agg(md5(x::text), ',' ORDER BY md5(x::text)), '')) FROM {} x"
 
 
+def _as_harness(conn):
+    """Switch a session that a setup moved to another role back to the
+    harness's user; returns what to restore, or None."""
+    su, cu = conn.execute("SELECT session_user, current_user").fetchone()
+    if su == cu == db.USER:
+        return None
+    conn.execute("RESET SESSION AUTHORIZATION")
+    return su, cu
+
+
+def _restore(conn, saved) -> None:
+    if not saved:
+        return
+    su, cu = saved
+    if su != db.USER:
+        conn.execute(q.SQL("SET SESSION AUTHORIZATION {}").format(q.Identifier(su)))
+    if cu != su:
+        conn.execute(q.SQL("SET ROLE {}").format(q.Identifier(cu)))
+
+
 def _copy(sides, inputs: list) -> list:
-    """Give the product PostgreSQL's contents for every input that differs."""
+    """Give the product PostgreSQL's contents for every input that differs,
+    as the harness's user: the setup may have switched to a role that can't."""
     a, b = sides.get("a"), sides.get("b")
+    saved = {}
+    for side, conn in (("a", a), ("b", b)):
+        try:
+            saved[side] = _as_harness(conn)
+        except psycopg.Error as e:
+            raise _Unverified(f"couldn't switch side {side} back to the harness's user: {str(e).splitlines()[0][:200]}")
+    try:
+        return _copy_inputs(sides, a, b, inputs)
+    finally:
+        for side, conn in (("a", a), ("b", b)):
+            try:
+                _restore(conn, saved.get(side))
+            except psycopg.Error:
+                pass  # the target then runs as the harness; PostgreSQL's answer check catches a change
+
+
+def _copy_inputs(sides, a, b, inputs: list) -> list:
     copied = []
     for name in inputs:
         try:
@@ -211,12 +250,31 @@ def _reset(sides) -> None:
             time.sleep(1)
 
 
-def run_alone(subject: str, setup: list, target, inputs: list, timeout_ms: int = 30000, sql: str | None = None) -> dict:
+def _drop_roles(sides, names) -> None:
+    """Roles outlive databases: drop the ones this setup creates, so a role
+    left by the main pass or an earlier check doesn't make CREATE ROLE fail."""
+    for side in db.SIDES:
+        conn = sides.get(side)
+        for name in names:
+            ident = q.Identifier(name)
+            try:
+                conn.execute(q.SQL("DROP ROLE IF EXISTS {}").format(ident))
+            except psycopg.Error:
+                try:
+                    conn.execute(q.SQL("DROP OWNED BY {}").format(ident))
+                    conn.execute(q.SQL("DROP ROLE IF EXISTS {}").format(ident))
+                except psycopg.Error:
+                    pass  # it owns objects elsewhere; CREATE ROLE then fails and the check says so
+
+
+def run_alone(subject: str, setup: list, target, inputs: list, timeout_ms: int = 30000, sql: str | None = None,
+              roles: tuple = ()) -> dict:
     subj = db.SUBJECTS[subject]
     sides = replay._Sides(subject, "alone", timeout_ms)
     out = {"a": None, "a2": None, "b": None, "error": None, "copied": [], "setup": len(setup)}
     try:
         _reset(sides)
+        _drop_roles(sides, roles)
         for s in setup:
             for side in ("a", "a2", "b"):
                 r = _run(sides, s, side, subj)
@@ -380,6 +438,11 @@ def check(subject: str, files: list, ledger: Path, timeout_ms: int = 30000) -> N
             shared.append(f.shared_db)
     if len(stmts) != len(lines):
         raise RuntimeError(f"ledger has {len(lines)} lines for {len(stmts)} statements")
+    for L in lines:  # ledgers recorded before roles were tracked
+        r = _role_access(L.get("sql", ""))
+        for key, extra in (("creates", r.creates), ("writes", r.writes), ("uses", r.uses)):
+            if extra - set(L.get(key, ())):
+                L[key] = sorted(set(L.get(key, ())) | extra)
     index = _index(lines)
     pos = {}
     for k, L in enumerate(lines):
@@ -399,8 +462,9 @@ def check(subject: str, files: list, ledger: Path, timeout_ms: int = 30000) -> N
                 continue
             idx = _setup_indices(i, lines, shared, index)
             setup_lines = [lines[j] for j in idx]
+            made = sorted({n[5:] for L in setup_lines for n in L.get("creates", ()) if n.startswith("role:")})
             alone = run_alone(subject, [stmts[j] for j in idx], stmts[i], _inputs(line, setup_lines),
-                              timeout_ms, sql=line.get("sent"))
+                              timeout_ms, sql=line.get("sent"), roles=made)
             rec = decide(line, alone)
             if rec["result"] == "knock_on":
                 def prove(table, idx=idx):

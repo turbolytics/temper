@@ -133,8 +133,54 @@ class _Ctes(Visitor):
         self.names.add(node.ctename)
 
 
+class _RoleNames(Visitor):
+    """Every role a tree names (RoleSpec), except PUBLIC, CURRENT_USER and the like."""
+
+    def __init__(self):
+        super().__init__()
+        self.names = set()
+
+    def visit_RoleSpec(self, ancestors, node):
+        if _name(node.roletype) == "ROLESPEC_CSTRING" and node.rolename:
+            self.names.add(node.rolename)
+
+
+def _role_names(node) -> set:
+    v = _RoleNames()
+    v(node)
+    return v.names
+
+
+NO_ROLE = {"none", "default"}
+
+
+def _roles(stmt, acc) -> None:
+    """Roles are server-wide: CREATE ROLE creates one, GRANT and ALTER ROLE
+    change one, and switching to, granting from or owning by one uses it."""
+    if isinstance(stmt, ast.CreateRoleStmt):
+        acc.creates.add(f"role:{stmt.role}")
+    elif isinstance(stmt, ast.DropRoleStmt):
+        acc.drops |= {f"role:{n}" for n in _role_names(stmt)}
+    elif isinstance(stmt, (ast.AlterRoleStmt, ast.AlterRoleSetStmt)):
+        acc.writes |= {f"role:{n}" for n in _role_names(stmt)}
+    elif isinstance(stmt, ast.GrantRoleStmt):
+        acc.writes |= {f"role:{n}" for n in _role_names(ast.GrantRoleStmt(grantee_roles=stmt.grantee_roles))}
+        acc.uses |= {f"role:{p.priv_name}" for p in stmt.granted_roles or () if getattr(p, "priv_name", None)}
+    elif isinstance(stmt, ast.GrantStmt):
+        acc.writes |= {f"role:{n}" for n in _role_names(stmt)}
+    elif isinstance(stmt, ast.VariableSetStmt):
+        if stmt.name in ("role", "session_authorization") and _name(stmt.kind) == "VAR_SET_VALUE":
+            for arg in stmt.args or ():
+                if isinstance(arg, ast.A_Const) and isinstance(arg.val, ast.String) \
+                        and arg.val.sval.lower() not in NO_ROLE:
+                    acc.uses.add(f"role:{arg.val.sval}")
+    else:
+        acc.uses |= {f"role:{n}" for n in _role_names(stmt)}
+
+
 def _statement(stmt, w: _Walk) -> None:
     acc = w.acc
+    _roles(stmt, acc)
     ctes = _Ctes()
     ctes(stmt)
     w.ctes |= ctes.names
@@ -246,4 +292,17 @@ def access(sql: str, search_path: list, temps: set | None = None, builtins: set 
     path = list(search_path) or ["public"]
     for raw in raws:
         _statement(raw.stmt, _Walk(acc, path, set(temps or ()), _builtins() if builtins is None else builtins))
+    return acc
+
+
+def roles(sql: str) -> Access:
+    """Only the roles a statement creates, changes, drops and uses: for
+    ledgers recorded before roles were tracked."""
+    acc = Access()
+    try:
+        raws = pglast.parse_sql(sql)
+    except Exception:
+        return acc
+    for raw in raws:
+        _roles(raw.stmt, acc)
     return acc

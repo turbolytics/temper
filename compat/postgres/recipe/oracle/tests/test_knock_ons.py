@@ -219,3 +219,37 @@ def test_identical_tables_are_not_copied_on_pg_duckdb():
         assert alone._copy(sides, ["public.t"]) == ["public.t"]
     finally:
         sides.drop()
+
+
+def test_a_check_creates_the_roles_its_setup_uses(tmp_path, monkeypatch):
+    # On a fresh server "SET SESSION AUTHORIZATION regress_k1" fails unless the
+    # setup creates the role; a role left by the main pass or an earlier check
+    # must not make CREATE ROLE fail either.
+    q1, q2 = "SELECT a FROM t ORDER BY a", "SELECT a + 1 FROM t ORDER BY 1"
+    plant(monkeypatch, lies={q1: [["7"]], q2: [["8"]]})
+    f = parse_file("t", "CREATE ROLE regress_k1; CREATE TABLE t(a int); INSERT INTO t VALUES (1); "
+                        f"GRANT SELECT ON t TO regress_k1; SET SESSION AUTHORIZATION regress_k1; {q1}; {q2}; "
+                        "RESET SESSION AUTHORIZATION;")
+    try:
+        replay.run(S, [f], tmp_path)
+        lines = outcomes(tmp_path)
+        for q in (q1, q2):
+            iso = by_sql(lines, q)["isolated"]
+            assert iso["result"] == "root", iso
+    finally:
+        from compat import db
+        for side in db.SIDES:
+            with db.connect(S, side) as c:
+                c.execute("DROP ROLE IF EXISTS regress_k1")
+
+
+def test_dropping_a_database_removes_its_subscriptions():
+    # The regression suite's CREATE SUBSCRIPTION blocks DROP DATABASE ... WITH (FORCE).
+    from compat import db
+    db.drop_db(S, "a", "cmp_a_subtest")  # a leftover from an interrupted run
+    db.ensure_db(S, "a", "cmp_a_subtest")
+    with db.connect(S, "a", "cmp_a_subtest") as c:
+        c.execute("CREATE SUBSCRIPTION regress_sub CONNECTION 'dbname=nowhere' PUBLICATION p WITH (connect = false)")
+    db.drop_db(S, "a", "cmp_a_subtest")
+    with db.connect(S, "a") as c:
+        assert not c.execute("SELECT 1 FROM pg_database WHERE datname = 'cmp_a_subtest'").fetchone()

@@ -130,3 +130,35 @@ def test_cursors_are_tracked():
     assert a("FETCH 2 FROM c1").uses == {"cursor:c1"}
     assert a("DELETE FROM t WHERE CURRENT OF c1").uses == {"cursor:c1"}
     assert a("CLOSE c1").uses == {"cursor:c1"}
+
+
+# --- Roles are server-wide objects a setup must create first ---
+
+def test_create_role_creates_it():
+    assert a("CREATE ROLE regress_alice").creates == {"role:regress_alice"}
+    assert a("CREATE USER regress_bob").creates == {"role:regress_bob"}
+
+
+def test_switching_role_uses_it():
+    assert "role:regress_alice" in a("SET SESSION AUTHORIZATION regress_alice").uses
+    assert "role:regress_bob" in a("SET ROLE regress_bob").uses
+    assert not any(u.startswith("role:") for u in a("SET ROLE NONE").uses)
+    assert not any(u.startswith("role:") for u in a("RESET SESSION AUTHORIZATION").uses)
+
+
+def test_grants_change_the_grantee():
+    acc = a("GRANT SELECT ON t TO regress_alice, PUBLIC")
+    assert "role:regress_alice" in acc.writes
+    assert not any("public" == x.split(":")[-1] for x in acc.writes if x.startswith("role:"))
+    acc = a("GRANT regress_admin TO regress_bob")
+    assert "role:regress_bob" in acc.writes and "role:regress_admin" in acc.uses
+
+
+def test_ownership_and_policies_use_the_role():
+    assert "role:regress_alice" in a("ALTER TABLE t OWNER TO regress_alice").uses
+    assert "role:regress_bob" in a("CREATE POLICY p ON t TO regress_bob USING (true)").uses
+    assert "role:regress_bob" in a("ALTER ROLE regress_bob SET work_mem = '1MB'").writes
+
+
+def test_drop_role_drops_it():
+    assert a("DROP ROLE IF EXISTS regress_alice, regress_bob").drops == {"role:regress_alice", "role:regress_bob"}
