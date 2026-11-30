@@ -109,3 +109,20 @@ def test_tally_records_misses_with_their_round(tmp_path):
     t = confirm.tally("s", ledger)["b1"]
     assert (t["confirmed"], t["runs"]) == (1, 2)
     assert t["misses"] == [{"round": 2, "why": "the product matched PostgreSQL"}]
+
+
+def test_a_statement_without_a_line_is_named_by_its_file(tmp_path):
+    ledger, reports, files = setup(tmp_path, [dict(line("SELECT 1"), line=None)],
+                                   [dict(bucket("b1", [0], 0, "SELECT 1"),
+                                         representative={"file": "f", "line": None, "sql": "SELECT 1", "n": 0})])
+    confirm.run_round("s", ledger, reports, run=fake(), files=files)
+    assert confirm.tally("s", ledger)["b1"]["statement"] == "f"
+
+
+def test_reproducing_one_bucket_prints_it(tmp_path, capsys):
+    ledger, reports, files = setup(tmp_path, [line("SELECT 1")], [bucket("b1", [0], 0, "SELECT 1")])
+    assert confirm.reproduce("s", "b1", ledger, reports, run=fake(), files=files) is True
+    out = capsys.readouterr().out
+    assert "-- statement (f:1)\nSELECT 1;" in out and out.rstrip().endswith("-- reproduces")
+    with pytest.raises(SystemExit, match="no bucket nope"):
+        confirm.reproduce("s", "nope", ledger, reports, run=fake(), files=files)

@@ -92,6 +92,11 @@ def _once(subject, lines, stmts, shared, index, bucket, run, timeout_ms=30000):
     return n, idx, out, ok, why
 
 
+def _where(line: dict) -> str:
+    """file:line, or the file alone for a statement with no line (COPY data)."""
+    return line["file"] if line.get("line") is None else f"{line['file']}:{line['line']}"
+
+
 def _rounds(subject: str, ledger: Path) -> dict:
     """round number -> {bucket id: its line}."""
     d = Path(ledger) / subject / "confirm"
@@ -119,7 +124,7 @@ def run_round(subject: str, ledger: Path, reports: Path, run=alone.run_alone, fi
             if b["id"] in done:
                 continue
             pos, _, _, ok, why = _once(subject, lines, stmts, shared, index, b, run)
-            f.write(json.dumps({"id": b["id"], "n": pos, "statement": f"{lines[pos]['file']}:{lines[pos]['line']}",
+            f.write(json.dumps({"id": b["id"], "n": pos, "statement": _where(lines[pos]),
                                 "reproduced": ok, "why": why}) + "\n")
             f.flush()
     return n
@@ -150,7 +155,7 @@ def reproduce(subject: str, bid: str, ledger: Path, reports: Path, run=alone.run
     print(f"-- setup ({len(idx)} statements)")
     for j in idx:
         print(stmts[j].sql.rstrip().rstrip(";") + ";")
-    print(f"-- statement ({lines[n]['file']}:{lines[n]['line']})")
+    print(f"-- statement ({_where(lines[n])})")
     print(lines[n]["sql"].rstrip().rstrip(";") + ";")
     print(f"-- PostgreSQL: {buckets.answer(out.get('a') or {})}")
     print(f"-- {subject}: {buckets.answer(out.get('b') or {}) if not out.get('error') else out['error']}")
