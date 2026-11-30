@@ -297,3 +297,36 @@ def test_pins_from_compose(tmp_path):
         {"name": "pg_duckdb", "image": "pgduckdb/pgduckdb:17-v1.2.2@sha256:bb"},
         {"name": "PostgreSQL", "image": "postgres:17.12@sha256:aa"}]
     assert pins_from_compose("pg_duckdb.release", tmp_path / "missing.yml") == []
+
+
+def test_summary_names_the_test_suites_that_hit_issues():
+    from compat.report import _summary_section, summary
+    v, outs, weights, refs, bs = _sum_fixture()
+    outs = outs + [{"file": "app:django", "line": 1, "outcome": "match", "refs": []},
+                   {"file": "app:pgdump", "line": 1, "outcome": "match", "refs": []}]
+    s = summary(v, outs, weights, refs, bs)
+    assert s["issues"]["test_suites"] == ["Django", "pg_dump"]
+    text = "\n".join(_summary_section(s))
+    assert "The Django and pg_dump test suites hit 0 issues." in text
+    assert "Application traffic" not in text
+
+
+def test_summary_says_when_no_test_suite_ran():
+    from compat.report import _summary_section, summary
+    v, outs, weights, refs, bs = _sum_fixture()
+    s = summary(v, outs, weights, refs, bs)
+    assert s["issues"]["test_suites"] == []
+    assert "No test application's statements were captured." in "\n".join(_summary_section(s))
+
+
+def test_suite_names_read_as_a_list():
+    from compat.report import suites_phrase
+    assert suites_phrase(["Django"]) == "The Django test suite"
+    assert suites_phrase(["Django", "psycopg"]) == "The Django and psycopg test suites"
+    assert suites_phrase(["Django", "psycopg", "pg_dump"]) == "The Django, psycopg and pg_dump test suites"
+
+
+def test_bucket_impact_rule_names_test_applications():
+    from compat.report import _buckets_section
+    text = "\n".join(_buckets_section([]))
+    assert "a statement one of the test applications sent" in text and "application traffic" not in text

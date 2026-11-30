@@ -75,12 +75,18 @@ statement whose features all pass elsewhere takes its most specific feature
 
 | Impact | Rule | Value |
 |---|---|---|
-| Applications hit it | a statement in the bucket comes from application traffic, or the feature's weight is at least 0.1 | 10 |
-| Applications use the feature | the feature's weight is above the 0.01 floor | 5 |
-| No application uses it | otherwise | 1 |
+| Test applications hit it | a statement in the bucket comes from a test application, or the feature's weight is at least 0.1 | 10 |
+| Test applications use the feature | the feature's weight is above the 0.01 floor | 5 |
+| No test application uses it | otherwise | 1 |
+
+The test applications are the Django, psycopg and pg_dump test suites. Their
+statements are the captured application traffic, and a feature's weight is its
+share of that traffic. A report says which test suites hit an issue, never
+"applications" in general: three test suites don't stand for every
+application.
 
 The bug score is severity × impact, from 1 to 50. Buckets rank by score, then
-by statements from application traffic, then by statements. Each bucket says
+by statements from the test applications, then by statements. Each bucket says
 whether the score sees it: the score asks whether each feature works at least
 once, so a difference in a statement whose features all pass elsewhere
 doesn't move it. The report opens with a summary of both: the score lost by
