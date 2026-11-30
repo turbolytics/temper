@@ -18,12 +18,15 @@ import json
 import time
 from pathlib import Path
 
+import pglast
 import psycopg
+from pglast import ast
 from psycopg import sql as q
 
 from compat import db, replay
 from compat.access import roles as _role_access
 from compat.graph import DIVERGING
+from compat.tag import _name
 from compat.tag import ordered
 
 CHECKED = ("differs", "documented")
@@ -66,7 +69,7 @@ def _setup_indices(target: int, lines: list, shared: list, index: dict | None = 
         return set(L.get("reads", ())) | set(L.get("uses", ())) | set(L.get("writes", ()))
 
     own = [i for i in range(target) if in_stream(i) and lines[i]["file"] == t["file"]]
-    keep = {i for i in own if lines[i].get("session") and _ok(lines[i])}
+    keep = _last_settings([i for i in own if lines[i].get("session") and _ok(lines[i])], lines)
     begin = None
     for i in own:
         txn = lines[i].get("txn")
@@ -76,6 +79,21 @@ def _setup_indices(target: int, lines: list, shared: list, index: dict | None = 
             begin = None
     if begin is not None:
         keep |= {i for i in own if i >= begin and _ok(lines[i])}
+    latest = {}
+
+    def latest_creation(n):
+        """The last creation of n before the target, or -1."""
+        if n not in latest:
+            made = [i for i in index.get(n, ()) if i < target and in_stream(i) and _ok(lines[i])
+                    and n in lines[i].get("creates", ())]
+            latest[n] = made[-1] if made else -1
+        return latest[n]
+
+    def _older_incarnation(i, n):
+        """Statement i also depends on an object created again after it: it
+        refers to the older one, which the setup never makes."""
+        return any(latest_creation(d) > i for d in deps(lines[i]) - {n})
+
     todo = list(deps(t))
     for i in keep:
         todo.extend(deps(lines[i]))
@@ -89,10 +107,48 @@ def _setup_indices(target: int, lines: list, shared: list, index: dict | None = 
         created = [i for i in writers if n in lines[i].get("creates", ())]
         since = created[-1] if created else -1  # earlier history of a created object is gone
         for i in writers:
-            if i >= since and i not in keep:
+            if i >= since and i not in keep and not _older_incarnation(i, n):
                 keep.add(i)
                 todo.extend(deps(lines[i]))
     return sorted(keep)
+
+
+def _session_key(sql: str):
+    """Which session setting a SET, RESET or DISCARD statement sets: its
+    variable, "*" for RESET ALL / DISCARD ALL, or None for SET LOCAL (it ends
+    with its transaction) and what can't be parsed."""
+    try:
+        stmt = pglast.parse_sql(sql)[0].stmt
+    except Exception:
+        return None
+    if isinstance(stmt, ast.VariableSetStmt):
+        if stmt.is_local:
+            return None
+        if _name(stmt.kind) == "VAR_RESET_ALL":
+            return "*"
+        return stmt.name
+    if isinstance(stmt, ast.DiscardStmt):
+        target = _name(stmt.target)
+        return "*" if target == "DISCARD_ALL" else target
+    return None
+
+
+def _last_settings(session: list, lines: list) -> set:
+    """Of a file's session statements, only the last setting of each
+    variable matters; RESET ALL or DISCARD ALL clears what came before, and
+    SET SESSION AUTHORIZATION resets the role."""
+    keep, seen = set(), set()
+    for i in reversed(session):
+        k = _session_key(lines[i]["sql"])
+        if k is None or k in seen:
+            continue
+        keep.add(i)
+        if k == "*":
+            break
+        seen.add(k)
+        if k == "session_authorization":
+            seen.add("role")
+    return keep
 
 
 def setup_for(target: int, lines: list, stmts: list, shared: list) -> list:

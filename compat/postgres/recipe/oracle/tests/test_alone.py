@@ -350,3 +350,44 @@ def test_a_chain_through_an_aborted_transaction_reaches_the_error(tmp_path, monk
     target["candidate"] = {"root": {"file": "f", "line": 3}, "via": ["public.t"]}
     out = _check(tmp_path, monkeypatch, [begin, bad, blocked, target])
     assert out[3]["root"]["n"] == 1
+
+
+# --- Session history and older incarnations ---
+
+def _sess(n, sql, uses=()):
+    return line(n, sql, uses=uses, session=True)
+
+
+def test_setup_keeps_only_the_last_setting_of_each_variable():
+    lines = [_sess(1, "SET search_path = a"), _sess(2, "SET search_path = b"),
+             _sess(3, "SET datestyle = 'ISO'"), line(4, "SELECT 1")]
+    assert sqls(setup_for(3, lines, stmts(lines), [False] * 4)) == ["SET search_path = b", "SET datestyle = 'ISO'"]
+
+
+def test_a_reset_role_drops_the_earlier_switch():
+    lines = [line(1, "CREATE ROLE r", creates=["role:r"]),
+             _sess(2, "SET SESSION AUTHORIZATION r", uses=["role:r"]),
+             _sess(3, "RESET SESSION AUTHORIZATION"), line(4, "SELECT 1")]
+    assert sqls(setup_for(3, lines, stmts(lines), [False] * 4)) == ["RESET SESSION AUTHORIZATION"]
+
+
+def test_reset_all_clears_what_came_before():
+    lines = [_sess(1, "SET search_path = a"), _sess(2, "RESET ALL"), line(3, "SELECT 1")]
+    assert sqls(setup_for(2, lines, stmts(lines), [False] * 3)) == ["RESET ALL"]
+
+
+def test_set_local_outside_an_open_transaction_is_not_kept():
+    lines = [_sess(1, "SET search_path = a"), _sess(2, "SET LOCAL search_path = b"), line(3, "SELECT 1")]
+    assert sqls(setup_for(2, lines, stmts(lines), [False] * 3)) == ["SET search_path = a"]
+
+
+def test_setup_skips_a_write_that_refers_to_an_older_incarnation():
+    # GRANT on a table later dropped and created again: in the setup that
+    # older table never exists, so the GRANT would fail.
+    lines = [line(1, "CREATE ROLE r", creates=["role:r"]),
+             line(2, "CREATE TABLE t (a int)", creates=["public.t"]),
+             line(3, "GRANT SELECT ON t TO r", reads=["public.t"], writes=["role:r"]),
+             line(4, "DROP TABLE t"),
+             line(5, "CREATE TABLE t (a int)", creates=["public.t"]),
+             line(6, "SELECT 1", uses=["role:r"], reads=["public.t"])]
+    assert sqls(setup_for(5, lines, stmts(lines), [False] * 6)) == ["CREATE ROLE r", "CREATE TABLE t (a int)"]

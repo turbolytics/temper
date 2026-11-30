@@ -162,3 +162,17 @@ def test_ownership_and_policies_use_the_role():
 
 def test_drop_role_drops_it():
     assert a("DROP ROLE IF EXISTS regress_alice, regress_bob").drops == {"role:regress_alice", "role:regress_bob"}
+
+
+def test_grants_use_their_objects():
+    assert "schema:s1" in a("REVOKE USAGE ON SCHEMA s1 FROM regress_r").uses
+    assert "fdw:foo" in a("GRANT USAGE ON FOREIGN DATA WRAPPER foo TO regress_r").uses
+    assert "server:s" in a("GRANT USAGE ON FOREIGN SERVER s TO regress_r").uses
+
+
+def test_foreign_data_wrappers_and_servers():
+    assert a("CREATE FOREIGN DATA WRAPPER foo").creates == {"fdw:foo"}
+    acc = a("CREATE SERVER s FOREIGN DATA WRAPPER foo")
+    assert acc.creates == {"server:s"} and "fdw:foo" in acc.uses
+    assert a("DROP FOREIGN DATA WRAPPER foo").drops == {"fdw:foo"}
+    assert a("DROP SERVER s").drops == {"server:s"}

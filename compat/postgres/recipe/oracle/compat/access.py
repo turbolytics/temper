@@ -152,6 +152,9 @@ def _role_names(node) -> set:
 
 
 NO_ROLE = {"none", "default"}
+# Objects named by plain strings in GRANT/REVOKE and DROP.
+GRANT_OBJECTS = {"OBJECT_SCHEMA": "schema", "OBJECT_FDW": "fdw", "OBJECT_FOREIGN_SERVER": "server"}
+DROP_OBJECTS = {"OBJECT_FDW": "fdw", "OBJECT_FOREIGN_SERVER": "server"}
 
 
 def _roles(stmt, acc) -> None:
@@ -168,6 +171,17 @@ def _roles(stmt, acc) -> None:
         acc.uses |= {f"role:{p.priv_name}" for p in stmt.granted_roles or () if getattr(p, "priv_name", None)}
     elif isinstance(stmt, ast.GrantStmt):
         acc.writes |= {f"role:{n}" for n in _role_names(stmt)}
+        prefix = GRANT_OBJECTS.get(_name(stmt.objtype))
+        if prefix and _name(stmt.targtype) == "ACL_TARGET_OBJECT":
+            acc.uses |= {f"{prefix}:{o.sval}" for o in stmt.objects or () if isinstance(o, ast.String)}
+    elif isinstance(stmt, ast.CreateFdwStmt):
+        acc.creates.add(f"fdw:{stmt.fdwname}")
+    elif isinstance(stmt, ast.CreateForeignServerStmt):
+        acc.creates.add(f"server:{stmt.servername}")
+        acc.uses.add(f"fdw:{stmt.fdwname}")
+    elif isinstance(stmt, ast.DropStmt) and _name(stmt.removeType) in DROP_OBJECTS:
+        prefix = DROP_OBJECTS[_name(stmt.removeType)]
+        acc.drops |= {f"{prefix}:{o.sval}" for o in stmt.objects or () if isinstance(o, ast.String)}
     elif isinstance(stmt, ast.VariableSetStmt):
         if stmt.name in ("role", "session_authorization") and _name(stmt.kind) == "VAR_SET_VALUE":
             for arg in stmt.args or ():
@@ -296,8 +310,9 @@ def access(sql: str, search_path: list, temps: set | None = None, builtins: set 
 
 
 def roles(sql: str) -> Access:
-    """Only the roles a statement creates, changes, drops and uses: for
-    ledgers recorded before roles were tracked."""
+    """Only the server-wide objects a statement creates, changes, drops and
+    uses (roles, and the schemas, wrappers and servers GRANT names): for
+    ledgers recorded before these were tracked."""
     acc = Access()
     try:
         raws = pglast.parse_sql(sql)
