@@ -126,3 +126,11 @@ def test_reproducing_one_bucket_prints_it(tmp_path, capsys):
     assert "-- statement (f:1)\nSELECT 1;" in out and out.rstrip().endswith("-- reproduces")
     with pytest.raises(SystemExit, match="no bucket nope"):
         confirm.reproduce("s", "nope", ledger, reports, run=fake(), files=files)
+
+
+def test_buckets_without_positions_ask_for_a_new_report(tmp_path):
+    old = bucket("b1", [0], 0, "SELECT 1")
+    del old["positions"], old["representative"]["n"]  # written before buckets recorded positions
+    ledger, reports, files = setup(tmp_path, [line("SELECT 1")], [old])
+    with pytest.raises(SystemExit, match="rerun oracle report"):
+        confirm.run_round("s", ledger, reports, run=fake(), files=files)

@@ -64,6 +64,8 @@ def _load(subject: str, ledger: Path, reports: Path, files):
     lines = [json.loads(x) for x in (Path(ledger) / subject / "outcomes.jsonl").read_text().splitlines()]
     bs = json.loads((Path(reports) / "buckets.json").read_text())["buckets"]
     for b in bs:
+        if "positions" not in b or "n" not in b["representative"]:
+            raise SystemExit("buckets.json has no ledger positions: rerun oracle report to write a new one")
         rep, n = b["representative"], b["representative"]["n"]
         if n >= len(lines) or any(lines[n].get(f) != rep.get(f) for f in ("file", "line", "sql")):
             raise SystemExit(f"buckets.json is older than the ledger: bucket {b['id']}")
