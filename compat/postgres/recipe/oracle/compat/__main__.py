@@ -6,6 +6,7 @@ COMMANDS = {
     # command: module whose main(argv) -> int runs it
     "inventory": "inventory",
     "replay": "replay",
+    "isolate": "alone",
     "check": "verdict",
     "subjects": "subjects",
     "repro": "repro",

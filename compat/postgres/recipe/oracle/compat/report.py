@@ -98,6 +98,44 @@ def _cols(r):
     return ", ".join(f"{n} {t}" for n, t in ((r or {}).get("cols") or []))
 
 
+def _root_causes(outcomes: list) -> list:
+    """The statements that knock-ons point back to, most knock-ons first,
+    then the differences the isolated check couldn't verify."""
+    L = ["## Root causes", "",
+         "Each difference that matched PostgreSQL when run alone, with PostgreSQL's inputs, is a knock-on of an "
+         "earlier statement. These are those statements.", ""]
+    # Several statements can share a file and line: a root's position "n",
+    # when it has one, names the statement exactly.
+    by_root, objects, stmt = Counter(), {}, {}
+    where = {(o["file"], o["line"]): o for o in outcomes}
+    for o in outcomes:
+        r = o.get("root")
+        if o["outcome"] == "drift" and r:
+            n = r.get("n")
+            key = (r["file"], r["line"], -1 if n is None else n)
+            by_root[key] += 1
+            objects.setdefault(key, set()).update(o.get("via") or ())
+            stmt[key] = outcomes[n] if n is not None and n < len(outcomes) else where.get((r["file"], r["line"]), {})
+    if not by_root:
+        L += ["None.", ""]
+    else:
+        L += ["| Root | Statement | Outcome | Knock-ons | Objects |", "|---|---|---|---|---|"]
+        for key, count in sorted(by_root.items(), key=lambda kv: (-kv[1], str(kv[0])))[:TOP]:
+            f, n, _ = key
+            o = stmt[key]
+            L.append(f"| {f}:{n} | `{_cell(_shown(o), 80) if o else ''}` | {o.get('outcome', '')} | {count} | "
+                     f"{', '.join(f'`{x}`' for x in sorted(objects[key]))} |")
+        L.append("")
+    unverified = [o for o in outcomes if (o.get("isolated") or {}).get("result") == "unverified"]
+    L += [f"{len(unverified)} differences were checked alone and could not be verified; they still count.", ""]
+    if unverified:
+        L += ["| Statement | Where | Why |", "|---|---|---|"]
+        for o in unverified[:TOP]:
+            L.append(f"| `{_cell(_shown(o), 80)}` | {o['file']}:{o['line']} | {_cell(o['isolated']['why'])} |")
+        L.append("")
+    return L
+
+
 def render_report(subject: str, v, outcomes: list, weights: dict, all_refs: set) -> str:
     L = [f"# {subject}: PostgreSQL compatibility", ""]
     counts = Counter(o["outcome"] for o in outcomes)
@@ -131,6 +169,7 @@ def render_report(subject: str, v, outcomes: list, weights: dict, all_refs: set)
         L.append("")
     unattributed = [o for o in outcomes if _silent(o)]
     L += [f"Statements with a silent wrong answer, attributed or not: {len(unattributed)}.", ""]
+    L += _root_causes(outcomes)
 
     L += ["## Different result types", "",
           "Same values, but a different column type or name. Applications that read by type or name see the difference.", ""]
@@ -218,7 +257,8 @@ def render_report(subject: str, v, outcomes: list, weights: dict, all_refs: set)
     L += ["", "## Noise and row order", "",
           f"{counts.get('noise', 0)} statements gave two different answers on PostgreSQL itself and were dropped.",
           f"{counts.get('drift', 0)} statements failed only as a knock-on of an earlier difference (an aborted "
-          "transaction, or an object one side lacks); they prove and blame nothing.",
+          "transaction, an object one side lacks, or an object an earlier statement changed differently); they "
+          "prove and blame nothing.",
           f"{counts.get('order', 0)} statements returned the same rows in another order under ORDER BY; tied rows may "
           "come back in any order, so these neither prove nor disprove a feature. A different order on unique "
           "keys would be a bug; check these samples by hand.", ""]

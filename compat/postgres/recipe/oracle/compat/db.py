@@ -7,6 +7,7 @@ seen and dropped. Side "b" is the subject.
 from dataclasses import dataclass, field
 
 import psycopg
+import psycopg.sql
 
 USER, PASSWORD = "postgres", "postgres"
 
@@ -99,7 +100,30 @@ def ensure_db(subject: str, side: str, dbname: str) -> None:
             c.execute(f'CREATE DATABASE "{dbname}"')
 
 
+def _drop_subscriptions(subject: str, side: str, dbname: str) -> None:
+    """A subscription blocks DROP DATABASE even WITH (FORCE). Detach it from
+    its replication slot first, so dropping it doesn't need the publisher."""
+    with psycopg.connect(host=host(subject, side), port=port(subject, side), user=USER, password=PASSWORD,
+                         dbname=dbname, autocommit=True) as c:
+        for (name,) in c.execute("SELECT subname FROM pg_subscription s JOIN pg_database d ON d.oid = s.subdbid "
+                                 "WHERE d.datname = current_database()").fetchall():
+            ident = psycopg.sql.Identifier(name)
+            c.execute(psycopg.sql.SQL("ALTER SUBSCRIPTION {} DISABLE").format(ident))
+            c.execute(psycopg.sql.SQL("ALTER SUBSCRIPTION {} SET (slot_name = NONE)").format(ident))
+            c.execute(psycopg.sql.SQL("DROP SUBSCRIPTION {}").format(ident))
+
+
 def drop_db(subject: str, side: str, dbname: str) -> None:
+    try:
+        _drop_db(subject, side, dbname)
+    except psycopg.errors.ObjectInUse as e:
+        if "subscription" not in str(e):
+            raise
+        _drop_subscriptions(subject, side, dbname)
+        _drop_db(subject, side, dbname)
+
+
+def _drop_db(subject: str, side: str, dbname: str) -> None:
     with psycopg.connect(host=host(subject, side), port=port(subject, side), user=USER, password=PASSWORD,
                          dbname="postgres", autocommit=True) as c:
         try:
