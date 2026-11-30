@@ -147,7 +147,9 @@ def test_bucket_fields():
     assert set(bk) >= {"rank", "score", "severity", "impact", "type", "documented", "feature", "scored", "signature",
                        "members", "app_members", "representative", "locations"}
     assert bk["scored"] is True and bk["app_members"] == 1
-    assert bk["representative"] == {"file": "app:django", "line": 4, "sql": "SELECT 1"}
+    r = bk["representative"]
+    assert (r["file"], r["line"], r["sql"]) == ("app:django", 4, "SELECT 1")
+    assert {"postgres", "product"} <= set(r)
 
 
 def test_type_signature_names_only_the_columns_that_differ():
@@ -195,3 +197,27 @@ def test_feature_ties_break_by_name():
          L("refused", b=err("0A000", "nope"), refs=["sql.function/a"], line=2)]
     [bk] = build(m, set(), set(), {})
     assert bk["feature"] == "sql.function/a"
+
+
+def test_bucket_ids_are_stable():
+    lines = _mixed()
+    a = build(lines, set(), set(), {})
+    b = build(list(reversed(lines)), set(), set(), {})
+    assert [x["id"] for x in a] == [x["id"] for x in b]
+    assert len({x["id"] for x in a}) == len(a)
+    assert all(len(x["id"]) == 10 and int(x["id"], 16) >= 0 for x in a)
+    one = build([L("differs", refs=["sql.function/abs"])], set(), set(), {})[0]["id"]
+    assert one == build([L("differs", refs=["sql.function/abs"], line=9)], set(), set(), {})[0]["id"]
+    assert one != build([L("differs", refs=["sql.function/ln"])], set(), set(), {})[0]["id"]
+
+
+def test_representative_carries_both_answers():
+    [bk] = build([L("differs", b=err("XX000", "boom"))], set(), set(), {})
+    assert bk["representative"]["postgres"] == '[["1"]]'
+    assert bk["representative"]["product"] == "ERROR XX000: boom"
+    t = L("differs", reason="different column types, same values",
+          b={"sqlstate": None, "error": None, "cols": [["x", "bigint"]], "rows": [["1"]], "nrows": 1})
+    t["a"]["rows"] = [["1"]]
+    [bk] = build([t], set(), set(), {})
+    assert bk["representative"]["postgres"] == '[["1"]] (integer)'
+    assert bk["representative"]["product"] == '[["1"]] (bigint)'

@@ -241,3 +241,59 @@ def test_summary_empty():
     s = summary(decide([]), [], {}, set(), [])
     assert s["lost"] == 0 and s["lost_by_group"] == [] and s["top_failing"] == []
     assert s["issues"]["buckets"] == 0 and s["unscored"]["largest"] == []
+
+
+# --- report.json ---
+
+METHOD_TEXT = ("# c\nversion: 1.1\ndate: 2026-11-30\ncontrol_statements: 52296\n"
+               "control_matched: 52154\ncontrol_noise: 142\n")
+
+
+def _rj_fixture(tmp_path):
+    v, outs, weights, refs, bs = _sum_fixture()
+    crash = o(["sql.function/b"], "crash", sql="SELECT b(0)", file="regress:y")
+    crash["reason"] = "server closed the connection"
+    app_ok, app_bad = o(["sql.function/a"], "match", file="app:django"), o(["sql.function/a"], "differs", file="app:django")
+    outs = outs + [crash, app_ok, app_bad]
+    m = tmp_path / "METHOD"
+    m.write_text(METHOD_TEXT)
+    from compat.report import method_info
+    return decide(outs, refs), outs, weights, refs, method_info(m)
+
+
+def test_report_json_has_the_report_numbers(tmp_path):
+    from compat.report import coverage, report_data, score
+    v, outs, weights, refs, method = _rj_fixture(tmp_path)
+    d = report_data("pg_duckdb.release", v, outs, weights, refs, method, pins=[{"name": "pg_duckdb", "image": "x@sha256:1"}])
+    assert d["subject"] == "pg_duckdb.release"
+    assert d["method"] == {"version": "1.1", "date": "2026-11-30"}
+    assert d["control"] == {"statements": 52296, "matched": 52154, "noise": 142}
+    assert d["score"] == score(v, weights, refs)
+    t, c, w = coverage(v, weights, refs)
+    assert d["coverage"] == {"tested": t, "claimed": c, "weighted": w}
+    assert d["counts"]["crash"] == 1 and sum(d["counts"].values()) == len(outs)
+    assert d["crashes"] == [{"file": "regress:y", "line": 3, "sql": "SELECT b(0)", "reason": "server closed the connection"}]
+    assert d["apps"] == [{"id": "app:django", "name": "Django", "share": 0.5, "statements": 2}]
+    assert d["postgres_version"] == "17.12"
+    assert d["pins"] == [{"name": "pg_duckdb", "image": "x@sha256:1"}]
+    assert isinstance(d["scope"], list)
+
+
+def test_report_json_carries_the_summary(tmp_path):
+    from compat import buckets
+    from compat.report import report_data, summary
+    v, outs, weights, refs, method = _rj_fixture(tmp_path)
+    d = report_data("pg_duckdb.release", v, outs, weights, refs, method, pins=[])
+    bs = buckets.build(outs, v.passed, set(v.failed), weights)
+    assert d["summary"] == summary(v, outs, weights, refs, bs)
+
+
+def test_pins_from_compose(tmp_path):
+    from compat.report import pins_from_compose
+    c = tmp_path / "compose.yml"
+    c.write_text("x-pg: &pg\n  image: postgres:17.12@sha256:aa\nservices:\n  pg_duckdb_a: *pg\n  pg_duckdb_a2: *pg\n"
+                 "  pg_duckdb:\n    image: pgduckdb/pgduckdb:17-v1.2.2@sha256:bb\n")
+    assert pins_from_compose("pg_duckdb.release", c) == [
+        {"name": "pg_duckdb", "image": "pgduckdb/pgduckdb:17-v1.2.2@sha256:bb"},
+        {"name": "PostgreSQL", "image": "postgres:17.12@sha256:aa"}]
+    assert pins_from_compose("pg_duckdb.release", tmp_path / "missing.yml") == []

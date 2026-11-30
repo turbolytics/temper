@@ -15,18 +15,26 @@ from compat.inventory import LATTICES, load
 
 SUBJECTS = {
     "postgres.reference": {
+        "product": "PostgreSQL",
+        "postgres": "17.12",
         "feature": "reference.postgres17",
         "doc": "PostgreSQL 17.12 (postgres:17.12), compared with itself: three servers, one per side.",
     },
     "pg_duckdb.release": {
+        "product": "pg_duckdb",
+        "postgres": "17.12",
         "feature": "subject.pg_duckdb",
         "doc": "pg_duckdb 1.2.2 on PostgreSQL 17.12, three servers. Side b sets duckdb.force_execution = true; sides a and a2 run without it.",
     },
     "doltgres.release": {
+        "product": "Doltgres",
+        "postgres": "17.12",
         "feature": "subject.doltgres",
         "doc": "Doltgres 1.5.3 (dolthub/doltgresql:1.5.3), its own server, compared with two PostgreSQL 17.12 servers.",
     },
     "yugabyte.release": {
+        "product": "YugabyteDB",
+        "postgres": "17.12",
         "feature": "subject.yugabyte",
         "doc": "YugabyteDB 2026.1.3.1 (yugabytedb/yugabyte:2026.1.3.1-b6), a single yugabyted node, compared with two PostgreSQL 17.12 servers.",
     },
