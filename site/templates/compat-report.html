@@ -1,142 +1,81 @@
-{{define "issue-body"}}
-<pre><code>{{.SQL}}</code></pre>
-<p>PostgreSQL: <code>{{.Postgres}}</code></p>
-<p>This product: <code>{{.Product}}</code></p>
-<p class="note">{{.TypeLabel}} in <code>{{.Feature}}</code> · {{commas .Statements}} {{plural .Statements "statement" "statements"}}{{if .SuiteStatements}}, {{commas .SuiteStatements}} from the test applications{{end}}{{if .Columns}} · Seen in: {{join .Columns ", "}}{{end}} · {{.Confirmation}}{{if .Issue}} · <a href="{{.Issue}}">Issue</a>{{end}}{{if .Inherited}} · Inherited: <a href="{{.Inherited}}">upstream issue</a>{{end}}</p>
-<p class="note">Reproduce: <code>{{.Repro}}</code></p>
-{{end}}
-
-{{define "issue"}}
-<details class="issue" id="{{.Anchor}}">
-<summary><span class="issue-rank">#{{.Rank}}</span> {{if .Impact}}{{.Impact}}{{else}}{{.TypeLabel}} in <code>{{.Feature}}</code>{{end}} <span class="note">· {{commas .Statements}} {{plural .Statements "statement" "statements"}} · {{.Confirmation}}</span></summary>
-{{template "issue-body" .}}
-</details>
-{{end}}
-
 {{define "content"}}
 {{with .Report}}
+<div class="report">
 <p class="eyebrow"><a href="../../">Compatibility</a> · PostgreSQL 17 report</p>
 <h1>{{.Name}} {{.Version}}</h1>
-<p class="breadth">Matches PostgreSQL on {{pct .Header.Score}} of tested features · {{commas .Header.TestedFeatures}} features tested · {{.Header.Crashes}} {{plural .Header.Crashes "crash" "crashes"}} · {{.Header.Silent}} {{plural .Header.Silent "silent wrong answer" "silent wrong answers"}}</p>
-<p class="note">Tested {{.Tested}} against PostgreSQL {{.PostgresVersion}} · {{commas .Header.TestedFeatures}} of the {{commas .Header.Claimed}} features {{.Name}} claims, {{pct .Header.Coverage}} of the test applications&#39; usage · Method version {{.Method.Version}} · Report {{.ReportID}}</p>
+<div class="hero"><div class="pct">{{pct .Header.Score}}</div><div class="sub">of the PostgreSQL features we tested give PostgreSQL&#39;s answer. {{.Header.Crashes}} {{plural .Header.Crashes "statement" "statements"}} crashed the server.</div></div>
+<p class="note">Tested {{.Tested}} against PostgreSQL {{.PostgresVersion}} · Method version {{.Method.Version}} · Report {{.ReportID}}</p>
+{{if .HeldUp}}<p>{{.HeldUp}}</p>{{end}}
 
-<section id="held-up">
-<h2>What held up</h2>
-<p>{{.HeldUp}}</p>
-{{if .Apps}}<p class="note">Statements that match PostgreSQL, by test application: {{range $i, $a := .Apps}}{{if $i}} · {{end}}{{$a.Name}}: {{pct $a.Share}}{{end}}</p>{{end}}
+<section class="panel" id="scope">
+<h2>The scope</h2>
+<div class="funnel">{{range .ScopeSteps}}<div class="step"><b>{{commas .N}}</b><span>{{.Label}}</span></div>{{end}}</div>
 </section>
 
-<section id="risk-areas">
-<h2>Where the risk is</h2>
-<p>Each cell shows how many of that source&#39;s statements differed from PostgreSQL, and how many distinct issues caused them. An issue is one cause, such as one function returning a different value, however many statements hit it.</p>
-<table class="statuses risk-grid">
-<tr><th>Outcome</th>{{range .Columns}}<th>{{.Name}}</th>{{end}}</tr>
-{{range .Risks}}<tr><td><strong>{{.Label}}</strong><br><span class="note">{{.Meaning}}</span></td>{{range .Cells}}<td data-cell="{{.Issues}}/{{.Statements}}">{{if .Issues}}<strong>{{commas .Issues}} {{plural .Issues "issue" "issues"}}{{if .MostlyType}}†{{end}}</strong><br><span class="note">from {{commas .Statements}} {{plural .Statements "statement" "statements"}}</span>{{else}}<span class="note">0</span>{{end}}</td>{{end}}</tr>
-{{end}}</table>
-<p class="note">One issue can show up in several columns, and it counts in each. A column named for a test application shows the SQL its test suite sent. Other test SQL is PostgreSQL&#39;s regression tests and documentation examples.{{if .MostlyTypeNote}} † Mostly different types: the values match.{{end}}{{if .Header.Withheld}} {{.Header.Withheld}} {{plural .Header.Withheld "finding" "findings"}} withheld until the maintainers have handled {{plural .Header.Withheld "it" "them"}}.{{end}}</p>
+<section class="panel" id="surface">
+<h2>How {{.Name}} sits in that surface</h2>
+<p class="legend note">Each bar is the features we tested in that group. <span class="swatch ok"></span>match <span class="swatch bad"></span>differ</p>
+<div class="surface-wrap"><table class="surface">
+{{range .Surface}}<tr><td class="lab">{{.Label}}</td><td><div class="bar"><span class="ok" style="width:{{pct .MatchShare}}"></span><span class="bad" style="width:{{pct .DifferShare}}"></span></div></td><td class="num"><b>{{commas .Match}}</b> match · <b class="badt">{{commas .Differ}}</b> differ</td><td class="num muted">{{commas .Issues}} {{plural .Issues "issue" "issues"}}</td></tr>
+{{end}}</table></div>
+</section>
+
+<section class="panel" id="buckets">
+<h2>What a difference means for your app</h2>
+{{range .Buckets}}<div class="bucket"><div class="bl"><b>{{.Label}}</b><span class="muted">{{.Meaning}}</span></div><div class="bb"><span class="{{.Tone}}" style="width:{{pct .Share}}"></span><b class="bn">{{commas .Issues}}</b></div><div class="seen muted">{{range $i, $s := .Seen}}{{if $i}} · {{end}}{{$s.Name}} <b>{{commas $s.Issues}}</b>{{else}}none{{end}}</div></div>
+{{end}}
+<p class="note">{{commas .Confirmed}} confirmed {{plural .Confirmed "issue" "issues"}}. An issue is one cause, however many statements hit it. The numbers under each bar are the issues seen in that test suite&#39;s SQL, and one issue can be seen in several.{{if .Header.Withheld}} {{.Header.Withheld}} {{plural .Header.Withheld "finding" "findings"}} withheld until the maintainers have handled {{plural .Header.Withheld "it" "them"}}.{{end}}</p>
 </section>
 
 {{if .Biggest}}
-<section id="biggest-risks">
-<h2>Biggest risks</h2>
-{{range .Biggest}}<article class="finding">
-<h3>{{if .Impact}}{{.Impact}}{{else}}{{.TypeLabel}} in <code>{{.Feature}}</code>{{end}}</h3>
-<p class="note">{{.OutcomeLabel}} · <a href="#{{.Anchor}}">#{{.Rank}}</a></p>
-{{template "issue-body" .}}
-</article>
-{{end}}</section>
+<section class="panel" id="top-findings">
+<h2>Top findings</h2>
+<div class="cards">{{range .Biggest}}<a class="card" href="#{{.Anchor}}"><p class="type">{{.OutcomeLabel}}</p><p class="big">{{.What}}</p><p class="muted small">{{commas .Statements}} {{plural .Statements "statement" "statements"}} · {{.Confirmation}}</p></a>{{end}}</div>
+</section>
 {{end}}
 
-<section id="distribution">
-<h2>How the risk is distributed</h2>
-{{$apps := .Apps}}{{$cols := .Columns}}
-{{range .Risks}}<h3>{{.Label}} <span class="note">· {{.Meaning}}</span></h3>
-{{if .Issues}}<p>{{commas .Issues}} {{plural .Issues "issue" "issues"}}, {{commas .Statements}} {{plural .Statements "statement" "statements"}}.{{if $apps}} Share of each test application&#39;s statements: {{range $i, $s := .Shares}}{{if $i}} · {{end}}{{share $s}} of {{(index $apps $i).Name}}{{end}}.{{end}}</p>
-<ul>{{range $i, $c := .Cells}}{{if $c.Issues}}<li>{{(index $cols $i).Name}}: {{range $j, $p := $c.Parts}}{{if $j}}, {{end}}{{commas $p.Statements}} {{$p.Label}}{{end}}. Largest: {{range $j, $l := $c.Largest}}{{if $j}}; {{end}}{{$l.Label}} ({{commas $l.Statements}}){{end}}.</li>{{end}}{{end}}</ul>
-{{else}}<p class="none">None.</p>{{end}}
+<section class="panel" id="findings">
+<h2>All findings · {{commas .Confirmed}}</h2>
+<p class="note">Every issue that reproduced in every one of at least 10 runs on fresh servers. Search this page for a feature. <a href="findings.csv">Download as CSV</a> · <a href="buckets.json">every statement and the command to reproduce it (JSON)</a></p>
+{{if not .Confirmed}}<p class="none">No finding is confirmed yet.</p>{{else}}
+<div class="inv-wrap"><table class="inv">
+<tr><th>Feature</th><th>Kind</th><th>Outcome</th><th>What happens</th><th>PostgreSQL</th><th>{{.Name}}</th><th>Stmts</th><th>Seen in</th></tr>
+{{range .Findings}}{{range .Issues}}<tr id="{{.Anchor}}"><td><code>{{.FeatureName}}</code></td><td>{{.Kind}}</td><td>{{.OutcomeLabel}}</td><td>{{.What}}{{if .Issue}} · <a href="{{.Issue}}">issue</a>{{end}}{{if .Inherited}} · <a href="{{.Inherited}}">upstream</a>{{end}}</td><td><code>{{.PostgresShort}}</code></td><td><code>{{.ProductShort}}</code></td><td class="num">{{commas .Statements}}</td><td>{{join .Columns ", "}}</td></tr>
+{{end}}{{end}}</table></div>
 {{end}}
-{{if .Types}}<h3>What each type means</h3>
-<ul>{{range .Types}}<li><strong>{{.Label}}.</strong> {{.Meaning}} {{.Severity}}</li>{{end}}</ul>{{end}}
 </section>
 
-<section id="score">
-<h2>Where the score was lost</h2>
-<p>The failing features cost {{pct .Summary.Lost}}{{if .Summary.LostByGroup}}: {{range $i, $g := .Summary.LostByGroup}}{{if $i}} · {{end}}{{$g.Group}} {{pct $g.Lost}}{{end}}{{end}}.</p>
-{{if .Summary.TopFailing}}<table class="statuses"><tr><th>Failing feature</th><th>Score lost</th><th>Why</th></tr>
-{{range .Summary.TopFailing}}<tr><td><code>{{.Feature}}</code></td><td>{{pct .Lost}}</td><td>{{.Reason}}</td></tr>
-{{end}}</table>{{end}}
-<h3>What the score doesn&#39;t see</h3>
-<p>{{commas .Summary.Unscored.Buckets}} {{plural .Summary.Unscored.Buckets "issue" "issues"}} ({{commas .Summary.Unscored.Statements}} statements) don&#39;t move the score: every feature they use works in another statement, and the score asks whether each feature works at least once. They still count in every risk above.</p>
-{{if .Summary.Unscored.Largest}}<table class="statuses"><tr><th>Feature</th><th>Outcome</th><th>Statements</th></tr>
-{{range .Summary.Unscored.Largest}}<tr><td><code>{{.Feature}}</code></td><td>{{.OutcomeLabel}}</td><td>{{commas .Statements}}</td></tr>
-{{end}}</table>{{end}}
-</section>
-
-<section id="findings">
-<h2>All findings</h2>
-<p>Every issue that reproduced in every one of at least 10 runs on fresh servers, by outcome and then by rank. Open one for its statement, both answers and the command that reproduces it.</p>
-{{if not .Confirmed}}<p class="none">No finding is confirmed yet.</p>{{end}}
-{{range .Findings}}{{if .Issues}}<h3>{{.Label}}</h3>
-{{range .Issues}}{{template "issue" .}}{{end}}
-{{end}}{{end}}
-<p><a class="button quiet" href="findings.csv">Download every finding (CSV)</a> <a class="button quiet" href="buckets.json">buckets.json</a></p>
-</section>
-
-{{if .Intermittent}}
-<section id="intermittent">
-<h2>Intermittent findings</h2>
+<section class="panel" id="fine-print">
+<h2>The fine print</h2>
+{{if .Intermittent}}<details><summary>Intermittent findings · {{len .Intermittent}}</summary>
 <p>These reproduced in some runs on fresh servers, but not in all of them.</p>
-{{range .Intermittent}}{{template "issue" .}}{{end}}
-</section>
-{{end}}
-
-<section id="documented">
-<h2>Documented</h2>
-<p>Differences {{.Name}}&#39;s own documentation describes: {{len .Documented}}.</p>
-{{if .Documented}}<table class="statuses"><tr><th>#</th><th>Feature</th><th>Type</th><th>Statements</th></tr>
-{{range .Documented}}<tr><td>{{.Rank}}</td><td><code>{{.Feature}}</code></td><td>{{.TypeLabel}}</td><td>{{commas .Statements}}</td></tr>{{end}}</table>{{end}}
-</section>
-
-<section id="inherited">
-<h2>Inherited</h2>
-<p>Findings whose fix belongs in a dependency: {{len .Inherited}}. They stay in the list above, because users of {{.Name}} still hit them.</p>
-{{if .Inherited}}<table class="statuses"><tr><th>#</th><th>Feature</th><th>Upstream</th></tr>
-{{range .Inherited}}<tr><td>{{.Rank}}</td><td><code>{{.Feature}}</code></td><td><a href="{{.Inherited}}">{{.Inherited}}</a></td></tr>{{end}}</table>{{end}}
-</section>
-
-<section id="not-counted">
-<h2>Not counted</h2>
+<ul>{{range .Intermittent}}<li><code>{{.FeatureName}}</code>: {{.What}} · {{.Confirmation}}</li>{{end}}</ul></details>{{end}}
+<details><summary>Documented · {{len .Documented}}</summary>
+<p>Differences {{.Name}}&#39;s own documentation describes.</p>
+{{if .Documented}}<ul>{{range .Documented}}<li><code>{{.FeatureName}}</code>: {{.What}}</li>{{end}}</ul>{{end}}</details>
+<details><summary>Inherited · {{len .Inherited}}</summary>
+<p>Findings whose fix belongs in a dependency. They stay in the list above, because users of {{.Name}} still hit them.</p>
+{{if .Inherited}}<ul>{{range .Inherited}}<li><code>{{.FeatureName}}</code>: <a href="{{.Inherited}}">{{.Inherited}}</a></li>{{end}}</ul>{{end}}</details>
+<details><summary>Not counted</summary>
 <p>Statements and findings set aside as expected, with how many of each.</p>
 <table class="statuses">
 {{range .NotCounted}}<tr><td>{{.Label}}</td><td>{{commas .N}}</td></tr>
-{{end}}</table>
-</section>
-
-{{if .Scope}}
-<section id="scope">
-<h2>Scope</h2>
-<p>Features out of scope, citing {{.Name}}&#39;s own docs:</p>
-<ul>{{range .Scope}}<li><code>{{.Members}}</code>: {{.Why}}{{if .Cite}} (<a href="{{.Cite}}">source</a>){{end}}</li>{{end}}</ul>
-</section>
-{{end}}
-
-<section id="method">
-<h2>Method and reproduction</h2>
+{{end}}</table></details>
+{{if .Scope}}<details><summary>What&#39;s out of scope</summary>
+<ul>{{range .Scope}}<li><code>{{.Members}}</code>: {{.Why}}{{if .Cite}} (<a href="{{.Cite}}">source</a>){{end}}</li>{{end}}</ul></details>{{end}}
+<details><summary>Method and reproduction</summary>
 <p>The <a href="../../method/">method page</a> explains how every statement runs on {{.Name}} and on PostgreSQL, and what counts as a pass. This report used method version {{.Method.Version}}, updated {{.Method.Date}}.</p>
 {{if .Pins}}<ul>{{range .Pins}}<li>{{.Name}}: <code>{{.Image}}</code></li>{{end}}</ul>{{end}}
-<p>To reproduce the whole run, then confirm every finding:</p>
 <pre><code>make compat-postgres RESULTS=../compat-results
-make confirm-compat-postgres SUBJECT={{.Subject}} RESULTS=../compat-results</code></pre>
-</section>
-
-<section id="review">
-<h2>Review</h2>
-<p>Shared with the maintainers on {{.Review.Shared}} in <a href="{{.Review.Where}}">{{.Review.Where}}</a>.{{if .Review.Corrected}} Their corrections are included.{{end}}</p>
+make confirm-compat-postgres SUBJECT={{.Subject}} RESULTS=../compat-results</code></pre></details>
+<details><summary>Review</summary>
+<p>Shared with the maintainers on {{.Review.Shared}} in <a href="{{.Review.Where}}">{{.Review.Where}}</a>.{{if .Review.Corrected}} Their corrections are included.{{end}}</p></details>
 </section>
 
 <aside class="cta">
 <p><strong>Want this for your product?</strong> We run the same check privately on your versions and your customers' workloads, then rerun it on every release. <a href="{{$.ReportRequest}}">Get in touch</a></p>
 </aside>
 <p class="note">Maintainers: corrections welcome. Reply on <a href="{{.Discussion}}">{{.Discussion}}</a> or open an issue.</p>
+</div>
 {{end}}
 {{end}}

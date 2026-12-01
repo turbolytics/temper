@@ -10,7 +10,7 @@ import (
 )
 
 // pageVersion is the page.json format this site renders.
-const pageVersion = 1
+const pageVersion = 2
 
 // pageData is a published compatibility report's page.json, exactly as the
 // results pipeline wrote it (oracle page). The site renders it and computes
@@ -46,6 +46,31 @@ type pageData struct {
 		ID   string `json:"id"`
 		Name string `json:"name"`
 	} `json:"columns"`
+	// ScopeSteps, Surface and Buckets are the data page's three charts. The
+	// pipeline computes every count and every bar's share.
+	ScopeSteps []struct {
+		N     int    `json:"n"`
+		Label string `json:"label"`
+	} `json:"scope_steps"`
+	Surface []struct {
+		Label       string  `json:"label"`
+		Match       int     `json:"match"`
+		Differ      int     `json:"differ"`
+		Issues      int     `json:"issues"`
+		MatchShare  float64 `json:"match_share"`
+		DifferShare float64 `json:"differ_share"`
+	} `json:"surface"`
+	Buckets []struct {
+		Label   string  `json:"label"`
+		Meaning string  `json:"meaning"`
+		Tone    string  `json:"tone"`
+		Issues  int     `json:"issues"`
+		Share   float64 `json:"share"`
+		Seen    []struct {
+			Name   string `json:"name"`
+			Issues int    `json:"issues"`
+		} `json:"seen"`
+	} `json:"buckets"`
 	Risks          []riskRow   `json:"risks"`
 	Confirmed      int         `json:"confirmed"`
 	MostlyTypeNote bool        `json:"mostly_type_note"`
@@ -146,6 +171,11 @@ type pageIssue struct {
 	TypeLabel       string   `json:"type_label"`
 	OutcomeLabel    string   `json:"outcome_label"`
 	Feature         string   `json:"feature"`
+	FeatureName     string   `json:"feature_name"`
+	Kind            string   `json:"kind"`
+	What            string   `json:"what"`
+	PostgresShort   string   `json:"postgres_short"`
+	ProductShort    string   `json:"product_short"`
 	Statements      int      `json:"statements"`
 	SuiteStatements int      `json:"suite_statements"`
 	Columns         []string `json:"columns"`

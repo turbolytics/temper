@@ -15,7 +15,8 @@ import yaml
 
 from compat import risk
 
-PAGE_VERSION = 1
+PAGE_VERSION = 2
+SHORT = 120  # the longest answer the findings table shows on its one line
 CONFIRM_RUNS = 10  # rounds on fresh servers a confirmation takes
 _OUTCOME_LABEL = {key: label for key, label, _, _ in risk.OUTCOMES}
 
@@ -34,13 +35,24 @@ def confirmation(entry: dict | None) -> tuple:
     return f"Intermittent, {k}/{n}", False
 
 
+def _short(text: str) -> str:
+    """An answer on one line, cut to SHORT characters."""
+    one = " ".join((text or "").split())
+    return one if len(one) <= SHORT else one[:SHORT - 1] + "…"
+
+
 def _issue(b: dict, subject: str, names: dict, label: str, review: dict) -> dict:
     note = (review.get("buckets") or {}).get(b["id"]) or {}
     rep = b["representative"]
+    first = b["feature"].split("|")[0]  # when blame is undecided, the first feature names the row
+    group, _, feature_name = first.partition("/")
     return {
         "anchor": b["id"], "rank": b["rank"], "type": b["type"], "type_label": risk.TYPE_TEXT[b["type"]][0],
         "outcome": risk.outcome(b["type"]), "outcome_label": _OUTCOME_LABEL[risk.outcome(b["type"])],
-        "feature": b["feature"], "statements": b["members"], "suite_statements": b["app_members"],
+        "feature": b["feature"], "feature_name": feature_name or first, "kind": group.rsplit(".", 1)[-1],
+        "what": note.get("impact") or risk.TYPE_TEXT[b["type"]][0],
+        "postgres_short": _short(rep.get("postgres")), "product_short": _short(rep.get("product")),
+        "statements": b["members"], "suite_statements": b["app_members"],
         "columns": [names[c] for c in names if b["columns"].get(c)],
         "sql": rep.get("sql") or "", "postgres": rep.get("postgres") or "", "product": rep.get("product") or "",
         "confirmation": label, "repro": f"oracle confirm {subject} --bucket {b['id']}",
@@ -68,6 +80,28 @@ def build_page(report: dict, buckets: list, confirm: dict, review: dict) -> dict
     present = {b["type"] for b in confirmed}
     counts = report.get("counts") or {}
     risks = risk.rollup(confirmed, apps)
+    if "groups" not in report or not report.get("inventory_total"):
+        raise SystemExit("report.json has no feature groups: rerun oracle report to write a new one")
+    groups = [g for g in report["groups"] if g["match"] + g["differ"]]
+    widest = max((g["match"] + g["differ"] for g in groups), default=0)
+    surface = [{"key": g["key"], "label": risk.GROUP_LABEL.get(g["key"], g["key"]), "match": g["match"],
+                "differ": g["differ"],
+                "issues": sum(1 for b in confirmed if b["feature"].split("|")[0].startswith(g["key"] + "/")),
+                "match_share": g["match"] / widest, "differ_share": g["differ"] / widest}
+               for g in sorted(groups, key=lambda g: -(g["match"] + g["differ"]))]
+    by_key = {r["key"]: r for r in risks}
+    most = max((r["issues"] for r in risks), default=0)
+    bucket_rows = [{"key": key, "label": label, "meaning": meaning, "tone": tone, "issues": by_key[key]["issues"],
+                    "share": (by_key[key]["issues"] / most) if most else 0,
+                    "seen": [{"name": n, "issues": c["issues"]}
+                             for n, c in zip(names.values(), by_key[key]["cells"]) if c["issues"]]}
+                   for key, (label, meaning, tone) in risk.PLAIN.items()]
+    major = str(report["postgres_version"]).split(".")[0]
+    scope_steps = [{"n": report["inventory_total"], "label": f"features in PostgreSQL {major}"},
+                   {"n": report["coverage"]["claimed"],
+                    "label": f"in scope for {review['name']}: functions, operators, types and query syntax"},
+                   {"n": report["coverage"]["tested"], "label": "decided by our tests"},
+                   {"n": sum(g["match"] for g in report["groups"]), "label": "match PostgreSQL"}]
     summary = json.loads(json.dumps(report.get("summary") or {}))  # a copy: the page adds labels to it
     for x in (summary.get("unscored") or {}).get("largest") or []:
         x["outcome_label"] = _OUTCOME_LABEL[risk.outcome(x["type"])]
@@ -85,6 +119,7 @@ def build_page(report: dict, buckets: list, confirm: dict, review: dict) -> dict
         "held_up": str(review.get("held_up") or ""),
         "apps": [{"name": a["name"], "share": a["share"]} for a in apps],
         "columns": [{"id": c, "name": n} for c, n in names.items()],
+        "scope_steps": scope_steps, "surface": surface, "buckets": bucket_rows,
         "risks": risks,
         "confirmed": len(confirmed),
         "mostly_type_note": any(c["mostly_type"] for r in risks for c in r["cells"]),

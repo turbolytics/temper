@@ -219,7 +219,19 @@ def pins_from_compose(subject: str, path: Path = Path("/compose.yml")) -> list:
     return out
 
 
-def report_data(subject: str, v, outcomes: list, weights: dict, all_refs: set, method: dict, pins: list) -> dict:
+def _groups(v, all_refs: set) -> list:
+    """Each scored feature group's tested features: how many match, how many differ."""
+    out = []
+    for lat in SCORED:
+        refs = {r for r in all_refs if r.startswith(lat + "/")}
+        if refs:
+            out.append({"key": lat, "members": len(refs), "match": len(refs & v.passed),
+                        "differ": len(refs & (set(v.failed) | set(v.documented)))})
+    return out
+
+
+def report_data(subject: str, v, outcomes: list, weights: dict, all_refs: set, method: dict, pins: list,
+                inventory_total: int | None = None) -> dict:
     """The report's numbers as data, for the report PDFs (report.json)."""
     from compat import scope
     from compat.subjects import SUBJECTS as META
@@ -232,6 +244,8 @@ def report_data(subject: str, v, outcomes: list, weights: dict, all_refs: set, m
         "postgres_version": META.get(subject, {}).get("postgres"),
         "score": score(v, weights, all_refs),
         "coverage": {"tested": tested, "claimed": claimed, "weighted": weighted},
+        "groups": _groups(v, all_refs),
+        "inventory_total": inventory_total,
         "counts": dict(sorted(Counter(o["outcome"] for o in outcomes).items())),
         "crashes": [{"file": o["file"], "line": o["line"], "sql": _shown(o), "reason": o.get("reason") or ""}
                     for o in outcomes if o["outcome"] == "crash"],
@@ -467,7 +481,8 @@ def main(argv) -> int:
     write_buckets(out / "buckets.json", subject, buckets.build(outcomes, v.passed, set(v.failed), weights),
                   method_version())
     (out / "report.json").write_text(json.dumps(
-        report_data(subject, v, outcomes, weights, all_refs, method_info(), pins_from_compose(subject)), indent=1) + "\n")
+        report_data(subject, v, outcomes, weights, all_refs, method_info(), pins_from_compose(subject),
+                    inventory_total=sum(len(members) for members in inv.values())), indent=1) + "\n")
     print(f"wrote {out / 'REPORT.md'}, buckets.json and report.json")
     return 0
 

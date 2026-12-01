@@ -69,83 +69,12 @@ func golden(t *testing.T, name string) map[string]any {
 	return v
 }
 
-func TestPageSectionsComeInTeaserOrder(t *testing.T) {
-	temper.Covers(t, "site.compatibility_published")
-	page := read(t, filepath.Join(buildReports(t), acmePage))
-	last := -1
-	for _, h := range []string{"Where the risk is", "Biggest risks", "How the risk is distributed", "Where the score was lost", "All findings", "Not counted", "Method and reproduction"} {
-		i := strings.Index(page, ">"+h+"<")
-		if i < 0 {
-			t.Fatalf("page lacks the heading %q", h)
-		}
-		if i < last {
-			t.Errorf("%q comes too early", h)
-		}
-		last = i
-	}
-}
-
-var cellAttr = regexp.MustCompile(`data-cell="([^"]*)"`)
-
-func TestGridShowsPageJSONsCells(t *testing.T) {
-	temper.Covers(t, "site.compatibility_published")
-	page := read(t, filepath.Join(buildReports(t), acmePage))
-	var want []string
-	for _, r := range golden(t, "acmedb.release")["risks"].([]any) {
-		for _, c := range r.(map[string]any)["cells"].([]any) {
-			cm := c.(map[string]any)
-			want = append(want, fmt.Sprintf("%v/%v", cm["issues"], cm["statements"]))
-		}
-	}
-	var got []string
-	for _, m := range cellAttr.FindAllStringSubmatch(page, -1) {
-		got = append(got, m[1])
-	}
-	if strings.Join(got, " ") != strings.Join(want, " ") || len(want) == 0 {
-		t.Fatalf("grid cells %v, page.json has %v", got, want)
-	}
-}
-
-func TestEveryListedIssueHasItsAnchor(t *testing.T) {
-	temper.Covers(t, "site.compatibility_published")
-	page := read(t, filepath.Join(buildReports(t), acmePage))
-	for _, id := range []string{"aaaa000001", "aaaa000002", "aaaa000004"} {
-		if strings.Count(page, `id="`+id+`"`) != 1 {
-			t.Errorf("issue %s has no anchor, or more than one", id)
-		}
-	}
-	for _, want := range []string{"SELECT sum(x) FROM t", "oracle confirm acmedb.release --bucket aaaa000002", "Confirmed 10/10",
-		`href="https://github.com/example/acmedb/issues/2"`, `href="https://github.com/example/upstream/issues/1"`,
-		"Totals come out one too high.", "Intermittent, 6/10", "1 finding withheld until the maintainers have handled it."} {
-		if !strings.Contains(page, want) {
-			t.Errorf("page lacks %q", want)
-		}
-	}
-	if strings.Contains(page, "aaaa000003") || strings.Contains(page, "secret") {
-		t.Error("the page names the withheld finding")
-	}
-}
-
-func TestHeaderShowsPageJSONsNumbers(t *testing.T) {
-	temper.Covers(t, "site.compatibility_published")
-	page := read(t, filepath.Join(buildReports(t), acmePage))
-	for _, want := range []string{
-		"Matches PostgreSQL on 90.0% of tested features · 300 features tested · 1 crash · 1 silent wrong answer",
-		"acmedb 2.0.1", "Tested 2026-11-30", "Django: 90.0%", "Method version 1.1",
-		"Knock-ons</td><td>12", "Not claimed</td><td>400", "Didn&#39;t reproduce alone</td><td>1",
-	} {
-		if !strings.Contains(page, want) {
-			t.Errorf("page lacks %q", want)
-		}
-	}
-}
-
 func TestAnotherPageVersionIsRefused(t *testing.T) {
 	temper.Covers(t, "site.compatibility_published")
 	reports := snapshots(t)
 	p := filepath.Join(reports, "postgres-17", "acmedb.release", "page.json")
 	b, _ := os.ReadFile(p)
-	s := strings.Replace(string(b), `"page_version": 1`, `"page_version": 2`, 1)
+	s := strings.Replace(string(b), `"page_version": 2`, `"page_version": 3`, 1)
 	if s == string(b) {
 		t.Fatal("fixture edit missed")
 	}
@@ -294,16 +223,74 @@ func TestPublishedReportsAreCompatibilityCaseStudies(t *testing.T) {
 	}
 }
 
-func TestGridCellsReadAsStatementsAndTheirIssues(t *testing.T) {
+func TestDataPagePanelsComeInOrder(t *testing.T) {
 	temper.Covers(t, "site.compatibility_published")
 	page := read(t, filepath.Join(buildReports(t), acmePage))
-	for _, want := range []string{
-		"<strong>1 issue</strong><br><span class=\"note\">from 1 statement</span>",
-		"how many of that source&#39;s statements differed from PostgreSQL, and how many distinct issues caused them",
-		"One issue can show up in several columns, and it counts in each.",
-	} {
+	last := -1
+	for _, h := range []string{"The scope", "How acmedb sits in that surface", "What a difference means for your app", "Top findings", "All findings", "The fine print"} {
+		i := strings.Index(page, ">"+h)
+		if i < 0 {
+			t.Fatalf("page lacks the panel %q", h)
+		}
+		if i < last {
+			t.Errorf("%q comes too early", h)
+		}
+		last = i
+	}
+	for _, want := range []string{`<div class="pct">90.0%</div>`, "acmedb 2.0.1", "Tested 2026-11-30",
+		"<b>2,301</b><span>features in PostgreSQL 17</span>", "<b>278</b><span>match PostgreSQL</span>",
+		"Wrong data, silently", "The query succeeds and returns different values.", "Totals come out one too high.",
+		"Knock-ons</td><td>12", "Didn&#39;t reproduce alone</td><td>1", "Method version 1.1",
+		"1 finding withheld until the maintainers have handled it."} {
 		if !strings.Contains(page, want) {
 			t.Errorf("page lacks %q", want)
 		}
+	}
+}
+
+var widthAttr = regexp.MustCompile(`style="width:([0-9.]+%)"`)
+
+func TestBarsUseThePipelinesShares(t *testing.T) {
+	temper.Covers(t, "site.compatibility_published")
+	page := read(t, filepath.Join(buildReports(t), acmePage))
+	g := golden(t, "acmedb.release")
+	var want []string
+	for _, r := range g["surface"].([]any) {
+		m := r.(map[string]any)
+		want = append(want, fmt.Sprintf("%.1f%%", m["match_share"].(float64)*100), fmt.Sprintf("%.1f%%", m["differ_share"].(float64)*100))
+	}
+	for _, b := range g["buckets"].([]any) {
+		want = append(want, fmt.Sprintf("%.1f%%", b.(map[string]any)["share"].(float64)*100))
+	}
+	var got []string
+	for _, m := range widthAttr.FindAllStringSubmatch(page, -1) {
+		got = append(got, m[1])
+	}
+	if strings.Join(got, " ") != strings.Join(want, " ") || len(want) == 0 {
+		t.Fatalf("bar widths %v, page.json gives %v", got, want)
+	}
+}
+
+var rowAnchor = regexp.MustCompile(`<tr id="([a-z0-9]+)">`)
+
+func TestFindingsAreOneSearchableTable(t *testing.T) {
+	temper.Covers(t, "site.compatibility_published")
+	page := read(t, filepath.Join(buildReports(t), acmePage))
+	var got []string
+	for _, m := range rowAnchor.FindAllStringSubmatch(page, -1) {
+		got = append(got, m[1])
+	}
+	// by outcome (data, outage, app), as page.json lists them; 3 is withheld, 5 and 6 unconfirmed
+	if strings.Join(got, ",") != "aaaa000002,aaaa000001,aaaa000004" {
+		t.Fatalf("findings rows: %v", got)
+	}
+	for _, want := range []string{"<code>sum</code>", "<code>boom</code>", "<td>function</td>", "<td>operator</td>",
+		`href="https://github.com/example/acmedb/issues/2"`, "Intermittent, 6/10"} {
+		if !strings.Contains(page, want) {
+			t.Errorf("page lacks %q", want)
+		}
+	}
+	if strings.Contains(page, "aaaa000003") || strings.Contains(page, "secret") {
+		t.Error("the page names the withheld finding")
 	}
 }

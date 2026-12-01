@@ -10,6 +10,14 @@ OUTCOMES = (("data", "Wrong or lost data", "Results are wrong with no error", ("
             ("blocker", "Migration blockers", "Existing SQL won't run", ("refused",)),
             ("app", "App errors", "Error handling and drivers break", ("wrong_error", "type")))
 OTHER = "Other test SQL"
+# The data page's buckets, in the order it shows them: plain words for a
+# founder or a product lead, the same on every report. key: (label, meaning, tone)
+PLAIN = {"data": ("Wrong data, silently", "The query succeeds and returns different values.", "bad"),
+         "app": ("Errors your app sees", "A different error, or the same values in a different type.", "warn"),
+         "blocker": ("SQL that won't run", "The product refuses the statement.", "warn"),
+         "outage": ("Outages", "The server stops.", "bad")}
+GROUP_LABEL = {"sql.function": "Functions", "sql.syntax": "Syntax", "sql.operator": "Operators", "sql.type": "Types",
+               "sql.command": "Commands"}
 # What each bucket type means for a customer, and how severe it is: fixed
 # copy, the same in every report.
 TYPE_TEXT = {
