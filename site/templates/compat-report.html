@@ -15,9 +15,9 @@
 <section class="panel" id="surface">
 <h2>How {{.Name}} sits in that surface</h2>
 <p class="legend note">Each bar is the features we tested in that group. <span class="swatch ok"></span>match <span class="swatch bad"></span>differ</p>
-<table class="surface">
+<div class="surface-wrap"><table class="surface">
 {{range .Surface}}<tr><td class="lab">{{.Label}}</td><td><div class="bar"><span class="ok" style="width:{{pct .MatchShare}}"></span><span class="bad" style="width:{{pct .DifferShare}}"></span></div></td><td class="num"><b>{{commas .Match}}</b> match · <b class="badt">{{commas .Differ}}</b> differ</td><td class="num muted">{{commas .Issues}} {{plural .Issues "issue" "issues"}}</td></tr>
-{{end}}</table>
+{{end}}</table></div>
 </section>
 
 <section class="panel" id="buckets">

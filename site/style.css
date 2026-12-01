@@ -354,8 +354,10 @@ main > section.studies { border-top: 0; padding-top: 0; }
 .report .card { display: block; border: 1px solid var(--border); border-left: 2px solid var(--accent); background: var(--bg-raised); border-radius: 10px; padding: 18px; text-decoration: none; }
 .report .card .type { font: 500 12px var(--font-mono); text-transform: uppercase; letter-spacing: 0.1em; color: var(--accent); margin: 0 0 8px; }
 .report .card .big { font-size: 17px; color: var(--text); margin: 0 0 10px; }
-.report .inv-wrap { overflow-x: auto; }
-.report table.inv { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.report .inv-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.report table.surface { min-width: 520px; }
+.report .surface-wrap { overflow-x: auto; }
+.report table.inv { width: 100%; min-width: 960px; border-collapse: collapse; font-size: 13.5px; }
 .report table.inv th { text-align: left; font: 500 11px var(--font-mono); text-transform: uppercase; letter-spacing: 0.1em; color: var(--text-faint); padding: 8px; border-bottom: 1px solid var(--border-strong); }
 .report table.inv td { padding: 7px 8px; border-bottom: 1px solid var(--border); vertical-align: top; color: var(--text-muted); }
 .report table.inv code { font-size: 12px; }
