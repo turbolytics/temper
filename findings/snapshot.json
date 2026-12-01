@@ -6,9 +6,17 @@
   "https://github.com/ClickHouse/ClickHouse/issues/135840": {
     "state": "open",
     "labels": [
-      "potential bug"
+      "bug",
+      "comp-replication",
+      "external"
     ],
-    "others_comments": 0
+    "others_comments": 1,
+    "newest": {
+      "id": "7306749342",
+      "author": "PedroTadim",
+      "association": "MEMBER",
+      "date": "2026-12-01"
+    }
   },
   "https://github.com/ThreeDotsLabs/watermill-kafka/pull/50": {
     "state": "open",
@@ -146,6 +154,12 @@
   },
   "https://github.com/duckdb/duckdb/issues/29610": {
     "state": "open",
+    "linked_prs": [
+      {
+        "ref": "duckdb/duckdb#29635",
+        "state": "open"
+      }
+    ],
     "others_comments": 0
   },
   "https://github.com/duckdb/pg_duckdb/discussions/1152": {
