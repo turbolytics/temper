@@ -51,7 +51,7 @@ features:
     description: "Checks every finding's GitHub issue, PR or Discussion, records the fields that decide its status in findings/snapshot.json, and reports each field that changed since the last check, with a proposed status where a rule decides it."
     requires: [unit]
   - id: site.case_studies
-    description: Builds the Case Studies pages, audits written up with the project's approval, linked from the top-level nav and from each project's findings.
+    description: Builds the Case Studies pages, linked from the top-level nav and from each project's findings. Each card says its type. Correctness checks are audits written up with the project's approval. Every published compatibility report also gets a Compatibility card, taken from its page.json, that links to its report page.
     requires: [unit]
   - id: site.contact
     description: Builds the Contact page, three offers (compatibility report, correctness report and vendor evaluation) with a call link, an email and what to send us, and points every contact link on the site to it so no visitor leaves the site to reach us.

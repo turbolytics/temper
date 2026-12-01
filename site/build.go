@@ -62,8 +62,9 @@ type page struct {
 	// ReportRequest is the compatibility button's email: it asks for the
 	// product, the Postgres version it targets and a reply address.
 	ReportRequest template.URL
-	Reports       []pageData // every published compatibility report, for the index
-	Report        pageData   // the report a compat-report.html page shows
+	Reports       []pageData  // every published compatibility report, for the index
+	StudyCards    []studyCard // the Case Studies page: audits, then published reports
+	Report        pageData    // the report a compat-report.html page shows
 }
 
 // reportRequest is a mailto with its subject and body already filled in.
@@ -79,11 +80,19 @@ type caseStudy struct {
 	Repo    string // the findings.csv repo it belongs to
 	Title   string
 	Summary string // one or two sentences for the index and the home page
+	Type    string // what kind of work it was, such as "Correctness check"
+}
+
+// studyCard is one card on the Case Studies page: a written-up audit, or a
+// published compatibility report.
+type studyCard struct {
+	Type, Title, Summary, Href, LinkText string
 }
 
 var caseStudies = []caseStudy{
 	{
 		Slug:    "feldera",
+		Type:    "Correctness check",
 		Repo:    "feldera/feldera",
 		Title:   "Feldera's incremental views under an outside audit",
 		Summary: "Feldera's incremental views matched a full recompute under churn, at 1, 4 and 8 workers, for all 29 SQL types. The audit found one bug, and the team fixed it in two days. A second report turned out to be designed behavior.",
@@ -187,7 +196,8 @@ func Build(opts Options) error {
 		return err
 	}
 	base := page{Inventory: inv, CaseStudies: caseStudies, Snippet: snippet, Home: h, SiteURL: cfg.SiteURL, GoogleCode: cfg.GoogleVerification,
-		CSS: "style.css?v=" + contentHash(css), ReportRequest: reportRequest, Reports: reports}
+		CSS: "style.css?v=" + contentHash(css), ReportRequest: reportRequest, Reports: reports,
+		StudyCards: studyCards(caseStudies, reports)}
 	out := []struct {
 		path, tmpl, title, rel, url, description string
 	}{
@@ -528,4 +538,18 @@ func write(path string, data []byte) error {
 func contentHash(data []byte) string {
 	sum := sha256.Sum256(data)
 	return hex.EncodeToString(sum[:])[:12]
+}
+
+// studyCards lists the written-up audits, then every published
+// compatibility report. A report's card is the one its page.json carries.
+func studyCards(studies []caseStudy, reports []pageData) []studyCard {
+	var out []studyCard
+	for _, c := range studies {
+		out = append(out, studyCard{c.Type, c.Title, c.Summary, c.Slug + "/", "Read the case study"})
+	}
+	for _, r := range reports {
+		out = append(out, studyCard{r.Card.Type, r.Card.Title, r.Card.Summary,
+			"../compatibility/postgres-17/" + r.Slug + "/", "Read the report"})
+	}
+	return out
 }

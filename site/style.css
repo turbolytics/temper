@@ -281,6 +281,7 @@ footer .legal a { color: var(--text-faint); }
 main > section.studies { border-top: 0; padding-top: 0; }
 .study { padding: 24px 28px 8px; background: var(--bg-raised); border: 1px solid var(--border); border-left: 2px solid var(--accent); border-radius: 10px; }
 .study h2 { margin: 0 0 8px; font-size: 1.35rem; }
+.study .study-type { margin: 0 0 6px; font: 500 12px var(--font-mono); text-transform: uppercase; letter-spacing: 0.1em; color: var(--accent); }
 .study h2 a { color: var(--text); text-decoration: none; }
 .study h2 a:hover { color: var(--accent); }
 .study p { max-width: var(--measure); }

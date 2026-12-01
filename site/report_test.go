@@ -267,3 +267,26 @@ func TestGenericCompatibilityPagesNameNoPublishedProduct(t *testing.T) {
 		}
 	}
 }
+
+func TestCaseStudyCardsShowTheirType(t *testing.T) {
+	temper.Covers(t, "site.case_studies")
+	page := read(t, filepath.Join(build(t, false), "case-studies/index.html"))
+	if !strings.Contains(page, `<p class="study-type">Correctness check</p>`) {
+		t.Error("the Feldera card doesn't say it's a correctness check")
+	}
+	if strings.Contains(page, "is published with the project&#39;s approval") || strings.Contains(page, "is published with the project's approval") {
+		t.Error("the intro still claims every case study has the project's approval")
+	}
+}
+
+func TestPublishedReportsAreCompatibilityCaseStudies(t *testing.T) {
+	temper.Covers(t, "site.case_studies")
+	page := read(t, filepath.Join(buildReports(t), "case-studies/index.html"))
+	card := golden(t, "acmedb.release")["card"].(map[string]any)
+	for _, want := range []string{`<p class="study-type">` + card["type"].(string) + `</p>`, `href="../compatibility/postgres-17/acmedb-2.0.1/"`,
+		card["title"].(string), card["summary"].(string)} {
+		if !strings.Contains(page, want) {
+			t.Errorf("case studies page lacks %q", want)
+		}
+	}
+}

@@ -1,13 +1,14 @@
 {{define "content"}}
 <p class="eyebrow">Case Studies</p>
 <h1>Audits, written up</h1>
-<p class="lead">We audit open-source systems against their own documented guarantees. Each case study says what held up and what didn't, and is published with the project's approval.</p>
+<p class="lead">We test open-source systems: correctness checks against their own documented guarantees, and compatibility reports against PostgreSQL. Each one says what held up and what didn't. Correctness checks are published with the project's approval. Compatibility reports are shared with the maintainers before they go public.</p>
 
 <section class="studies">
-{{range .CaseStudies}}<article class="study">
-<h2><a href="{{.Slug}}/">{{.Title}}</a></h2>
+{{range .StudyCards}}<article class="study">
+<p class="study-type">{{.Type}}</p>
+<h2><a href="{{.Href}}">{{.Title}}</a></h2>
 <p>{{.Summary}}</p>
-<p><a href="{{.Slug}}/">Read the case study</a></p>
+<p><a href="{{.Href}}">{{.LinkText}}</a></p>
 </article>
 {{end}}</section>
 
