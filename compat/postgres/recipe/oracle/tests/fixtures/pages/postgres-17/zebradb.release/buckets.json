@@ -1,0 +1,68 @@
+{
+ "buckets": [
+  {
+   "app_members": 1,
+   "documented": false,
+   "feature": "sql.function/avg",
+   "features": [
+    "sql.function/avg"
+   ],
+   "id": "zzzz000001",
+   "impact": 10,
+   "locations": [
+    "app:django:5"
+   ],
+   "members": 5,
+   "positions": [
+    10
+   ],
+   "rank": 1,
+   "representative": {
+    "file": "app:django",
+    "line": 5,
+    "n": 10,
+    "postgres": "1.5",
+    "product": "1",
+    "sql": "SELECT avg(x) FROM t"
+   },
+   "score": 49,
+   "scored": true,
+   "severity": 4,
+   "signature": "rows differ",
+   "type": "silent"
+  },
+  {
+   "app_members": 0,
+   "documented": false,
+   "feature": "sql.function/upper",
+   "features": [
+    "sql.function/upper"
+   ],
+   "id": "zzzz000002",
+   "impact": 10,
+   "locations": [
+    "regress:up:7"
+   ],
+   "members": 3,
+   "positions": [
+    20
+   ],
+   "rank": 2,
+   "representative": {
+    "file": "regress:up",
+    "line": 7,
+    "n": 20,
+    "postgres": "A",
+    "product": "error: boom",
+    "sql": "SELECT upper(1)"
+   },
+   "score": 48,
+   "scored": true,
+   "severity": 4,
+   "signature": "None / XX000: boom",
+   "type": "wrong_error"
+  }
+ ],
+ "method_version": "1.1",
+ "subject": "zebradb.release"
+}

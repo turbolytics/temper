@@ -1,0 +1,315 @@
+"""Everything a product's public report page shows, computed here.
+
+The site renders page.json and computes nothing: every count, label, split,
+order and filter is decided in this module.
+"""
+import csv
+import io
+import json
+import re
+import sys
+import tempfile
+from pathlib import Path
+
+import yaml
+
+from compat import risk
+
+PAGE_VERSION = 1
+CONFIRM_RUNS = 10  # rounds on fresh servers a confirmation takes
+_OUTCOME_LABEL = {key: label for key, label, _, _ in risk.OUTCOMES}
+
+
+def confirmation(entry: dict | None) -> tuple:
+    """(label, confirmed) for a bucket's confirm.json entry."""
+    if not entry or not entry.get("runs"):
+        return "Not yet confirmed", False
+    k, n = entry["confirmed"], entry["runs"]
+    if n < CONFIRM_RUNS:
+        return f"Not yet confirmed ({k}/{n} so far)", False
+    if k == n:
+        return f"Confirmed {k}/{n}", True
+    if k == 0:
+        return "Didn't reproduce alone", False
+    return f"Intermittent, {k}/{n}", False
+
+
+def _issue(b: dict, subject: str, names: dict, label: str, review: dict) -> dict:
+    note = (review.get("buckets") or {}).get(b["id"]) or {}
+    rep = b["representative"]
+    return {
+        "anchor": b["id"], "rank": b["rank"], "type": b["type"], "type_label": risk.TYPE_TEXT[b["type"]][0],
+        "outcome": risk.outcome(b["type"]), "outcome_label": _OUTCOME_LABEL[risk.outcome(b["type"])],
+        "feature": b["feature"], "statements": b["members"], "suite_statements": b["app_members"],
+        "columns": [names[c] for c in names if b["columns"].get(c)],
+        "sql": rep.get("sql") or "", "postgres": rep.get("postgres") or "", "product": rep.get("product") or "",
+        "confirmation": label, "repro": f"oracle confirm {subject} --bucket {b['id']}",
+        "issue": note.get("issue") or "", "inherited": (review.get("inherited") or {}).get(b["id"]) or "",
+        "impact": note.get("impact") or "",
+    }
+
+
+def build_page(report: dict, buckets: list, confirm: dict, review: dict) -> dict:
+    """The page.json for a report. `review` is validated and `buckets` hold
+    no withheld bucket: publish does both before calling this."""
+    subject, apps = report["subject"], report["apps"]
+    app_ids = [a["id"] for a in apps]
+    names = {a["id"]: a["name"] for a in apps} | {risk.OTHER: risk.OTHER}
+    buckets = sorted(buckets, key=lambda b: b["rank"])
+    issues, confirmed_ids, state = {}, set(), {}
+    for b in buckets:
+        b["columns"] = risk.columns(b["locations"], app_ids)
+        label, ok = confirmation(confirm.get(b["id"]))
+        issues[b["id"]] = _issue(b, subject, names, label, review)
+        state[b["id"]] = label
+        if ok:
+            confirmed_ids.add(b["id"])
+    confirmed = [b for b in buckets if b["id"] in confirmed_ids]
+    present = {b["type"] for b in confirmed}
+    counts = report.get("counts") or {}
+    risks = risk.rollup(confirmed, apps)
+    summary = json.loads(json.dumps(report.get("summary") or {}))  # a copy: the page adds labels to it
+    for x in (summary.get("unscored") or {}).get("largest") or []:
+        x["outcome_label"] = _OUTCOME_LABEL[risk.outcome(x["type"])]
+    return {
+        "page_version": PAGE_VERSION,
+        "subject": subject, "name": str(review["name"]), "version": str(review["version"]),
+        "slug": f"{review['name']}-{review['version']}", "report_id": str(review["report_id"]),
+        "tested": str(review["tested"]), "postgres_version": report["postgres_version"],
+        "method": {"version": report["method"]["version"], "date": report["method"]["date"]},
+        "header": {"score": report["score"], "coverage": report["coverage"]["weighted"],
+                   "tested_features": report["coverage"]["tested"], "claimed": report["coverage"]["claimed"],
+                   "crashes": sum(1 for b in confirmed if b["type"] == "crash"),
+                   "silent": sum(1 for b in confirmed if b["type"] == "silent"),
+                   "withheld": int(review.get("withheld_count") or 0)},
+        "held_up": str(review.get("held_up") or ""),
+        "apps": [{"name": a["name"], "share": a["share"]} for a in apps],
+        "columns": [{"id": c, "name": n} for c, n in names.items()],
+        "risks": risks,
+        "confirmed": len(confirmed),
+        "mostly_type_note": any(c["mostly_type"] for r in risks for c in r["cells"]),
+        "biggest": [issues[i] for i in review.get("teaser") or [] if i in issues],
+        "types": [{"type": t, "label": risk.TYPE_TEXT[t][0], "meaning": risk.TYPE_TEXT[t][1],
+                   "severity": risk.TYPE_TEXT[t][2]} for t in risk.TYPE_ORDER if t in present],
+        "summary": summary,
+        "findings": [{"key": key, "label": label,
+                      "issues": [issues[b["id"]] for b in confirmed if risk.outcome(b["type"]) == key]}
+                     for key, label, _, _ in risk.OUTCOMES],
+        "intermittent": [issues[b["id"]] for b in buckets if state[b["id"]].startswith("Intermittent")],
+        "documented": [issues[b["id"]] for b in buckets if b.get("documented")],
+        "inherited": [issues[b["id"]] for b in buckets if issues[b["id"]]["inherited"]],
+        "not_counted": [{"label": "Knock-ons", "n": counts.get("drift", 0)},
+                        {"label": "Noise", "n": counts.get("noise", 0)},
+                        {"label": "Row order", "n": counts.get("order", 0)},
+                        {"label": "Not claimed", "n": counts.get("postgres_executed", 0)},
+                        {"label": "Didn't reproduce alone",
+                         "n": sum(1 for s in state.values() if s == "Didn't reproduce alone")}],
+        "scope": report.get("scope") or [], "pins": report.get("pins") or [],
+        "review": {"shared": str((review.get("review") or {}).get("shared") or ""),
+                   "where": str((review.get("review") or {}).get("where") or ""),
+                   "corrected": bool(review.get("corrections"))},
+        "discussion": str(review.get("discussion") or ""),
+        "card": {"type": "Compatibility",
+                 "title": f"{review['name']} {review['version']} against PostgreSQL {report['postgres_version']}",
+                 "summary": str(review.get("held_up") or "")},
+    }
+
+
+# --- publish: write the public snapshot, and keep withheld findings out of it ---
+
+SNAPSHOT = ("page.json", "findings.csv", "buckets.json")
+REVIEW_KEYS = ("name", "version", "report_id", "status", "tested", "teaser", "buckets", "corrections",
+               "held_up", "withheld", "inherited", "review", "discussion")
+NOTE_KEYS = ("issue", "impact")
+CSV_HEADER = ("rank", "id", "type", "outcome", "feature", "statements", "test_suite_statements",
+              "confirmed", "issue", "inherited")
+
+
+def _load_review(path: Path) -> dict:
+    # BaseLoader reads every value as a string: an id such as 12e4567890
+    # stays an id, and a date stays the text that was written.
+    rv = yaml.load(path.read_text(), Loader=yaml.BaseLoader) or {}
+    if not isinstance(rv, dict):
+        raise SystemExit("review.yml must be a mapping of keys to values")
+    unknown = sorted(set(rv) - set(REVIEW_KEYS))
+    if unknown:  # a misspelled key, such as witheld, must fail, not be ignored
+        raise SystemExit(f"review.yml can't set {', '.join(unknown)}")
+    if rv.get("status") != "published":
+        raise SystemExit(f"review.yml status is {rv.get('status')!r}: only a published report goes public")
+    note = rv.get("review") if isinstance(rv.get("review"), dict) else {}
+    need = {"name": rv.get("name"), "version": rv.get("version"), "report_id": rv.get("report_id"),
+            "tested": rv.get("tested"), "held_up": rv.get("held_up"), "review.shared": note.get("shared"),
+            "review.where": note.get("where"), "discussion": rv.get("discussion")}
+    for key, v in need.items():
+        if not str(v or "").strip():
+            raise SystemExit(f"review.yml lacks {key}, which a published report needs")
+    for key in ("name", "version"):  # each becomes part of the page's path
+        if not re.fullmatch(r"[A-Za-z0-9._-]+", str(rv[key])):
+            raise SystemExit(f"review.yml {key} {rv[key]!r} must be letters, digits, dots, dashes or underscores: it names the page")
+    for key in ("withheld", "inherited", "buckets"):
+        if rv.get(key) and not isinstance(rv[key], dict):
+            raise SystemExit(f"review.yml {key} must map bucket ids to values")
+    for bid, n in (rv.get("buckets") or {}).items():
+        bad = sorted(set(n or {}) - set(NOTE_KEYS))
+        if bad:
+            raise SystemExit(f"review.yml bucket {bid} can't set {', '.join(bad)}")
+    return rv
+
+
+def _strings(v, out: list) -> None:
+    if isinstance(v, str):
+        out.append(v)
+    elif isinstance(v, list):
+        for x in v:
+            _strings(x, out)
+    elif isinstance(v, dict):
+        for k, x in v.items():
+            out.append(str(k))
+            _strings(x, out)
+
+
+def scan_leaks(files: dict, terms: list) -> None:
+    """Refuse any file that holds a withheld bucket's text. JSON is decoded
+    first, so escaping can't hide a term; keys count too."""
+    terms = [t.strip() for t in terms if t and t.strip()]
+    for name, text in files.items():
+        texts = [text]
+        if name.endswith(".json"):
+            _strings(json.loads(text), texts)
+        for s in texts:
+            for t in terms:
+                if t in s:
+                    raise SystemExit(f"{name} would hold {t!r} from a withheld bucket")
+
+
+def _parts(feature: str) -> list:
+    return [p for p in (feature or "").split("|") if p]
+
+
+def _strip_withheld(report: dict, buckets: list, confirm: dict, rv: dict) -> tuple:
+    """(kept buckets, leak terms). Removes every trace of a withheld bucket
+    from the report, the confirmations and the review."""
+    withheld = rv.get("withheld") or {}
+    kept = [b for b in buckets if b["id"] not in withheld]
+    gone = [b for b in buckets if b["id"] in withheld]
+    kept_features = {p for b in kept for f in [b["feature"], *b.get("features", [])] for p in _parts(f)}
+    kept_sigs = {b["signature"] for b in kept}
+    kept_locs = {loc for b in kept for loc in b["locations"]}
+    leaks, hidden_features, triples, locs = [], set(), set(), set()
+    for b in gone:
+        note = (rv.get("buckets") or {}).get(b["id"]) or {}
+        leaks += [b["id"], withheld[b["id"]], b["representative"].get("sql"), note.get("impact"), note.get("issue")]
+        for f in [b["feature"], *b.get("features", [])]:
+            for p in _parts(f):
+                hidden_features.add(p)
+                if p not in kept_features:
+                    leaks.append(p)
+        if b["signature"] not in kept_sigs:  # "rows differ" names nothing
+            leaks.append(b["signature"])
+        leaks += [loc for loc in b["locations"] if loc not in kept_locs]  # a file and line can hold several statements
+        locs.update(b["locations"])
+        triples.add((b["feature"], b["type"], b["signature"]))
+    crashes = []
+    for c in report.get("crashes") or []:
+        if f"{c.get('file')}:{c.get('line')}" in locs:
+            leaks += [c.get("sql"), c.get("reason")]
+        else:
+            crashes.append(c)
+    report["crashes"] = crashes
+    summary = report.get("summary") or {}
+    if gone:
+        # A line that could name a withheld bucket goes, even when a kept
+        # bucket shares its feature: withholding wins. Counts stay.
+        if "top_failing" in summary:
+            summary["top_failing"] = [x for x in summary["top_failing"] if x.get("feature") not in hidden_features]
+        unscored = summary.get("unscored") or {}
+        if "largest" in unscored:
+            unscored["largest"] = [x for x in unscored["largest"]
+                                   if x.get("feature") not in hidden_features
+                                   and (x.get("feature"), x.get("type"), x.get("signature")) not in triples]
+    for bid in withheld:
+        confirm.pop(bid, None)
+        (rv.get("buckets") or {}).pop(bid, None)
+        (rv.get("inherited") or {}).pop(bid, None)
+    rv["teaser"] = [t for t in rv.get("teaser") or [] if t not in withheld]
+    rv["withheld_count"] = len(withheld)
+    rv.pop("withheld", None)
+    return kept, [x for x in leaks if x]
+
+
+def _replace_dir(dst: Path, files: dict) -> None:
+    """Write files to a new folder beside dst, then swap it in. Refuses to
+    replace a folder holding anything but snapshot files."""
+    if dst.exists():
+        foreign = sorted(p.name for p in dst.iterdir() if p.name not in SNAPSHOT)
+        if foreign:
+            raise SystemExit(f"{dst} holds {', '.join(foreign)}, so it isn't a snapshot: not replacing it")
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    tmp = Path(tempfile.mkdtemp(dir=dst.parent, prefix=f".{dst.name}-"))
+    for name, text in files.items():
+        (tmp / name).write_text(text)
+    tmp.chmod(0o755)
+    old = dst.with_name(dst.name + ".old")
+    had = dst.exists()
+    if had:
+        dst.rename(old)
+    try:
+        tmp.rename(dst)
+    except OSError:
+        if had:
+            old.rename(dst)  # put the old snapshot back
+        for name in files:
+            (tmp / name).unlink(missing_ok=True)
+        tmp.rmdir()
+        raise
+    if had:
+        for name in SNAPSHOT:  # the old snapshot: only its known files
+            (old / name).unlink(missing_ok=True)
+        old.rmdir()
+
+
+def publish(src: Path, dst: Path) -> None:
+    """Write the public snapshot of the report in src to dst."""
+    src, dst = Path(src), Path(dst)
+    rv = _load_review(src / "review.yml")
+    report = json.loads((src / "report.json").read_text())
+    bfile = json.loads((src / "buckets.json").read_text())
+    buckets = bfile["buckets"]
+    cpath = src / "confirm.json"
+    confirm = json.loads(cpath.read_text()) if cpath.exists() else {}
+    ids = {b["id"] for b in buckets}
+    named = [*(rv.get("withheld") or {}), *(rv.get("inherited") or {}), *(rv.get("buckets") or {}), *(rv.get("teaser") or [])]
+    for bid in named:
+        if bid not in ids:
+            raise SystemExit(f"review.yml names bucket {bid}, which isn't in buckets.json")
+    kept, leaks = _strip_withheld(report, buckets, confirm, rv)
+    bfile["buckets"] = kept
+    downloads = json.dumps(bfile, indent=1, sort_keys=True) + "\n"  # before build_page adds its columns
+    page = build_page(report, kept, confirm, rv)
+    rows = io.StringIO()
+    w = csv.writer(rows, lineterminator="\n")
+    w.writerow(CSV_HEADER)
+    for b in sorted(kept, key=lambda b: b["rank"]):
+        note = (rv.get("buckets") or {}).get(b["id"]) or {}
+        w.writerow([b["rank"], b["id"], b["type"], _OUTCOME_LABEL[risk.outcome(b["type"])], b["feature"], b["members"],
+                    b["app_members"], confirmation(confirm.get(b["id"]))[0], note.get("issue") or "",
+                    (rv.get("inherited") or {}).get(b["id"]) or ""])
+    files = {"page.json": json.dumps(page, indent=1, sort_keys=True) + "\n", "findings.csv": rows.getvalue(),
+             "buckets.json": downloads}
+    scan_leaks(files, leaks)
+    _replace_dir(dst, files)
+
+
+def main(argv) -> int:
+    """oracle page SUBJECT REPORTS_DIR OUT_DIR: write a published report's
+    public snapshot (page.json, findings.csv, buckets.json)."""
+    if len(argv) != 3:
+        print("usage: oracle page SUBJECT REPORTS_DIR OUT_DIR", file=sys.stderr)
+        return 2
+    subject, src, dst = argv[0], Path(argv[1]), Path(argv[2])
+    got = json.loads((src / "report.json").read_text()).get("subject")
+    if got != subject:
+        raise SystemExit(f"{src} holds the report for {got}, not {subject}")
+    publish(src, dst)
+    print(json.dumps({"subject": subject, "snapshot": str(dst)}))
+    return 0

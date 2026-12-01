@@ -1,140 +1,167 @@
 package main
 
 import (
-	"bytes"
-	"encoding/csv"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
-	"regexp"
-	"sort"
-	"strconv"
 	"strings"
 )
 
-// review is a compatibility report's review.yml: written by hand, it picks,
-// links and describes buckets, and it can't set a number. A published
-// snapshot's review.yml holds WithheldCount in place of Withheld.
-type review struct {
-	Name          string                `yaml:"name"`
-	Version       string                `yaml:"version"`
-	ReportID      string                `yaml:"report_id"`
-	Status        string                `yaml:"status"`
-	Tested        string                `yaml:"tested"`
-	Teaser        []string              `yaml:"teaser,omitempty"`
-	Buckets       map[string]bucketNote `yaml:"buckets,omitempty"`
-	Corrections   []string              `yaml:"corrections,omitempty"`
-	HeldUp        string                `yaml:"held_up,omitempty"`
-	Withheld      map[string]string     `yaml:"withheld,omitempty"`
-	WithheldCount int                   `yaml:"withheld_count,omitempty"`
-	Inherited     map[string]string     `yaml:"inherited,omitempty"`
-	Review        reviewNote            `yaml:"review"`
-	Discussion    string                `yaml:"discussion,omitempty"`
+// pageVersion is the page.json format this site renders.
+const pageVersion = 1
+
+// pageData is a published compatibility report's page.json, exactly as the
+// results pipeline wrote it (oracle page). The site renders it and computes
+// nothing: every count, label, order and filter was decided by the pipeline.
+type pageData struct {
+	PageVersion     int    `json:"page_version"`
+	Subject         string `json:"subject"`
+	Name            string `json:"name"`
+	Version         string `json:"version"`
+	Slug            string `json:"slug"` // the page lives at compatibility/postgres-17/<Slug>/
+	ReportID        string `json:"report_id"`
+	Tested          string `json:"tested"`
+	PostgresVersion string `json:"postgres_version"`
+	Method          struct {
+		Version string `json:"version"`
+		Date    string `json:"date"`
+	} `json:"method"`
+	Header struct {
+		Score          float64 `json:"score"`
+		Coverage       float64 `json:"coverage"`
+		TestedFeatures int     `json:"tested_features"`
+		Claimed        int     `json:"claimed"`
+		Crashes        int     `json:"crashes"`
+		Silent         int     `json:"silent"`
+		Withheld       int     `json:"withheld"`
+	} `json:"header"`
+	HeldUp string `json:"held_up"`
+	Apps   []struct {
+		Name  string  `json:"name"`
+		Share float64 `json:"share"`
+	} `json:"apps"`
+	Columns []struct {
+		ID   string `json:"id"`
+		Name string `json:"name"`
+	} `json:"columns"`
+	Risks          []riskRow   `json:"risks"`
+	Confirmed      int         `json:"confirmed"`
+	MostlyTypeNote bool        `json:"mostly_type_note"`
+	Biggest        []pageIssue `json:"biggest"`
+	Types          []struct {
+		Label    string `json:"label"`
+		Meaning  string `json:"meaning"`
+		Severity string `json:"severity"`
+	} `json:"types"`
+	Summary  pageSummary `json:"summary"`
+	Findings []struct {
+		Key    string      `json:"key"`
+		Label  string      `json:"label"`
+		Issues []pageIssue `json:"issues"`
+	} `json:"findings"`
+	Intermittent []pageIssue `json:"intermittent"`
+	Documented   []pageIssue `json:"documented"`
+	Inherited    []pageIssue `json:"inherited"`
+	NotCounted   []struct {
+		Label string `json:"label"`
+		N     int    `json:"n"`
+	} `json:"not_counted"`
+	Scope []struct {
+		Members string `json:"members"`
+		Why     string `json:"why"`
+		Cite    string `json:"cite"`
+	} `json:"scope"`
+	Pins []struct {
+		Name  string `json:"name"`
+		Image string `json:"image"`
+	} `json:"pins"`
+	Review struct {
+		Shared    string `json:"shared"`
+		Where     string `json:"where"`
+		Corrected bool   `json:"corrected"`
+	} `json:"review"`
+	Discussion string `json:"discussion"`
+	Card       struct {
+		Type    string `json:"type"`
+		Title   string `json:"title"`
+		Summary string `json:"summary"`
+	} `json:"card"`
+
+	dir string // the snapshot folder, for copying its downloads
 }
 
-// bucketNote is review.yml's link and impact text for one bucket.
-type bucketNote struct {
-	Issue  string `yaml:"issue,omitempty"`
-	Impact string `yaml:"impact,omitempty"`
+// riskRow is one customer outcome across the columns.
+type riskRow struct {
+	Key        string     `json:"key"`
+	Label      string     `json:"label"`
+	Meaning    string     `json:"meaning"`
+	Issues     int        `json:"issues"`
+	Statements int        `json:"statements"`
+	Cells      []riskCell `json:"cells"`  // in column order
+	Shares     []*float64 `json:"shares"` // in test-application order; nil without a statement count
 }
 
-// reviewNote says when and where the report was shared with the maintainers.
-type reviewNote struct {
-	Shared string `yaml:"shared"`
-	Where  string `yaml:"where"`
+type riskCell struct {
+	Issues     int  `json:"issues"`
+	Statements int  `json:"statements"`
+	MostlyType bool `json:"mostly_type"`
+	Parts      []struct {
+		Label      string `json:"label"`
+		Statements int    `json:"statements"`
+	} `json:"parts"`
+	Largest []struct {
+		Label      string `json:"label"`
+		Statements int    `json:"statements"`
+	} `json:"largest"`
 }
 
-// pubReport is one published compatibility report, ready for its page.
-type pubReport struct {
-	Subject, Name, Version, ReportID, Tested   string
-	Slug                                       string // the page lives at compatibility/postgres-17/<Slug>/
-	PostgresVersion, MethodVersion, MethodDate string
-	Score, Coverage                            float64
-	TestedFeatures, Claimed                    int
-	Crashes, Silent                            int // confirmed crash and silent wrong-answer findings
-	HeldUp                                     string
-	Apps                                       []pubApp
-	Confirmed, Intermittent                    []finding // rank order
-	NotReproduced                              int
-	Documented, Inherited                      []finding // every documented or inherited bucket, rank order
-	NotCounted                                 []reportCount
-	WithheldCount                              int
-	Scope                                      []scopeItem
-	Pins                                       []pubPin
-	Shared, Where, Discussion                  string
-	Corrected                                  bool // review.yml lists corrections from the maintainers
-	all                                        []finding
-	buckets                                    []byte // the snapshot's buckets.json, copied beside the page
+type pageSummary struct {
+	Lost        float64 `json:"lost"`
+	LostByGroup []struct {
+		Group string  `json:"group"`
+		Lost  float64 `json:"lost"`
+	} `json:"lost_by_group"`
+	TopFailing []struct {
+		Feature string  `json:"feature"`
+		Lost    float64 `json:"lost"`
+		Reason  string  `json:"reason"`
+	} `json:"top_failing"`
+	Unscored struct {
+		Buckets    int `json:"buckets"`
+		Statements int `json:"statements"`
+		Largest    []struct {
+			Feature      string `json:"feature"`
+			OutcomeLabel string `json:"outcome_label"`
+			Statements   int    `json:"statements"`
+		} `json:"largest"`
+	} `json:"unscored"`
 }
 
-// Cards are the confirmed findings shown in full; Rest go in a table.
-func (r pubReport) Cards() []finding { return r.Confirmed[:min(len(r.Confirmed), cardCount)] }
-func (r pubReport) Rest() []finding  { return r.Confirmed[min(len(r.Confirmed), cardCount):] }
-
-const cardCount = 25
-
-type pubApp struct {
-	Name  string
-	Share float64
+// pageIssue is one finding group as the page shows it.
+type pageIssue struct {
+	Anchor          string   `json:"anchor"`
+	Rank            int      `json:"rank"`
+	TypeLabel       string   `json:"type_label"`
+	OutcomeLabel    string   `json:"outcome_label"`
+	Feature         string   `json:"feature"`
+	Statements      int      `json:"statements"`
+	SuiteStatements int      `json:"suite_statements"`
+	Columns         []string `json:"columns"`
+	SQL             string   `json:"sql"`
+	Postgres        string   `json:"postgres"`
+	Product         string   `json:"product"`
+	Confirmation    string   `json:"confirmation"`
+	Repro           string   `json:"repro"`
+	Issue           string   `json:"issue"`
+	Inherited       string   `json:"inherited"`
+	Impact          string   `json:"impact"`
 }
 
-type reportCount struct {
-	Label string
-	N     int
-}
-
-type scopeItem struct{ Members, Why, Cite string }
-
-type pubPin struct{ Name, Image string }
-
-// finding is one bucket as the page shows it.
-type finding struct {
-	Rank                        int
-	ID, Type, Feature           string
-	Statements, SuiteStatements int
-	SQL, Postgres, Product      string
-	Confirmed, Runs             int
-	Documented                  bool
-	Issue, Inherited            string
-	Repro                       string
-	ProductName                 string // the product, for "<product>: <its answer>"
-}
-
-var typeLabels = map[string]string{"crash": "Crash", "silent": "Silent wrong answer", "wrong_error": "Wrong error",
-	"type": "Different type", "refused": "Refused"}
-
-var outcomeLabels = map[string]string{"crash": "Outage", "silent": "Wrong or lost data", "wrong_error": "App error",
-	"type": "App error", "refused": "Migration blocker"}
-
-func (f finding) TypeLabel() string    { return typeLabels[f.Type] }
-func (f finding) OutcomeLabel() string { return outcomeLabels[f.Type] }
-
-// confirmRuns is how many rounds on fresh servers a confirmation takes.
-const confirmRuns = 10
-
-// ConfirmLabel says how often the finding reproduced on fresh servers.
-func (f finding) ConfirmLabel() string {
-	switch {
-	case f.Runs == 0:
-		return "Not yet confirmed"
-	case f.Runs < confirmRuns:
-		return fmt.Sprintf("Not yet confirmed (%d/%d so far)", f.Confirmed, f.Runs)
-	case f.Confirmed == f.Runs:
-		return fmt.Sprintf("Confirmed %d/%d", f.Confirmed, f.Runs)
-	case f.Confirmed == 0:
-		return "Didn't reproduce alone"
-	}
-	return fmt.Sprintf("Intermittent, %d/%d", f.Confirmed, f.Runs)
-}
-
-// safeSegment is what a report's name and version may hold: each becomes
-// part of its page's path.
-var safeSegment = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
-
-// loadReports reads every snapshot under dir/postgres-17, in name order.
-func loadReports(dir string) ([]pubReport, error) {
+// loadReports reads every snapshot's page.json under dir/postgres-17, in
+// name order.
+func loadReports(dir string) ([]pageData, error) {
 	entries, err := os.ReadDir(filepath.Join(dir, "postgres-17"))
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, nil
@@ -142,136 +169,32 @@ func loadReports(dir string) ([]pubReport, error) {
 	if err != nil {
 		return nil, err
 	}
-	var out []pubReport
+	var out []pageData
 	seen := map[string]string{}
 	for _, e := range entries {
-		// A .old folder is a snapshot publish was replacing when it stopped.
+		// A dot or .old folder is a snapshot the pipeline was replacing when it stopped.
 		if !e.IsDir() || strings.HasPrefix(e.Name(), ".") || strings.HasSuffix(e.Name(), ".old") {
 			continue
 		}
-		r, err := loadReportSnapshot(filepath.Join(dir, "postgres-17", e.Name()))
+		snap := filepath.Join(dir, "postgres-17", e.Name())
+		path := filepath.Join(snap, "page.json")
+		b, err := os.ReadFile(path)
 		if err != nil {
 			return nil, err
 		}
-		if !safeSegment.MatchString(r.Name) || !safeSegment.MatchString(r.Version) {
-			return nil, fmt.Errorf("%s: name %q and version %q must be letters, digits, dots, dashes or underscores: they name the page", e.Name(), r.Name, r.Version)
+		var p pageData
+		if err := json.Unmarshal(b, &p); err != nil {
+			return nil, fmt.Errorf("%s: %w", path, err)
 		}
-		if prev, ok := seen[r.Slug]; ok {
-			return nil, fmt.Errorf("%s and %s would both be the page %s", prev, e.Name(), r.Slug)
+		if p.PageVersion != pageVersion {
+			return nil, fmt.Errorf("%s has page_version %d, and this site renders %d: rewrite it with oracle page", path, p.PageVersion, pageVersion)
 		}
-		seen[r.Slug] = e.Name()
-		out = append(out, r)
+		if prev, ok := seen[p.Slug]; ok {
+			return nil, fmt.Errorf("%s and %s would both be the page %s", prev, e.Name(), p.Slug)
+		}
+		seen[p.Slug] = e.Name()
+		p.dir = snap
+		out = append(out, p)
 	}
 	return out, nil
-}
-
-// loadReportSnapshot reads one published snapshot.
-func loadReportSnapshot(dir string) (pubReport, error) {
-	var rv review
-	if err := readYAML(filepath.Join(dir, "review.yml"), &rv); err != nil {
-		return pubReport{}, err
-	}
-	if rv.Status != "published" || len(rv.Withheld) > 0 {
-		return pubReport{}, fmt.Errorf("%s isn't a published snapshot: write it with -publish-report", dir)
-	}
-	var rep struct {
-		Subject string `json:"subject"`
-		Method  struct{ Version, Date string }
-		PG      string  `json:"postgres_version"`
-		Score   float64 `json:"score"`
-		Cov     struct {
-			Tested, Claimed int
-			Weighted        float64
-		} `json:"coverage"`
-		Counts map[string]int `json:"counts"`
-		Apps   []struct {
-			Name  string
-			Share float64
-		} `json:"apps"`
-		Scope []scopeItem `json:"scope"`
-		Pins  []pubPin    `json:"pins"`
-	}
-	if err := readJSON(filepath.Join(dir, "report.json"), &rep); err != nil {
-		return pubReport{}, err
-	}
-	raw, err := os.ReadFile(filepath.Join(dir, "buckets.json"))
-	if err != nil {
-		return pubReport{}, err
-	}
-	var bf struct {
-		Buckets []struct {
-			ID, Type, Feature string
-			Rank, Members     int
-			AppMembers        int `json:"app_members"`
-			Documented        bool
-			Representative    struct{ SQL, Postgres, Product string }
-		}
-	}
-	if err := json.Unmarshal(raw, &bf); err != nil {
-		return pubReport{}, err
-	}
-	conf := map[string]struct{ Confirmed, Runs int }{}
-	if err := readJSON(filepath.Join(dir, "confirm.json"), &conf); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return pubReport{}, err
-	}
-	r := pubReport{
-		Subject: rep.Subject, Name: rv.Name, Version: rv.Version, ReportID: rv.ReportID, Tested: rv.Tested,
-		Slug: rv.Name + "-" + rv.Version, PostgresVersion: rep.PG, MethodVersion: rep.Method.Version, MethodDate: rep.Method.Date,
-		Score: rep.Score, Coverage: rep.Cov.Weighted, TestedFeatures: rep.Cov.Tested, Claimed: rep.Cov.Claimed,
-		HeldUp: rv.HeldUp, WithheldCount: rv.WithheldCount, Scope: rep.Scope, Pins: rep.Pins,
-		Shared: rv.Review.Shared, Where: rv.Review.Where, Discussion: rv.Discussion, Corrected: len(rv.Corrections) > 0,
-		buckets: raw,
-	}
-	for _, a := range rep.Apps {
-		r.Apps = append(r.Apps, pubApp{a.Name, a.Share})
-	}
-	for _, b := range bf.Buckets {
-		c := conf[b.ID]
-		f := finding{Rank: b.Rank, ID: b.ID, Type: b.Type, Feature: b.Feature, Statements: b.Members, SuiteStatements: b.AppMembers,
-			SQL: b.Representative.SQL, Postgres: b.Representative.Postgres, Product: b.Representative.Product,
-			Confirmed: c.Confirmed, Runs: c.Runs, Documented: b.Documented,
-			Issue: rv.Buckets[b.ID].Issue, Inherited: rv.Inherited[b.ID],
-			Repro: "oracle confirm " + rep.Subject + " --bucket " + b.ID, ProductName: rv.Name}
-		r.all = append(r.all, f)
-		switch {
-		case c.Runs < confirmRuns: // not confirmed yet: on no list, in the download only
-		case c.Confirmed == c.Runs:
-			r.Confirmed = append(r.Confirmed, f)
-			if f.Type == "crash" {
-				r.Crashes++
-			}
-			if f.Type == "silent" {
-				r.Silent++
-			}
-		case c.Confirmed > 0:
-			r.Intermittent = append(r.Intermittent, f)
-		default:
-			r.NotReproduced++
-		}
-		if f.Documented {
-			r.Documented = append(r.Documented, f)
-		}
-		if f.Inherited != "" {
-			r.Inherited = append(r.Inherited, f)
-		}
-	}
-	for _, xs := range [][]finding{r.all, r.Confirmed, r.Intermittent, r.Documented, r.Inherited} {
-		sort.SliceStable(xs, func(i, j int) bool { return xs[i].Rank < xs[j].Rank })
-	}
-	r.NotCounted = []reportCount{{"Knock-ons", rep.Counts["drift"]}, {"Noise", rep.Counts["noise"]}, {"Row order", rep.Counts["order"]},
-		{"Not claimed", rep.Counts["postgres_executed"]}, {"Didn't reproduce alone", r.NotReproduced}}
-	return r, nil
-}
-
-// findingsCSV lists every bucket the snapshot holds.
-func (r pubReport) findingsCSV() ([]byte, error) {
-	var b bytes.Buffer
-	w := csv.NewWriter(&b)
-	w.Write([]string{"rank", "id", "type", "outcome", "feature", "statements", "test_suite_statements", "confirmed", "issue", "inherited"})
-	for _, f := range r.all {
-		w.Write([]string{strconv.Itoa(f.Rank), f.ID, f.Type, f.OutcomeLabel(), f.Feature, strconv.Itoa(f.Statements),
-			strconv.Itoa(f.SuiteStatements), f.ConfirmLabel(), f.Issue, f.Inherited})
-	}
-	w.Flush()
-	return b.Bytes(), w.Error()
 }

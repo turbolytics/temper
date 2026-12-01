@@ -51,7 +51,7 @@ features:
     description: "Checks every finding's GitHub issue, PR or Discussion, records the fields that decide its status in findings/snapshot.json, and reports each field that changed since the last check, with a proposed status where a rule decides it."
     requires: [unit]
   - id: site.case_studies
-    description: Builds the Case Studies pages, audits written up with the project's approval, linked from the top-level nav and from each project's findings.
+    description: Builds the Case Studies pages, linked from the top-level nav and from each project's findings. Each card says its type. Correctness checks are audits written up with the project's approval. Every published compatibility report also gets a Compatibility card, taken from its page.json, that links to its report page.
     requires: [unit]
   - id: site.contact
     description: Builds the Contact page, three offers (compatibility report, correctness report and vendor evaluation) with a call link, an email and what to send us, and points every contact link on the site to it so no visitor leaves the site to reach us.
@@ -66,7 +66,7 @@ features:
     description: "Builds the Compatibility pages: the method behind Temper's compatibility matrices (at /compatibility/method/), led by what a report gives a technical leader, with the method in one paragraph, and the full PostgreSQL 17 feature inventory generated from compat/postgres with each member linked to its source. They name no system under test."
     requires: [unit]
   - id: site.compatibility_published
-    description: "Publishes a product's compatibility report: a snapshot of its four inputs (report.json, buckets.json, confirm.json and review.yml), with withheld findings removed from every file, and a page built from it that lists every confirmed finding in rank order."
+    description: "Renders each published compatibility report from the page.json the results pipeline writes (oracle page): the risk areas first, as customer outcomes by test application, then the full findings list, each issue with its own anchor. The site computes nothing: every count, label, order and filter comes from page.json."
     requires: [unit]
   - id: site.compatibility_offer
     description: "The Compatibility page is one short page for a buyer: what is checked, the one line every report opens with, why to trust it, and a button that opens an email asking for the product, the Postgres version it targets and a reply address. It links to the method page and the inventory."

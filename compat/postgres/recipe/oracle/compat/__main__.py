@@ -11,6 +11,7 @@ COMMANDS = {
     "subjects": "subjects",
     "repro": "repro",
     "confirm": "confirm",
+    "page": "page",
     "report": "report",
     "weights": "capture",
 }

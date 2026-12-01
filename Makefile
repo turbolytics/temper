@@ -77,7 +77,9 @@ confirm-compat-postgres:
 #   make publish-compat-report SUBJECT=pg_duckdb.release RESULTS=../compat-results
 publish-compat-report:
 	@test -n "$(RESULTS)" -a -n "$(SUBJECT)" || { echo "set SUBJECT and RESULTS"; exit 2; }
-	go run ./site -publish-report $(abspath $(RESULTS))/postgres/reports/$(SUBJECT) -out site/reports/postgres-17/$(SUBJECT)
+	mkdir -p site/reports/postgres-17
+	docker compose -f $(COMPAT)/compose.yml run --rm --no-deps -v $(abspath $(RESULTS))/postgres:/results:ro \
+		-v $(CURDIR)/site/reports:/site-reports oracle page $(SUBJECT) /results/reports/$(SUBJECT) /site-reports/postgres-17/$(SUBJECT)
 
 # Without RESULTS, only the declarations are checked (CI has no results).
 check-compat-postgres:

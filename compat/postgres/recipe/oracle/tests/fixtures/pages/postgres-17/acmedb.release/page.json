@@ -1,0 +1,441 @@
+{
+ "apps": [
+  {
+   "name": "Django",
+   "share": 0.9
+  }
+ ],
+ "biggest": [
+  {
+   "anchor": "aaaa000002",
+   "columns": [
+    "Django"
+   ],
+   "confirmation": "Confirmed 10/10",
+   "feature": "sql.function/sum",
+   "impact": "Totals come out one too high.",
+   "inherited": "",
+   "issue": "https://github.com/example/acmedb/issues/2",
+   "outcome": "data",
+   "outcome_label": "Wrong or lost data",
+   "postgres": "10",
+   "product": "11",
+   "rank": 2,
+   "repro": "oracle confirm acmedb.release --bucket aaaa000002",
+   "sql": "SELECT sum(x) FROM t",
+   "statements": 9,
+   "suite_statements": 1,
+   "type": "silent",
+   "type_label": "Silent wrong answer"
+  }
+ ],
+ "card": {
+  "summary": "Most statements acmedb ran matched PostgreSQL. Joins and aggregates held up.",
+  "title": "acmedb 2.0.1 against PostgreSQL 17.12",
+  "type": "Compatibility"
+ },
+ "columns": [
+  {
+   "id": "app:django",
+   "name": "Django"
+  },
+  {
+   "id": "Other test SQL",
+   "name": "Other test SQL"
+  }
+ ],
+ "confirmed": 3,
+ "discussion": "https://github.com/example/acmedb/discussions/1",
+ "documented": [],
+ "findings": [
+  {
+   "issues": [
+    {
+     "anchor": "aaaa000002",
+     "columns": [
+      "Django"
+     ],
+     "confirmation": "Confirmed 10/10",
+     "feature": "sql.function/sum",
+     "impact": "Totals come out one too high.",
+     "inherited": "",
+     "issue": "https://github.com/example/acmedb/issues/2",
+     "outcome": "data",
+     "outcome_label": "Wrong or lost data",
+     "postgres": "10",
+     "product": "11",
+     "rank": 2,
+     "repro": "oracle confirm acmedb.release --bucket aaaa000002",
+     "sql": "SELECT sum(x) FROM t",
+     "statements": 9,
+     "suite_statements": 1,
+     "type": "silent",
+     "type_label": "Silent wrong answer"
+    }
+   ],
+   "key": "data",
+   "label": "Wrong or lost data"
+  },
+  {
+   "issues": [
+    {
+     "anchor": "aaaa000001",
+     "columns": [
+      "Other test SQL"
+     ],
+     "confirmation": "Confirmed 10/10",
+     "feature": "sql.function/boom",
+     "impact": "",
+     "inherited": "",
+     "issue": "",
+     "outcome": "outage",
+     "outcome_label": "Outages",
+     "postgres": "1",
+     "product": "server closed the connection",
+     "rank": 1,
+     "repro": "oracle confirm acmedb.release --bucket aaaa000001",
+     "sql": "SELECT boom()",
+     "statements": 3,
+     "suite_statements": 1,
+     "type": "crash",
+     "type_label": "Crash"
+    }
+   ],
+   "key": "outage",
+   "label": "Outages"
+  },
+  {
+   "issues": [],
+   "key": "blocker",
+   "label": "Migration blockers"
+  },
+  {
+   "issues": [
+    {
+     "anchor": "aaaa000004",
+     "columns": [
+      "Other test SQL"
+     ],
+     "confirmation": "Confirmed 10/10",
+     "feature": "sql.operator//",
+     "impact": "",
+     "inherited": "https://github.com/example/upstream/issues/1",
+     "issue": "",
+     "outcome": "app",
+     "outcome_label": "App errors",
+     "postgres": "error: division by zero",
+     "product": "Infinity",
+     "rank": 4,
+     "repro": "oracle confirm acmedb.release --bucket aaaa000004",
+     "sql": "SELECT 1/0",
+     "statements": 4,
+     "suite_statements": 0,
+     "type": "wrong_error",
+     "type_label": "Wrong error"
+    }
+   ],
+   "key": "app",
+   "label": "App errors"
+  }
+ ],
+ "header": {
+  "claimed": 800,
+  "coverage": 0.5,
+  "crashes": 1,
+  "score": 0.9,
+  "silent": 1,
+  "tested_features": 300,
+  "withheld": 1
+ },
+ "held_up": "Most statements acmedb ran matched PostgreSQL. Joins and aggregates held up.",
+ "inherited": [
+  {
+   "anchor": "aaaa000004",
+   "columns": [
+    "Other test SQL"
+   ],
+   "confirmation": "Confirmed 10/10",
+   "feature": "sql.operator//",
+   "impact": "",
+   "inherited": "https://github.com/example/upstream/issues/1",
+   "issue": "",
+   "outcome": "app",
+   "outcome_label": "App errors",
+   "postgres": "error: division by zero",
+   "product": "Infinity",
+   "rank": 4,
+   "repro": "oracle confirm acmedb.release --bucket aaaa000004",
+   "sql": "SELECT 1/0",
+   "statements": 4,
+   "suite_statements": 0,
+   "type": "wrong_error",
+   "type_label": "Wrong error"
+  }
+ ],
+ "intermittent": [
+  {
+   "anchor": "aaaa000005",
+   "columns": [
+    "Other test SQL"
+   ],
+   "confirmation": "Intermittent, 6/10",
+   "feature": "sql.type/text",
+   "impact": "",
+   "inherited": "",
+   "issue": "",
+   "outcome": "app",
+   "outcome_label": "App errors",
+   "postgres": "a (character varying)",
+   "product": "a (text)",
+   "rank": 5,
+   "repro": "oracle confirm acmedb.release --bucket aaaa000005",
+   "sql": "SELECT 'a'::varchar",
+   "statements": 6,
+   "suite_statements": 0,
+   "type": "type",
+   "type_label": "Different type"
+  }
+ ],
+ "method": {
+  "date": "2026-11-30",
+  "version": "1.1"
+ },
+ "mostly_type_note": false,
+ "name": "acmedb",
+ "not_counted": [
+  {
+   "label": "Knock-ons",
+   "n": 12
+  },
+  {
+   "label": "Noise",
+   "n": 7
+  },
+  {
+   "label": "Row order",
+   "n": 9
+  },
+  {
+   "label": "Not claimed",
+   "n": 400
+  },
+  {
+   "label": "Didn't reproduce alone",
+   "n": 1
+  }
+ ],
+ "page_version": 1,
+ "pins": [
+  {
+   "image": "example/product@sha256:abc",
+   "name": "product"
+  },
+  {
+   "image": "postgres:17.12@sha256:def",
+   "name": "postgres"
+  }
+ ],
+ "postgres_version": "17.12",
+ "report_id": "TR-ACME-0001",
+ "review": {
+  "corrected": false,
+  "shared": "2026-11-27",
+  "where": "https://github.com/example/acmedb/discussions/1"
+ },
+ "risks": [
+  {
+   "cells": [
+    {
+     "issues": 1,
+     "largest": [
+      {
+       "label": "sql.function/sum: silent wrong answer",
+       "statements": 1
+      }
+     ],
+     "mostly_type": false,
+     "parts": [
+      {
+       "label": "Silent wrong answer",
+       "statements": 1,
+       "type": "silent"
+      }
+     ],
+     "statements": 1
+    },
+    {
+     "issues": 0,
+     "largest": [],
+     "mostly_type": false,
+     "parts": [],
+     "statements": 0
+    }
+   ],
+   "issues": 1,
+   "key": "data",
+   "label": "Wrong or lost data",
+   "meaning": "Results are wrong with no error",
+   "shares": [
+    0.01
+   ],
+   "statements": 9
+  },
+  {
+   "cells": [
+    {
+     "issues": 0,
+     "largest": [],
+     "mostly_type": false,
+     "parts": [],
+     "statements": 0
+    },
+    {
+     "issues": 1,
+     "largest": [
+      {
+       "label": "sql.function/boom: crash",
+       "statements": 1
+      }
+     ],
+     "mostly_type": false,
+     "parts": [
+      {
+       "label": "Crash",
+       "statements": 1,
+       "type": "crash"
+      }
+     ],
+     "statements": 1
+    }
+   ],
+   "issues": 1,
+   "key": "outage",
+   "label": "Outages",
+   "meaning": "The server process stops",
+   "shares": [
+    0.0
+   ],
+   "statements": 3
+  },
+  {
+   "cells": [
+    {
+     "issues": 0,
+     "largest": [],
+     "mostly_type": false,
+     "parts": [],
+     "statements": 0
+    },
+    {
+     "issues": 0,
+     "largest": [],
+     "mostly_type": false,
+     "parts": [],
+     "statements": 0
+    }
+   ],
+   "issues": 0,
+   "key": "blocker",
+   "label": "Migration blockers",
+   "meaning": "Existing SQL won't run",
+   "shares": [
+    0.0
+   ],
+   "statements": 0
+  },
+  {
+   "cells": [
+    {
+     "issues": 0,
+     "largest": [],
+     "mostly_type": false,
+     "parts": [],
+     "statements": 0
+    },
+    {
+     "issues": 1,
+     "largest": [
+      {
+       "label": "sql.operator//: wrong error",
+       "statements": 1
+      }
+     ],
+     "mostly_type": false,
+     "parts": [
+      {
+       "label": "Wrong error",
+       "statements": 1,
+       "type": "wrong_error"
+      }
+     ],
+     "statements": 1
+    }
+   ],
+   "issues": 1,
+   "key": "app",
+   "label": "App errors",
+   "meaning": "Error handling and drivers break",
+   "shares": [
+    0.0
+   ],
+   "statements": 4
+  }
+ ],
+ "scope": [
+  {
+   "cite": "https://example.com/docs#scope",
+   "members": "sql.command/VACUUM",
+   "why": "Runs on PostgreSQL itself."
+  }
+ ],
+ "slug": "acmedb-2.0.1",
+ "subject": "acmedb.release",
+ "summary": {
+  "issues": {
+   "app_hit": 2,
+   "buckets": 6,
+   "by_type": {},
+   "documented": 0,
+   "statements": 30,
+   "test_suites": [
+    "Django"
+   ]
+  },
+  "lost": 0.1,
+  "lost_by_group": [
+   {
+    "group": "sql.function",
+    "lost": 0.1
+   }
+  ],
+  "score": 0.9,
+  "top_failing": [],
+  "unscored": {
+   "buckets": 1,
+   "largest": [],
+   "statements": 2
+  }
+ },
+ "tested": "2026-11-30",
+ "types": [
+  {
+   "label": "Crash",
+   "meaning": "The server process stops, and every connection to it drops.",
+   "severity": "The most severe: an outage.",
+   "type": "crash"
+  },
+  {
+   "label": "Silent wrong answer",
+   "meaning": "The statement runs without an error and returns different values.",
+   "severity": "The most severe short of a crash: nothing tells the application.",
+   "type": "silent"
+  },
+  {
+   "label": "Wrong error",
+   "meaning": "An application's error handling sees a different error, or one where PostgreSQL had none.",
+   "severity": "Visible to the application, which may handle it wrongly.",
+   "type": "wrong_error"
+  }
+ ],
+ "version": "2.0.1"
+}
