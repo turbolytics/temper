@@ -170,6 +170,12 @@ pass 2 ("Write to tablet … rejected. Node … has insufficient disk"), and
 - The make targets check free Docker disk before each stage, and refuse to
   start below a stated minimum (20 GB for a YugabyteDB stack).
 - A stopped shard resumes after the fix, from the verdicts it already wrote.
+- **Stacks are recycled on a schedule.** Each check drops and recreates the
+  `alone` database, and YugabyteDB doesn't reclaim that space quickly: in
+  the 2026-12-01 run its container grew about 3 GB every 30 minutes. A shard
+  recreates its stack every `RECYCLE` checks (default 500), after saving its
+  verdicts. That changes no result, because every check starts from a fresh
+  database.
 
 ### Provenance
 
