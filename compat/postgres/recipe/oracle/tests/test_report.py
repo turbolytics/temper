@@ -338,3 +338,14 @@ def test_summary_names_test_suites_largest_first():
     outs = outs + [{"file": "app:django", "line": 1, "outcome": "match", "refs": []}] + \
         [{"file": "app:psycopg", "line": n, "outcome": "match", "refs": []} for n in range(3)]
     assert summary(v, outs, weights, refs, bs)["issues"]["test_suites"] == ["psycopg", "Django"]
+
+
+def test_report_json_counts_each_group():
+    from compat.report import report_data
+    v, outs, weights, refs, bs = _sum_fixture()
+    d = report_data("pg_duckdb.release", v, outs, weights, refs, {"version": "1.1", "date": "2026-11-30"}, pins=[],
+                    inventory_total=7)
+    assert d["inventory_total"] == 7
+    assert d["groups"] == [{"key": "sql.function", "members": 2, "match": 1, "differ": 1},
+                           {"key": "sql.type", "members": 1, "match": 0, "differ": 1}]
+    assert sum(g["match"] + g["differ"] for g in d["groups"]) == d["coverage"]["tested"]
