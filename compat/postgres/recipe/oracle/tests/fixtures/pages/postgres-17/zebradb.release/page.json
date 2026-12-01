@@ -6,6 +6,54 @@
   }
  ],
  "biggest": [],
+ "buckets": [
+  {
+   "issues": 1,
+   "key": "data",
+   "label": "Wrong data, silently",
+   "meaning": "The query succeeds and returns different values.",
+   "seen": [
+    {
+     "issues": 1,
+     "name": "Django"
+    }
+   ],
+   "share": 1.0,
+   "tone": "bad"
+  },
+  {
+   "issues": 1,
+   "key": "app",
+   "label": "Errors your app sees",
+   "meaning": "A different error, or the same values in a different type.",
+   "seen": [
+    {
+     "issues": 1,
+     "name": "Other test SQL"
+    }
+   ],
+   "share": 1.0,
+   "tone": "warn"
+  },
+  {
+   "issues": 0,
+   "key": "blocker",
+   "label": "SQL that won't run",
+   "meaning": "The product refuses the statement.",
+   "seen": [],
+   "share": 0.0,
+   "tone": "warn"
+  },
+  {
+   "issues": 0,
+   "key": "outage",
+   "label": "Outages",
+   "meaning": "The server stops.",
+   "seen": [],
+   "share": 0.0,
+   "tone": "bad"
+  }
+ ],
  "card": {
   "summary": "Window functions and joins held up.",
   "title": "zebradb 0.9 against PostgreSQL 17.12",
@@ -34,20 +82,25 @@
      ],
      "confirmation": "Confirmed 10/10",
      "feature": "sql.function/avg",
+     "feature_name": "avg",
      "impact": "",
      "inherited": "",
      "issue": "",
+     "kind": "function",
      "outcome": "data",
      "outcome_label": "Wrong or lost data",
      "postgres": "1.5",
+     "postgres_short": "1.5",
      "product": "1",
+     "product_short": "1",
      "rank": 1,
      "repro": "oracle confirm zebradb.release --bucket zzzz000001",
      "sql": "SELECT avg(x) FROM t",
      "statements": 5,
      "suite_statements": 1,
      "type": "silent",
-     "type_label": "Silent wrong answer"
+     "type_label": "Silent wrong answer",
+     "what": "Silent wrong answer"
     }
    ],
    "key": "data",
@@ -72,20 +125,25 @@
      ],
      "confirmation": "Confirmed 10/10",
      "feature": "sql.function/upper",
+     "feature_name": "upper",
      "impact": "",
      "inherited": "",
      "issue": "",
+     "kind": "function",
      "outcome": "app",
      "outcome_label": "App errors",
      "postgres": "A",
+     "postgres_short": "A",
      "product": "error: boom",
+     "product_short": "error: boom",
      "rank": 2,
      "repro": "oracle confirm zebradb.release --bucket zzzz000002",
      "sql": "SELECT upper(1)",
      "statements": 3,
      "suite_statements": 0,
      "type": "wrong_error",
-     "type_label": "Wrong error"
+     "type_label": "Wrong error",
+     "what": "Wrong error"
     }
    ],
    "key": "app",
@@ -132,7 +190,7 @@
    "n": 0
   }
  ],
- "page_version": 1,
+ "page_version": 2,
  "pins": [
   {
    "image": "example/product@sha256:abc",
@@ -285,6 +343,24 @@
    "why": "Runs on PostgreSQL itself."
   }
  ],
+ "scope_steps": [
+  {
+   "label": "features in PostgreSQL 17",
+   "n": 2301
+  },
+  {
+   "label": "in scope for zebradb: functions, operators, types and query syntax",
+   "n": 800
+  },
+  {
+   "label": "decided by our tests",
+   "n": 300
+  },
+  {
+   "label": "match PostgreSQL",
+   "n": 278
+  }
+ ],
  "slug": "zebradb-0.9",
  "subject": "zebradb.release",
  "summary": {
@@ -327,6 +403,26 @@
    "statements": 2
   }
  },
+ "surface": [
+  {
+   "differ": 20,
+   "differ_share": 0.07692307692307693,
+   "issues": 2,
+   "key": "sql.function",
+   "label": "Functions",
+   "match": 240,
+   "match_share": 0.9230769230769231
+  },
+  {
+   "differ": 2,
+   "differ_share": 0.007692307692307693,
+   "issues": 0,
+   "key": "sql.operator",
+   "label": "Operators",
+   "match": 38,
+   "match_share": 0.14615384615384616
+  }
+ ],
  "tested": "2026-11-29",
  "types": [
   {

@@ -13,20 +13,78 @@
    ],
    "confirmation": "Confirmed 10/10",
    "feature": "sql.function/sum",
+   "feature_name": "sum",
    "impact": "Totals come out one too high.",
    "inherited": "",
    "issue": "https://github.com/example/acmedb/issues/2",
+   "kind": "function",
    "outcome": "data",
    "outcome_label": "Wrong or lost data",
    "postgres": "10",
+   "postgres_short": "10",
    "product": "11",
+   "product_short": "11",
    "rank": 2,
    "repro": "oracle confirm acmedb.release --bucket aaaa000002",
    "sql": "SELECT sum(x) FROM t",
    "statements": 9,
    "suite_statements": 1,
    "type": "silent",
-   "type_label": "Silent wrong answer"
+   "type_label": "Silent wrong answer",
+   "what": "Totals come out one too high."
+  }
+ ],
+ "buckets": [
+  {
+   "issues": 1,
+   "key": "data",
+   "label": "Wrong data, silently",
+   "meaning": "The query succeeds and returns different values.",
+   "seen": [
+    {
+     "issues": 1,
+     "name": "Django"
+    }
+   ],
+   "share": 1.0,
+   "tone": "bad"
+  },
+  {
+   "issues": 1,
+   "key": "app",
+   "label": "Errors your app sees",
+   "meaning": "A different error, or the same values in a different type.",
+   "seen": [
+    {
+     "issues": 1,
+     "name": "Other test SQL"
+    }
+   ],
+   "share": 1.0,
+   "tone": "warn"
+  },
+  {
+   "issues": 0,
+   "key": "blocker",
+   "label": "SQL that won't run",
+   "meaning": "The product refuses the statement.",
+   "seen": [],
+   "share": 0.0,
+   "tone": "warn"
+  },
+  {
+   "issues": 1,
+   "key": "outage",
+   "label": "Outages",
+   "meaning": "The server stops.",
+   "seen": [
+    {
+     "issues": 1,
+     "name": "Other test SQL"
+    }
+   ],
+   "share": 1.0,
+   "tone": "bad"
   }
  ],
  "card": {
@@ -57,20 +115,25 @@
      ],
      "confirmation": "Confirmed 10/10",
      "feature": "sql.function/sum",
+     "feature_name": "sum",
      "impact": "Totals come out one too high.",
      "inherited": "",
      "issue": "https://github.com/example/acmedb/issues/2",
+     "kind": "function",
      "outcome": "data",
      "outcome_label": "Wrong or lost data",
      "postgres": "10",
+     "postgres_short": "10",
      "product": "11",
+     "product_short": "11",
      "rank": 2,
      "repro": "oracle confirm acmedb.release --bucket aaaa000002",
      "sql": "SELECT sum(x) FROM t",
      "statements": 9,
      "suite_statements": 1,
      "type": "silent",
-     "type_label": "Silent wrong answer"
+     "type_label": "Silent wrong answer",
+     "what": "Totals come out one too high."
     }
    ],
    "key": "data",
@@ -85,20 +148,25 @@
      ],
      "confirmation": "Confirmed 10/10",
      "feature": "sql.function/boom",
+     "feature_name": "boom",
      "impact": "",
      "inherited": "",
      "issue": "",
+     "kind": "function",
      "outcome": "outage",
      "outcome_label": "Outages",
      "postgres": "1",
+     "postgres_short": "1",
      "product": "server closed the connection",
+     "product_short": "server closed the connection",
      "rank": 1,
      "repro": "oracle confirm acmedb.release --bucket aaaa000001",
      "sql": "SELECT boom()",
      "statements": 3,
      "suite_statements": 1,
      "type": "crash",
-     "type_label": "Crash"
+     "type_label": "Crash",
+     "what": "Crash"
     }
    ],
    "key": "outage",
@@ -118,20 +186,25 @@
      ],
      "confirmation": "Confirmed 10/10",
      "feature": "sql.operator//",
+     "feature_name": "/",
      "impact": "",
      "inherited": "https://github.com/example/upstream/issues/1",
      "issue": "",
+     "kind": "operator",
      "outcome": "app",
      "outcome_label": "App errors",
      "postgres": "error: division by zero",
+     "postgres_short": "error: division by zero",
      "product": "Infinity",
+     "product_short": "Infinity",
      "rank": 4,
      "repro": "oracle confirm acmedb.release --bucket aaaa000004",
      "sql": "SELECT 1/0",
      "statements": 4,
      "suite_statements": 0,
      "type": "wrong_error",
-     "type_label": "Wrong error"
+     "type_label": "Wrong error",
+     "what": "Wrong error"
     }
    ],
    "key": "app",
@@ -156,20 +229,25 @@
    ],
    "confirmation": "Confirmed 10/10",
    "feature": "sql.operator//",
+   "feature_name": "/",
    "impact": "",
    "inherited": "https://github.com/example/upstream/issues/1",
    "issue": "",
+   "kind": "operator",
    "outcome": "app",
    "outcome_label": "App errors",
    "postgres": "error: division by zero",
+   "postgres_short": "error: division by zero",
    "product": "Infinity",
+   "product_short": "Infinity",
    "rank": 4,
    "repro": "oracle confirm acmedb.release --bucket aaaa000004",
    "sql": "SELECT 1/0",
    "statements": 4,
    "suite_statements": 0,
    "type": "wrong_error",
-   "type_label": "Wrong error"
+   "type_label": "Wrong error",
+   "what": "Wrong error"
   }
  ],
  "intermittent": [
@@ -180,20 +258,25 @@
    ],
    "confirmation": "Intermittent, 6/10",
    "feature": "sql.type/text",
+   "feature_name": "text",
    "impact": "",
    "inherited": "",
    "issue": "",
+   "kind": "type",
    "outcome": "app",
    "outcome_label": "App errors",
    "postgres": "a (character varying)",
+   "postgres_short": "a (character varying)",
    "product": "a (text)",
+   "product_short": "a (text)",
    "rank": 5,
    "repro": "oracle confirm acmedb.release --bucket aaaa000005",
    "sql": "SELECT 'a'::varchar",
    "statements": 6,
    "suite_statements": 0,
    "type": "type",
-   "type_label": "Different type"
+   "type_label": "Different type",
+   "what": "Different type"
   }
  ],
  "method": {
@@ -224,7 +307,7 @@
    "n": 1
   }
  ],
- "page_version": 1,
+ "page_version": 2,
  "pins": [
   {
    "image": "example/product@sha256:abc",
@@ -388,6 +471,24 @@
    "why": "Runs on PostgreSQL itself."
   }
  ],
+ "scope_steps": [
+  {
+   "label": "features in PostgreSQL 17",
+   "n": 2301
+  },
+  {
+   "label": "in scope for acmedb: functions, operators, types and query syntax",
+   "n": 800
+  },
+  {
+   "label": "decided by our tests",
+   "n": 300
+  },
+  {
+   "label": "match PostgreSQL",
+   "n": 278
+  }
+ ],
  "slug": "acmedb-2.0.1",
  "subject": "acmedb.release",
  "summary": {
@@ -416,6 +517,26 @@
    "statements": 2
   }
  },
+ "surface": [
+  {
+   "differ": 20,
+   "differ_share": 0.07692307692307693,
+   "issues": 2,
+   "key": "sql.function",
+   "label": "Functions",
+   "match": 240,
+   "match_share": 0.9230769230769231
+  },
+  {
+   "differ": 2,
+   "differ_share": 0.007692307692307693,
+   "issues": 1,
+   "key": "sql.operator",
+   "label": "Operators",
+   "match": 38,
+   "match_share": 0.14615384615384616
+  }
+ ],
  "tested": "2026-11-30",
  "types": [
   {

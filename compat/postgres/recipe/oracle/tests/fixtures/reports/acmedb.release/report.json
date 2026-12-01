@@ -91,5 +91,20 @@
     }
    ]
   }
- }
+ },
+ "inventory_total": 2301,
+ "groups": [
+  {
+   "key": "sql.function",
+   "members": 600,
+   "match": 240,
+   "differ": 20
+  },
+  {
+   "key": "sql.operator",
+   "members": 200,
+   "match": 38,
+   "differ": 2
+  }
+ ]
 }

@@ -94,6 +94,8 @@ def test_an_issue_carries_what_the_page_shows():
     assert i == {
         "anchor": "aaaa000002", "rank": 2, "type": "silent", "type_label": "Silent wrong answer",
         "outcome": "data", "outcome_label": "Wrong or lost data", "feature": "sql.function/sum",
+        "feature_name": "sum", "kind": "function", "what": "Totals come out one too high.",
+        "postgres_short": "10", "product_short": "11",
         "statements": 9, "suite_statements": 1, "columns": ["Django"],
         "sql": "SELECT sum(x) FROM t", "postgres": "10", "product": "11",
         "confirmation": "Confirmed 10/10", "repro": "oracle confirm acmedb.release --bucket aaaa000002",
@@ -107,7 +109,6 @@ def test_an_issue_carries_what_the_page_shows():
 
 def test_header_and_tail_come_from_the_inputs():
     p = page_for("acmedb.release")
-    assert p["page_version"] == 1
     assert (p["name"], p["version"], p["slug"], p["subject"]) == ("acmedb", "2.0.1", "acmedb-2.0.1", "acmedb.release")
     assert p["header"] == {"score": 0.9, "coverage": 0.5, "tested_features": 300, "claimed": 800,
                            "crashes": 1, "silent": 1, "withheld": 1}
@@ -303,4 +304,80 @@ def test_publish_refuses_a_name_that_isnt_a_safe_path_segment(tmp_path):
     src = source(tmp_path)
     edit(src / "review.yml", "name: acmedb", "name: acme db")
     with pytest.raises(SystemExit, match="name"):
+        page.publish(src, tmp_path / "out")
+
+
+# --- the data page: scope, surface and buckets ---
+
+def test_scope_steps_come_from_the_report():
+    p = page_for("acmedb.release")
+    assert p["page_version"] == 2
+    assert p["scope_steps"] == [
+        {"n": 2301, "label": "features in PostgreSQL 17"},
+        {"n": 800, "label": "in scope for acmedb: functions, operators, types and query syntax"},
+        {"n": 300, "label": "decided by our tests"},
+        {"n": 278, "label": "match PostgreSQL"}]
+
+
+def test_surface_rows_are_to_scale():
+    p = page_for("acmedb.release")
+    assert p["surface"] == [
+        {"key": "sql.function", "label": "Functions", "match": 240, "differ": 20, "issues": 2,
+         "match_share": 240 / 260, "differ_share": 20 / 260},
+        {"key": "sql.operator", "label": "Operators", "match": 38, "differ": 2, "issues": 1,
+         "match_share": 38 / 260, "differ_share": 2 / 260}]
+
+
+def test_a_group_with_nothing_tested_gets_no_row():
+    def empty(report, buckets, confirm, review):
+        report["groups"].append({"key": "sql.type", "members": 50, "match": 0, "differ": 0})
+    assert [r["key"] for r in page_for("acmedb.release", empty)["surface"]] == ["sql.function", "sql.operator"]
+
+    def nothing(report, buckets, confirm, review):
+        report["groups"] = [{"key": "sql.type", "members": 50, "match": 0, "differ": 0}]
+    assert page_for("acmedb.release", nothing)["surface"] == []
+
+
+def test_buckets_match_the_findings_listed():
+    p = page_for("acmedb.release")
+    assert [(b["key"], b["label"], b["issues"], b["tone"]) for b in p["buckets"]] == [
+        ("data", "Wrong data, silently", 1, "bad"), ("app", "Errors your app sees", 1, "warn"),
+        ("blocker", "SQL that won't run", 0, "warn"), ("outage", "Outages", 1, "bad")]
+    for b in p["buckets"]:
+        group = next(g for g in p["findings"] if g["key"] == b["key"])
+        assert b["issues"] == len(group["issues"])
+    blocker = next(b for b in p["buckets"] if b["key"] == "blocker")
+    assert blocker["share"] == 0 and blocker["seen"] == []  # a zero bucket still shows, empty
+    data = next(b for b in p["buckets"] if b["key"] == "data")
+    assert data["share"] == 1.0 and data["seen"] == [{"name": "Django", "issues": 1}]
+    assert data["meaning"] == "The query succeeds and returns different values."
+
+
+def test_an_issue_names_its_feature_for_search():
+    def undecided(report, buckets, confirm, review):
+        next(b for b in buckets if b["id"] == "aaaa000002")["feature"] = "sql.function/sum|sql.operator/+"
+    i = next(i for g in page_for("acmedb.release", undecided)["findings"] for i in g["issues"] if i["anchor"] == "aaaa000002")
+    assert (i["feature_name"], i["kind"]) == ("sum", "function")
+    assert i["what"] == "Totals come out one too high."
+    j = next(i for g in page_for("acmedb.release")["findings"] for i in g["issues"] if i["anchor"] == "aaaa000001")
+    assert j["what"] == "Crash" and (j["feature_name"], j["kind"]) == ("boom", "function")
+
+
+def test_long_answers_are_cut_to_one_line():
+    def long(report, buckets, confirm, review):
+        b = next(b for b in buckets if b["id"] == "aaaa000002")
+        b["representative"]["postgres"] = "x" * 300
+        b["representative"]["product"] = "line one\nline two"
+    i = next(i for g in page_for("acmedb.release", long)["findings"] for i in g["issues"] if i["anchor"] == "aaaa000002")
+    assert i["postgres_short"] == "x" * 119 + "…" and len(i["postgres_short"]) == 120
+    assert i["product_short"] == "line one line two"
+    assert i["postgres"] == "x" * 300  # the full answer stays
+
+
+def test_a_report_without_groups_asks_for_a_new_report(tmp_path):
+    src = source(tmp_path)
+    r = json.loads((src / "report.json").read_text())
+    del r["groups"]
+    (src / "report.json").write_text(json.dumps(r))
+    with pytest.raises(SystemExit, match="rerun oracle report"):
         page.publish(src, tmp_path / "out")
