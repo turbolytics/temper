@@ -128,3 +128,157 @@ def test_nothing_confirmed_lists_nothing():
     p = page_for("acmedb.release", none)
     assert listed(p) == [] and sum(r["issues"] for r in p["risks"]) == 0
     assert p["header"]["crashes"] == 0 and p["intermittent"] == []
+
+
+# --- publish: the rules that keep a snapshot public-safe ---
+import shutil
+
+import pytest
+
+SNAPSHOT = ("page.json", "findings.csv", "buckets.json")
+
+
+def source(tmp_path, name="acmedb.release"):
+    d = tmp_path / "src" / name
+    shutil.copytree(FIXTURES / "reports" / name, d)
+    return d
+
+
+def edit(path, old, new):
+    s = path.read_text()
+    assert old in s, f"{path} lacks {old!r}"
+    path.write_text(s.replace(old, new, 1))
+
+
+def published(tmp_path, change=None):
+    src = source(tmp_path)
+    if change:
+        change(src)
+    dst = tmp_path / "out" / "acmedb.release"
+    page.publish(src, dst)
+    return dst
+
+
+def test_publish_refuses_an_unpublished_report(tmp_path):
+    src = source(tmp_path)
+    edit(src / "review.yml", "status: published", "status: private")
+    with pytest.raises(SystemExit, match="status"):
+        page.publish(src, tmp_path / "out")
+
+
+def test_publish_removes_withheld_findings_everywhere(tmp_path):
+    dst = published(tmp_path)
+    assert sorted(p.name for p in dst.iterdir()) == sorted(SNAPSHOT)
+    for name in SNAPSHOT:
+        text = (dst / name).read_text()
+        for leak in ("aaaa000003", "hidden-sql", "regress:secret:30", "access checks", "hidden impact text", "secret_fn"):
+            assert leak not in text, (name, leak)
+    p = json.loads((dst / "page.json").read_text())
+    assert p["header"]["withheld"] == 1
+    assert "aaaa000002" in (dst / "buckets.json").read_text()
+    assert (dst / "findings.csv").read_text().splitlines()[0] == \
+        "rank,id,type,outcome,feature,statements,test_suite_statements,confirmed,issue,inherited"
+    assert "aaaa000005" in (dst / "findings.csv").read_text()  # every bucket but the withheld one
+
+
+def test_publish_names_an_unknown_withheld_id(tmp_path):
+    src = source(tmp_path)
+    edit(src / "review.yml", "  aaaa000003: touches", "  nope000000: touches")
+    with pytest.raises(SystemExit, match="nope000000"):
+        page.publish(src, tmp_path / "out")
+
+
+def test_publish_names_an_unknown_inherited_id(tmp_path):
+    src = source(tmp_path)
+    edit(src / "review.yml", "  aaaa000004: https", "  gone000000: https")
+    with pytest.raises(SystemExit, match="gone000000"):
+        page.publish(src, tmp_path / "out")
+
+
+def test_publish_replaces_the_snapshot_whole(tmp_path):
+    src = source(tmp_path)
+    dst = tmp_path / "out" / "acmedb.release"
+    page.publish(src, dst)
+    (src / "confirm.json").unlink()
+    page.publish(src, dst)
+    assert json.loads((dst / "page.json").read_text())["header"]["crashes"] == 0  # no confirmation any more
+    assert sorted(p.name for p in dst.iterdir()) == sorted(SNAPSHOT)
+    assert sorted(p.name for p in dst.parent.iterdir()) == ["acmedb.release"]  # no temporary or .old folder left
+
+
+def test_publish_refuses_to_replace_a_foreign_directory(tmp_path):
+    dst = tmp_path / "mine"
+    dst.mkdir()
+    (dst / "notes.txt").write_text("mine")
+    with pytest.raises(SystemExit, match="notes.txt"):
+        page.publish(source(tmp_path), dst)
+    assert (dst / "notes.txt").read_text() == "mine"
+
+
+def test_publish_requires_the_review_note(tmp_path):
+    src = source(tmp_path)
+    edit(src / "review.yml", "  shared: 2026-11-27\n", "")
+    with pytest.raises(SystemExit, match="review.shared"):
+        page.publish(src, tmp_path / "out")
+
+
+def test_publish_refuses_a_misspelled_key(tmp_path):
+    src = source(tmp_path)
+    edit(src / "review.yml", "withheld:", "witheld:")
+    with pytest.raises(SystemExit, match="witheld"):
+        page.publish(src, tmp_path / "out")
+
+
+def withhold_crash(src):
+    """The withheld bucket becomes a crash with two members, both in report.json's crashes."""
+    b = json.loads((src / "buckets.json").read_text())
+    w = next(x for x in b["buckets"] if x["id"] == "aaaa000003")
+    w["type"], w["locations"] = "crash", ["regress:secret:30", "regress:secret:31"]
+    (src / "buckets.json").write_text(json.dumps(b))
+    r = json.loads((src / "report.json").read_text())
+    r["crashes"] = [{"file": "regress:secret", "line": 31, "sql": 'SELECT secret_two("quoted")\n  FROM t',
+                     "reason": "server closed: secret_two"}]
+    (src / "report.json").write_text(json.dumps(r))
+
+
+def test_publish_drops_withheld_crash_statements(tmp_path):
+    dst = published(tmp_path, withhold_crash)
+    for name in SNAPSHOT:
+        assert "secret_two" not in (dst / name).read_text(), name
+
+
+def test_leak_scan_sees_escaped_text():
+    term = 'SELECT secret_fn("T" <1)\n FROM t'
+    files = {"page.json": json.dumps({"x": term}), "findings.csv": "a,b\n"}
+    with pytest.raises(SystemExit, match="page.json"):
+        page.scan_leaks(files, [term])
+
+
+def test_publish_drops_summary_lines_of_a_withheld_bucket_that_shares_its_feature(tmp_path):
+    def share(src):
+        b = json.loads((src / "buckets.json").read_text())
+        w = next(x for x in b["buckets"] if x["id"] == "aaaa000003")
+        w["feature"], w["features"], w["signature"] = "sql.function/sum", ["sql.function/sum"], "XX000: secret error text"
+        (src / "buckets.json").write_text(json.dumps(b))
+        r = json.loads((src / "report.json").read_text())
+        r["summary"]["unscored"]["largest"] = [{"feature": "sql.function/sum", "type": "silent",
+                                                "signature": "XX000: secret error text", "statements": 2}]
+        r["summary"]["top_failing"] = [{"feature": "sql.function/sum", "lost": 0.01, "reason": "secret error text"}]
+        (src / "report.json").write_text(json.dumps(r))
+    dst = published(tmp_path, share)
+    assert "secret error text" not in (dst / "page.json").read_text()
+
+
+def test_the_cli_checks_the_subject(tmp_path, capsys):
+    src = source(tmp_path)
+    assert page.main(["acmedb.release", str(src), str(tmp_path / "o" / "acmedb.release")]) == 0
+    with pytest.raises(SystemExit, match="zebradb.release"):
+        page.main(["zebradb.release", str(src), str(tmp_path / "o2")])
+
+
+def test_golden_pages_match_the_code(tmp_path):
+    for name in ("acmedb.release", "zebradb.release"):
+        page.publish(FIXTURES / "reports" / name, tmp_path / name)
+        for f in SNAPSHOT:
+            want = FIXTURES / "pages" / "postgres-17" / name / f
+            assert (tmp_path / name / f).read_bytes() == want.read_bytes(), f"{name}/{f}: regenerate with oracle page"

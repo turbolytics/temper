@@ -1,0 +1,343 @@
+{
+ "apps": [
+  {
+   "name": "Django",
+   "share": 0.9
+  }
+ ],
+ "biggest": [],
+ "card": {
+  "summary": "Window functions and joins held up.",
+  "title": "zebradb 0.9 against PostgreSQL 17.12",
+  "type": "Compatibility"
+ },
+ "columns": [
+  {
+   "id": "app:django",
+   "name": "Django"
+  },
+  {
+   "id": "Other test SQL",
+   "name": "Other test SQL"
+  }
+ ],
+ "discussion": "https://github.com/example/zebradb/issues/9",
+ "documented": [],
+ "findings": [
+  {
+   "issues": [
+    {
+     "anchor": "zzzz000001",
+     "columns": [
+      "Django"
+     ],
+     "confirmation": "Confirmed 10/10",
+     "feature": "sql.function/avg",
+     "impact": "",
+     "inherited": "",
+     "issue": "",
+     "outcome": "data",
+     "outcome_label": "Wrong or lost data",
+     "postgres": "1.5",
+     "product": "1",
+     "rank": 1,
+     "repro": "oracle confirm zebradb.release --bucket zzzz000001",
+     "sql": "SELECT avg(x) FROM t",
+     "statements": 5,
+     "suite_statements": 1,
+     "type": "silent",
+     "type_label": "Silent wrong answer"
+    }
+   ],
+   "key": "data",
+   "label": "Wrong or lost data"
+  },
+  {
+   "issues": [],
+   "key": "outage",
+   "label": "Outages"
+  },
+  {
+   "issues": [],
+   "key": "blocker",
+   "label": "Migration blockers"
+  },
+  {
+   "issues": [
+    {
+     "anchor": "zzzz000002",
+     "columns": [
+      "Other test SQL"
+     ],
+     "confirmation": "Confirmed 10/10",
+     "feature": "sql.function/upper",
+     "impact": "",
+     "inherited": "",
+     "issue": "",
+     "outcome": "app",
+     "outcome_label": "App errors",
+     "postgres": "A",
+     "product": "error: boom",
+     "rank": 2,
+     "repro": "oracle confirm zebradb.release --bucket zzzz000002",
+     "sql": "SELECT upper(1)",
+     "statements": 3,
+     "suite_statements": 0,
+     "type": "wrong_error",
+     "type_label": "Wrong error"
+    }
+   ],
+   "key": "app",
+   "label": "App errors"
+  }
+ ],
+ "header": {
+  "claimed": 800,
+  "coverage": 0.5,
+  "crashes": 0,
+  "score": 0.8,
+  "silent": 1,
+  "tested_features": 300,
+  "withheld": 0
+ },
+ "held_up": "Window functions and joins held up.",
+ "inherited": [],
+ "intermittent": [],
+ "method": {
+  "date": "2026-11-30",
+  "version": "1.1"
+ },
+ "name": "zebradb",
+ "not_counted": [
+  {
+   "label": "Knock-ons",
+   "n": 12
+  },
+  {
+   "label": "Noise",
+   "n": 7
+  },
+  {
+   "label": "Row order",
+   "n": 9
+  },
+  {
+   "label": "Not claimed",
+   "n": 400
+  },
+  {
+   "label": "Didn't reproduce alone",
+   "n": 0
+  }
+ ],
+ "page_version": 1,
+ "pins": [
+  {
+   "image": "example/product@sha256:abc",
+   "name": "product"
+  },
+  {
+   "image": "postgres:17.12@sha256:def",
+   "name": "postgres"
+  }
+ ],
+ "postgres_version": "17.12",
+ "report_id": "TR-ZEBRA-0001",
+ "review": {
+  "corrected": true,
+  "shared": "2026-11-20",
+  "where": "https://github.com/example/zebradb/issues/9"
+ },
+ "risks": [
+  {
+   "cells": [
+    {
+     "issues": 1,
+     "largest": [
+      {
+       "label": "sql.function/avg: silent wrong answer",
+       "statements": 1
+      }
+     ],
+     "mostly_type": false,
+     "parts": [
+      {
+       "label": "Silent wrong answer",
+       "statements": 1,
+       "type": "silent"
+      }
+     ],
+     "statements": 1
+    },
+    {
+     "issues": 0,
+     "largest": [],
+     "mostly_type": false,
+     "parts": [],
+     "statements": 0
+    }
+   ],
+   "issues": 1,
+   "key": "data",
+   "label": "Wrong or lost data",
+   "meaning": "Results are wrong with no error",
+   "shares": [
+    0.01
+   ],
+   "statements": 5
+  },
+  {
+   "cells": [
+    {
+     "issues": 0,
+     "largest": [],
+     "mostly_type": false,
+     "parts": [],
+     "statements": 0
+    },
+    {
+     "issues": 0,
+     "largest": [],
+     "mostly_type": false,
+     "parts": [],
+     "statements": 0
+    }
+   ],
+   "issues": 0,
+   "key": "outage",
+   "label": "Outages",
+   "meaning": "The server process stops",
+   "shares": [
+    0.0
+   ],
+   "statements": 0
+  },
+  {
+   "cells": [
+    {
+     "issues": 0,
+     "largest": [],
+     "mostly_type": false,
+     "parts": [],
+     "statements": 0
+    },
+    {
+     "issues": 0,
+     "largest": [],
+     "mostly_type": false,
+     "parts": [],
+     "statements": 0
+    }
+   ],
+   "issues": 0,
+   "key": "blocker",
+   "label": "Migration blockers",
+   "meaning": "Existing SQL won't run",
+   "shares": [
+    0.0
+   ],
+   "statements": 0
+  },
+  {
+   "cells": [
+    {
+     "issues": 0,
+     "largest": [],
+     "mostly_type": false,
+     "parts": [],
+     "statements": 0
+    },
+    {
+     "issues": 1,
+     "largest": [
+      {
+       "label": "sql.function/upper: wrong error",
+       "statements": 1
+      }
+     ],
+     "mostly_type": false,
+     "parts": [
+      {
+       "label": "Wrong error",
+       "statements": 1,
+       "type": "wrong_error"
+      }
+     ],
+     "statements": 1
+    }
+   ],
+   "issues": 1,
+   "key": "app",
+   "label": "App errors",
+   "meaning": "Error handling and drivers break",
+   "shares": [
+    0.0
+   ],
+   "statements": 3
+  }
+ ],
+ "scope": [
+  {
+   "cite": "https://example.com/docs#scope",
+   "members": "sql.command/VACUUM",
+   "why": "Runs on PostgreSQL itself."
+  }
+ ],
+ "slug": "zebradb-0.9",
+ "subject": "zebradb.release",
+ "summary": {
+  "issues": {
+   "app_hit": 2,
+   "buckets": 6,
+   "by_type": {},
+   "documented": 0,
+   "statements": 30,
+   "test_suites": [
+    "Django"
+   ]
+  },
+  "lost": 0.2,
+  "lost_by_group": [
+   {
+    "group": "sql.function",
+    "lost": 0.2
+   }
+  ],
+  "score": 0.8,
+  "top_failing": [
+   {
+    "feature": "sql.function/secret_fn",
+    "lost": 0.01,
+    "reason": "different rows"
+   }
+  ],
+  "unscored": {
+   "buckets": 1,
+   "largest": [
+    {
+     "feature": "sql.function/secret_fn",
+     "signature": "rows differ",
+     "statements": 2,
+     "type": "silent"
+    }
+   ],
+   "statements": 2
+  }
+ },
+ "tested": "2026-11-29",
+ "types": [
+  {
+   "label": "Silent wrong answer",
+   "meaning": "The statement runs without an error and returns different values.",
+   "severity": "The most severe short of a crash: nothing tells the application.",
+   "type": "silent"
+  },
+  {
+   "label": "Wrong error",
+   "meaning": "An application's error handling sees a different error, or one where PostgreSQL had none.",
+   "severity": "Visible to the application, which may handle it wrongly.",
+   "type": "wrong_error"
+  }
+ ],
+ "version": "0.9"
+}

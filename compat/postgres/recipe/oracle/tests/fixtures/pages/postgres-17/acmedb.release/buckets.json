@@ -1,0 +1,161 @@
+{
+ "buckets": [
+  {
+   "app_members": 1,
+   "documented": false,
+   "feature": "sql.function/boom",
+   "features": [
+    "sql.function/boom"
+   ],
+   "id": "aaaa000001",
+   "impact": 10,
+   "locations": [
+    "regress:boom:10"
+   ],
+   "members": 3,
+   "positions": [
+    10
+   ],
+   "rank": 1,
+   "representative": {
+    "file": "regress:boom",
+    "line": 10,
+    "n": 10,
+    "postgres": "1",
+    "product": "server closed the connection",
+    "sql": "SELECT boom()"
+   },
+   "score": 49,
+   "scored": true,
+   "severity": 4,
+   "signature": "None / None: ",
+   "type": "crash"
+  },
+  {
+   "app_members": 1,
+   "documented": false,
+   "feature": "sql.function/sum",
+   "features": [
+    "sql.function/sum"
+   ],
+   "id": "aaaa000002",
+   "impact": 10,
+   "locations": [
+    "app:django:20"
+   ],
+   "members": 9,
+   "positions": [
+    20
+   ],
+   "rank": 2,
+   "representative": {
+    "file": "app:django",
+    "line": 20,
+    "n": 20,
+    "postgres": "10",
+    "product": "11",
+    "sql": "SELECT sum(x) FROM t"
+   },
+   "score": 48,
+   "scored": true,
+   "severity": 4,
+   "signature": "rows differ",
+   "type": "silent"
+  },
+  {
+   "app_members": 0,
+   "documented": false,
+   "feature": "sql.operator//",
+   "features": [
+    "sql.operator//"
+   ],
+   "id": "aaaa000004",
+   "impact": 10,
+   "locations": [
+    "regress:div:40"
+   ],
+   "members": 4,
+   "positions": [
+    40
+   ],
+   "rank": 4,
+   "representative": {
+    "file": "regress:div",
+    "line": 40,
+    "n": 40,
+    "postgres": "error: division by zero",
+    "product": "Infinity",
+    "sql": "SELECT 1/0"
+   },
+   "score": 46,
+   "scored": true,
+   "severity": 4,
+   "signature": "22012 / None: ",
+   "type": "wrong_error"
+  },
+  {
+   "app_members": 0,
+   "documented": false,
+   "feature": "sql.type/text",
+   "features": [
+    "sql.type/text"
+   ],
+   "id": "aaaa000005",
+   "impact": 10,
+   "locations": [
+    "regress:types:50"
+   ],
+   "members": 6,
+   "positions": [
+    50
+   ],
+   "rank": 5,
+   "representative": {
+    "file": "regress:types",
+    "line": 50,
+    "n": 50,
+    "postgres": "a (character varying)",
+    "product": "a (text)",
+    "sql": "SELECT 'a'::varchar"
+   },
+   "score": 45,
+   "scored": true,
+   "severity": 4,
+   "signature": "character varying -> text",
+   "type": "type"
+  },
+  {
+   "app_members": 0,
+   "documented": false,
+   "feature": "sql.command/LISTEN",
+   "features": [
+    "sql.command/LISTEN"
+   ],
+   "id": "aaaa000006",
+   "impact": 10,
+   "locations": [
+    "regress:listen:60"
+   ],
+   "members": 1,
+   "positions": [
+    60
+   ],
+   "rank": 6,
+   "representative": {
+    "file": "regress:listen",
+    "line": 60,
+    "n": 60,
+    "postgres": "",
+    "product": "error: not supported",
+    "sql": "LISTEN x"
+   },
+   "score": 44,
+   "scored": true,
+   "severity": 4,
+   "signature": "None / 0A000: not supported",
+   "type": "refused"
+  }
+ ],
+ "method_version": "1.1",
+ "subject": "acmedb.release"
+}
