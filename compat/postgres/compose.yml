@@ -115,7 +115,8 @@ services:
     depends_on: {capture: {condition: service_healthy}}
     profiles: [capture]
   app:
-    build: apps
+    # An app with its own Dockerfile (apps/APP/Dockerfile) gets it: recipe/capture.sh sets CAPTURE_DOCKERFILE.
+    build: {context: apps, dockerfile: "${CAPTURE_DOCKERFILE:-Dockerfile}"}
     volumes: [./apps:/apps:ro]
     environment: {PGHOST: recorder, PGUSER: postgres, PGPASSWORD: postgres}
     depends_on: {recorder: {condition: service_healthy}}

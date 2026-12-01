@@ -14,6 +14,7 @@ app="$1"
 [ -x "apps/$app/run.sh" ] || { echo "usage: recipe/capture.sh APP (one of: $(ls apps | grep -v Dockerfile | tr '\n' ' '))" >&2; exit 2; }
 host="${CAPTURE_HOST:-recorder}"
 export CAPTURE_APP="$app"
+if [ -f "apps/$app/Dockerfile" ]; then export CAPTURE_DOCKERFILE="$app/Dockerfile"; fi
 mkdir -p corpus/.capture
 rm -f "corpus/.capture/$app.wire.jsonl.gz"
 docker compose --profile capture rm -sfv capture recorder >/dev/null 2>&1 || true
