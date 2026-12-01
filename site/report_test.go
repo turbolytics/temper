@@ -238,7 +238,8 @@ func TestDataPagePanelsComeInOrder(t *testing.T) {
 		last = i
 	}
 	for _, want := range []string{`<div class="pct">90.0%</div>`, "acmedb 2.0.1", "Tested 2026-11-30",
-		"<b>2,301</b><span>features in PostgreSQL 17</span>", "<b>278</b><span>match PostgreSQL</span>",
+		"<b>2,301</b><strong>PostgreSQL 17 features</strong>", "<b>300</b><strong>features we could compare</strong>",
+		"<b>278</b><strong>give PostgreSQL&#39;s answer</strong><span>22 differ.",
 		"Wrong data, silently", "The query succeeds and returns different values.", "Totals come out one too high.",
 		"Knock-ons</td><td>12", "Didn&#39;t reproduce alone</td><td>1", "Method version 1.1",
 		"1 finding withheld until the maintainers have handled it."} {

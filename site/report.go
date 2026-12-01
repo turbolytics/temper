@@ -49,8 +49,9 @@ type pageData struct {
 	// ScopeSteps, Surface and Buckets are the data page's three charts. The
 	// pipeline computes every count and every bar's share.
 	ScopeSteps []struct {
-		N     int    `json:"n"`
-		Label string `json:"label"`
+		N      int    `json:"n"`
+		Title  string `json:"title"`
+		Detail string `json:"detail"`
 	} `json:"scope_steps"`
 	Surface []struct {
 		Label       string  `json:"label"`

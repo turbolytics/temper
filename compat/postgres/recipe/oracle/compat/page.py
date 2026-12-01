@@ -97,11 +97,17 @@ def build_page(report: dict, buckets: list, confirm: dict, review: dict) -> dict
                              for n, c in zip(names.values(), by_key[key]["cells"]) if c["issues"]]}
                    for key, (label, meaning, tone) in risk.PLAIN.items()]
     major = str(report["postgres_version"]).split(".")[0]
-    scope_steps = [{"n": report["inventory_total"], "label": f"features in PostgreSQL {major}"},
-                   {"n": report["coverage"]["claimed"],
-                    "label": f"in scope for {review['name']}: functions, operators, types and query syntax"},
-                   {"n": report["coverage"]["tested"], "label": "decided by our tests"},
-                   {"n": sum(g["match"] for g in report["groups"]), "label": "match PostgreSQL"}]
+    matching = sum(g["match"] for g in report["groups"])
+    name = review["name"]
+    scope_steps = [
+        {"n": report["inventory_total"], "title": f"PostgreSQL {major} features",
+         "detail": "Everything in the catalog we test against."},
+        {"n": report["coverage"]["claimed"], "title": f"{name}'s part",
+         "detail": "The functions, operators, types and query syntax a query uses. PostgreSQL runs the rest itself."},
+        {"n": report["coverage"]["tested"], "title": "features we could compare",
+         "detail": f"A query using the feature ran on {name}, so there was an answer to check."},
+        {"n": matching, "title": "give PostgreSQL's answer",
+         "detail": f"{report['coverage']['tested'] - matching} differ. Those are the red in the bars below."}]
     summary = json.loads(json.dumps(report.get("summary") or {}))  # a copy: the page adds labels to it
     for x in (summary.get("unscored") or {}).get("largest") or []:
         x["outcome_label"] = _OUTCOME_LABEL[risk.outcome(x["type"])]
