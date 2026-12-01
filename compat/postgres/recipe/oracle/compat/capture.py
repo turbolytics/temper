@@ -6,8 +6,9 @@ a server running with log_statement = all and log_line_prefix = ''.
     oracle weights check APP             compares the capture's wire recording with its server log
 
 Each application's statements are a corpus file (corpus/apps/<app>.sql), and
-together they weight the inventory: a member's weight is how often the
-captured statements use it, divided by the most-used member's count. A
+together they weight the inventory. Each application counts once: a
+member's count in an app is divided by that app's most-used member's count,
+the results are summed across apps, and divided by the largest sum. A
 member no application uses gets FLOOR.
 """
 import json
@@ -96,9 +97,13 @@ def weights(app_files: dict, inventory: dict) -> dict:
 
 
 def weights_from_counts(per_app: list, inventory: dict) -> dict:
+    """Each app counts once: its counts are divided by its own largest count,
+    then summed across apps, so a large test suite can't swamp the others."""
     counts = Counter()
     for c in per_app:
-        counts.update(c)
+        most = max(c.values(), default=0)
+        if most:
+            counts.update({ref: n / most for ref, n in c.items()})
     top = max(counts.values(), default=0)
     out = {}
     for lattice, keys in inventory.items():

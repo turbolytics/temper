@@ -80,3 +80,22 @@ def test_transparency_ignores_the_image_init_before_the_server_is_ready():
            "LOG:  database system is ready to accept connections\n"
            "LOG:  statement: SELECT 1\n")
     assert transparency(_msgs("Q"), log) == (1, 1)
+
+
+INV2 = {"sql.function": {"abs", "round"}, "sql.command": {"SELECT"}}
+
+
+def test_each_app_counts_once():
+    from compat.capture import weights_from_counts
+    big = {"sql.command/SELECT": 1000, "sql.function/abs": 10}
+    small = {"sql.command/SELECT": 1, "sql.function/round": 1}
+    w = weights_from_counts([big, small], INV2)
+    assert w["sql.command/SELECT"] == 1.0
+    assert w["sql.function/round"] > w["sql.function/abs"]
+
+
+def test_a_large_app_does_not_bury_a_small_ones_top_feature():
+    from compat.capture import weights_from_counts
+    big = {"sql.command/SELECT": 100000, "sql.function/abs": 50000}
+    small = {"sql.function/round": 3}
+    assert weights_from_counts([big, small], INV2)["sql.function/round"] >= 0.5
