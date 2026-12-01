@@ -282,3 +282,17 @@ def test_golden_pages_match_the_code(tmp_path):
         for f in SNAPSHOT:
             want = FIXTURES / "pages" / "postgres-17" / name / f
             assert (tmp_path / name / f).read_bytes() == want.read_bytes(), f"{name}/{f}: regenerate with oracle page"
+
+
+def test_the_page_file_answers_what_a_template_would_otherwise_compute():
+    p = page_for("acmedb.release")
+    assert p["confirmed"] == 3 and p["mostly_type_note"] is False
+
+    def types(report, buckets, confirm, review):
+        confirm["aaaa000005"] = {"confirmed": 10, "runs": 10}  # the type change now confirms
+        report["summary"]["unscored"]["largest"] = [{"feature": "sql.type/text", "type": "type",
+                                                     "signature": "character varying -> text", "statements": 6}]
+    q = page_for("acmedb.release", types)
+    assert q["confirmed"] == 4 and q["mostly_type_note"] is True
+    assert q["summary"]["unscored"]["largest"][0]["outcome_label"] == "App errors"
+    assert page_for("acmedb.release", lambda r, b, c, v: c.clear())["confirmed"] == 0

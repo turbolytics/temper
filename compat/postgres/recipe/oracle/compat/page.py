@@ -66,6 +66,10 @@ def build_page(report: dict, buckets: list, confirm: dict, review: dict) -> dict
     confirmed = [b for b in buckets if b["id"] in confirmed_ids]
     present = {b["type"] for b in confirmed}
     counts = report.get("counts") or {}
+    risks = risk.rollup(confirmed, apps)
+    summary = json.loads(json.dumps(report.get("summary") or {}))  # a copy: the page adds labels to it
+    for x in (summary.get("unscored") or {}).get("largest") or []:
+        x["outcome_label"] = _OUTCOME_LABEL[risk.outcome(x["type"])]
     return {
         "page_version": PAGE_VERSION,
         "subject": subject, "name": str(review["name"]), "version": str(review["version"]),
@@ -80,11 +84,13 @@ def build_page(report: dict, buckets: list, confirm: dict, review: dict) -> dict
         "held_up": str(review.get("held_up") or ""),
         "apps": [{"name": a["name"], "share": a["share"]} for a in apps],
         "columns": [{"id": c, "name": n} for c, n in names.items()],
-        "risks": risk.rollup(confirmed, apps),
+        "risks": risks,
+        "confirmed": len(confirmed),
+        "mostly_type_note": any(c["mostly_type"] for r in risks for c in r["cells"]),
         "biggest": [issues[i] for i in review.get("teaser") or [] if i in issues],
         "types": [{"type": t, "label": risk.TYPE_TEXT[t][0], "meaning": risk.TYPE_TEXT[t][1],
                    "severity": risk.TYPE_TEXT[t][2]} for t in risk.TYPE_ORDER if t in present],
-        "summary": report.get("summary") or {},
+        "summary": summary,
         "findings": [{"key": key, "label": label,
                       "issues": [issues[b["id"]] for b in confirmed if risk.outcome(b["type"]) == key]}
                      for key, label, _, _ in risk.OUTCOMES],
