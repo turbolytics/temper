@@ -313,10 +313,12 @@ def test_scope_steps_come_from_the_report():
     p = page_for("acmedb.release")
     assert p["page_version"] == 2
     assert p["scope_steps"] == [
-        {"n": 2301, "label": "features in PostgreSQL 17"},
-        {"n": 800, "label": "in scope for acmedb: functions, operators, types and query syntax"},
-        {"n": 300, "label": "decided by our tests"},
-        {"n": 278, "label": "match PostgreSQL"}]
+        {"n": 2301, "title": "PostgreSQL 17 features", "detail": "Everything in the catalog we test against."},
+        {"n": 800, "title": "acmedb's part",
+         "detail": "The functions, operators, types and query syntax a query uses. PostgreSQL runs the rest itself."},
+        {"n": 300, "title": "features we could compare",
+         "detail": "A query using the feature ran on acmedb, so there was an answer to check."},
+        {"n": 278, "title": "give PostgreSQL's answer", "detail": "22 differ. Those are the red in the bars below."}]
 
 
 def test_surface_rows_are_to_scale():

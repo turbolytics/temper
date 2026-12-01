@@ -345,20 +345,24 @@
  ],
  "scope_steps": [
   {
-   "label": "features in PostgreSQL 17",
-   "n": 2301
+   "detail": "Everything in the catalog we test against.",
+   "n": 2301,
+   "title": "PostgreSQL 17 features"
   },
   {
-   "label": "in scope for zebradb: functions, operators, types and query syntax",
-   "n": 800
+   "detail": "The functions, operators, types and query syntax a query uses. PostgreSQL runs the rest itself.",
+   "n": 800,
+   "title": "zebradb's part"
   },
   {
-   "label": "decided by our tests",
-   "n": 300
+   "detail": "A query using the feature ran on zebradb, so there was an answer to check.",
+   "n": 300,
+   "title": "features we could compare"
   },
   {
-   "label": "match PostgreSQL",
-   "n": 278
+   "detail": "22 differ. Those are the red in the bars below.",
+   "n": 278,
+   "title": "give PostgreSQL's answer"
   }
  ],
  "slug": "zebradb-0.9",
