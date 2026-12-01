@@ -17,8 +17,9 @@ the results pipeline, which writes one file the site renders.
 
 ## Decisions (the user's)
 
-- The risk areas are the most important part of the page, and they lead.
-- Every confirmed issue stays on the page, under its outcome, ranked.
+- The page reads like the teaser with more data: the risk areas lead.
+- The full findings list comes second, after the analysis. Every confirmed
+  issue stays on the page, ranked.
 - Each issue has a stable link, so Findings and filed issues can point at it.
 - The site has no logic. The pipeline generates everything the page shows.
 
@@ -71,8 +72,15 @@ whole. The Go publish code is deleted.
   It counts confirmed issues only, the same ones the page lists, so every
   number in the grid matches the issues below it. Withheld findings aren't in
   the grid. The page states their count once, separately.
-- **Outcome sections:** for each outcome, its meaning, its counts, and every
-  confirmed issue in rank order. Each issue has:
+- **Biggest risks:** the teaser's picks from `review.yml`, each with its
+  impact sentence, statements, columns and confirmation label.
+- **Distribution:** for each outcome, its meaning, its counts, each test
+  application's statements and share with the parts by type, the largest
+  causes overall, and what each type means.
+- **Summary:** the score lost by feature group, the top failing features,
+  and the issues the score doesn't see, from `report.json`'s summary.
+- **All findings:** every confirmed issue in rank order, grouped by
+  outcome. Each issue has:
   - `anchor`: its bucket id, for example `d0e2a861a0`. It's stable across
     reruns, and the page's link is `#d0e2a861a0`.
   - its rank, type label, feature, statements, test-suite statements, and
@@ -95,9 +103,13 @@ order is:
 
 1. Header line and what held up.
 2. **Where the risk is:** the outcome-by-column grid.
-3. **What each outcome means for you:** one section per outcome with its
-   largest causes, then its issues, each with its own anchor.
-4. Intermittent, Documented, Inherited, Not counted, Scope, Method and
+3. **Biggest risks:** the teaser's picks.
+4. **How the risk is distributed:** one block per outcome.
+5. **Where the score was lost** and **what the score doesn't see.**
+6. **All findings,** second: the ranked list, grouped by outcome. Each
+   issue is a compact row with its own anchor that opens to its statement,
+   both answers and the reproduce command.
+7. Intermittent, Documented, Inherited, Not counted, Scope, Method and
    reproduction, Review, and the small call to action.
 
 The Case Studies card for a report (branch `site-case-study-types`) reads
@@ -131,6 +143,10 @@ its title and summary from `page.json` too.
 
 ## Calls I made (for review)
 
+- "Biggest risks" uses the teaser's picks, which are chosen by hand for
+  clarity. The full list below stays complete and ranked, with nothing
+  hand-picked. If you'd rather the highlights be computed, they can be the
+  top-ranked confirmed issue in each outcome.
 - The grid counts confirmed issues only, so it always matches the list
   under it.
 - Withheld findings stay out of the grid, and the page states their count
