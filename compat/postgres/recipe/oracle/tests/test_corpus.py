@@ -42,3 +42,20 @@ def test_regression_corpus_loads_in_schedule_order():
 def test_func_table_examples_become_selects():
     f = next(f for f in docs(PG) if f.name == "doc:func.sgml")
     assert any(s.sql == "SELECT abs(-17.4)" for s in f.statements)
+
+
+def test_every_loaded_file_is_text(tmp_path):
+    from compat import corpus
+    (tmp_path / "apps").mkdir()
+    (tmp_path / "apps" / "demo.sql").write_text("SELECT 1;\n")
+    files = load(PG, tmp_path)
+    kinds = {f.name.split(":")[0] for f in files}
+    assert {"regress", "doc", "app"} <= kinds
+    assert {f.replay for f in files} == {corpus.TEXT} == {"text"}
+    assert {s.replay for f in files for s in f.statements} == {"text"}
+
+
+def test_ledger_line_without_replay_is_text():
+    from compat.corpus import replay_type
+    assert replay_type({"outcome": "match"}) == "text"
+    assert replay_type({"outcome": "match", "replay": "protocol"}) == "protocol"
