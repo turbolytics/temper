@@ -213,9 +213,10 @@ func TestMethodPageVersionRulesAndWeights(t *testing.T) {
 	out := build(t, false)
 	page := html.UnescapeString(read(t, filepath.Join(out, "compatibility", "method", "index.html")))
 	for _, want := range []string{
-		"Method version 1.1", "2026-11-30",
+		"Method version 1.2", "2026-12-01",
 		"we share them with the product's maintainers", "only with the vendor's approval",
 		"counts once in the feature weights, however many statements it sent",
+		"Every statement is replayed as SQL text. Each application's capture also keeps its wire recording, for a protocol replay later.",
 	} {
 		if !strings.Contains(page, want) {
 			t.Errorf("method page lacks %q", want)
@@ -230,7 +231,7 @@ func TestMethodPageVersionRulesAndWeights(t *testing.T) {
 		t.Error("method page still sets a 7-day review period")
 	}
 	inv := read(t, filepath.Join(out, "compatibility", "postgres-17", "index.html"))
-	if !strings.Contains(inv, "Method version 1.1") {
+	if !strings.Contains(inv, "Method version 1.2") {
 		t.Error("inventory page lacks the method version")
 	}
 	var doc struct {
@@ -240,7 +241,7 @@ func TestMethodPageVersionRulesAndWeights(t *testing.T) {
 	if err := json.Unmarshal([]byte(read(t, filepath.Join(out, "compatibility", "postgres-17", "inventory.json"))), &doc); err != nil {
 		t.Fatal(err)
 	}
-	if doc.MethodVersion != "1.1" || doc.MethodDate != "2026-11-30" {
+	if doc.MethodVersion != "1.2" || doc.MethodDate != "2026-12-01" {
 		t.Errorf("inventory.json method = %q %q", doc.MethodVersion, doc.MethodDate)
 	}
 }
@@ -257,7 +258,7 @@ func TestMethodPageMatchesTheHarness(t *testing.T) {
 		"The score always appears with its coverage and the counts of crashes and silent wrong answers.",
 		// The method in a few lines: a rounded test count, a second PostgreSQL
 		// server as the control, noise dropped, clean against itself.
-		"We run over 50,000 compatibility tests.", "your product and to PostgreSQL 17.12",
+		"We run over 60,000 compatibility tests.", "your product and to PostgreSQL 17.12",
 		"a second PostgreSQL server", "When the two disagree, the test isn't deterministic, so we drop it.",
 		"The tests are tested.", "PostgreSQL against PostgreSQL",
 		"so every difference in your report comes from your product.",
