@@ -46,11 +46,14 @@ class Recorder:
     async def _conn(self, reader, writer):
         task = asyncio.current_task()
         self.tasks.add(task)
-        c = self.conns
-        self.conns += 1
+        c = None  # numbered when its first message arrives, so a health check takes no number
         seq = [0]
 
         def rec(d, t, msg):
+            nonlocal c
+            if c is None:
+                c = self.conns
+                self.conns += 1
             self.record(c, seq[0], d, t, msg)
             seq[0] += 1
 

@@ -220,3 +220,19 @@ def test_recorder_finalizes_on_stop(tmp_path):
         header, records = wire.read(tmp_path / "app.wire.jsonl.gz")
         assert header["count"] == len(records) == 4 and header["app"] == "test"
     _run(go())
+
+
+def test_recorder_numbers_only_connections_that_speak(tmp_path):
+    async def go():
+        pg, rec = await _setup(tmp_path)
+        r, w = await _client(rec)  # a health check: connects and leaves
+        w.close()
+        await asyncio.sleep(0.1)
+        r, w = await _client(rec)
+        w.write(startup())
+        await _read(r, len(AUTH_OK + VERSION + READY))
+        w.close()
+        await rec.close()
+        _, records = wire.read(tmp_path / "app.wire.jsonl.gz")
+        assert {x["c"] for x in records} == {0}
+    _run(go())

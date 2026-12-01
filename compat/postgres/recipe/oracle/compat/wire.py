@@ -49,3 +49,15 @@ def read(path: Path) -> tuple:
     if header.get("count") != len(records):
         raise ValueError(f"{path} header says count {header.get('count')}, and the file holds {len(records)} records")
     return header, records
+
+
+def stamp(path: Path, **fields) -> None:
+    """Set header fields in place, such as the app's version, which is known
+    only after the recording ends. The records are copied unchanged."""
+    path = Path(path)
+    tmp = path.with_name(path.name + ".tmp")
+    with gzip.open(path, "rt") as src, gzip.open(tmp, "wt") as out:
+        header = {**json.loads(src.readline()), **fields}
+        out.write(json.dumps(header) + "\n")
+        shutil.copyfileobj(src, out)
+    tmp.replace(path)

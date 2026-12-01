@@ -52,3 +52,31 @@ def test_a_rarely_used_member_never_weighs_less_than_an_unused_one():
     inv = {"sql.command": {"SELECT"}, "sql.function": {"rare", "unused"}}
     w = weights_from_counts([{"sql.command/SELECT": 100000, "sql.function/rare": 1}], inv)
     assert w["sql.function/rare"] >= w["sql.function/unused"] == 0.01
+
+
+def _msgs(*types):
+    return [{"c": 0, "i": i, "d": "F", "t": t, "b": ""} for i, t in enumerate(types)]
+
+
+def test_transparency_counts_simple_and_extended_queries():
+    from compat.capture import transparency
+    records = _msgs("startup", "Q", "P", "B", "E", "S", "Q", "P", "B", "E", "B", "E", "S")
+    records.append({"c": 0, "i": 99, "d": "B", "t": "E", "b": ""})  # a server ErrorResponse isn't a query
+    log = "".join(f"LOG:  statement: SELECT {k}\n" for k in range(5))
+    assert transparency(records, log) == (5, 5)
+
+
+def test_transparency_reports_a_gap():
+    from compat.capture import transparency
+    log = "".join(f"LOG:  statement: SELECT {k}\n" for k in range(5))
+    assert transparency(_msgs("Q", "Q", "E", "E"), log) == (4, 5)
+
+
+def test_transparency_ignores_the_image_init_before_the_server_is_ready():
+    from compat.capture import transparency
+    log = ("LOG:  database system is ready to accept connections\n"
+           "LOG:  statement: SELECT 1 FROM pg_database WHERE datname = 'postgres' ;\n"
+           "LOG:  database system is shut down\n"
+           "LOG:  database system is ready to accept connections\n"
+           "LOG:  statement: SELECT 1\n")
+    assert transparency(_msgs("Q"), log) == (1, 1)

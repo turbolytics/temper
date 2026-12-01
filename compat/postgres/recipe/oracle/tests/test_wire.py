@@ -36,3 +36,11 @@ def test_wire_rejects_another_version(tmp_path):
     _raw(p, {**HEADER, "wire": wire.WIRE_VERSION + 1, "count": 2}, RECORDS)
     with pytest.raises(ValueError, match=f"version {wire.WIRE_VERSION}"):
         wire.read(p)
+
+
+def test_stamp_sets_header_fields(tmp_path):
+    p = tmp_path / "app.wire.jsonl.gz"
+    wire.write(p, {"app": "psycopg", "version": ""}, RECORDS)
+    wire.stamp(p, version="psycopg 3.3.9")
+    header, records = wire.read(p)
+    assert header["version"] == "psycopg 3.3.9" and header["count"] == 2 and records == RECORDS

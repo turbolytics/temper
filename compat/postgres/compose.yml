@@ -104,10 +104,21 @@ services:
     <<: *reference
     command: [postgres, -c, log_statement=all, -c, "log_line_prefix=", -c, log_min_messages=warning, -c, max_connections=200]
     profiles: [capture]
+  # Records the wire traffic between the app and the capture server, for a
+  # later protocol replay (compat/recorder.py). SIGTERM makes it write its file.
+  recorder:
+    build: recipe/oracle
+    volumes: [./recipe/oracle:/oracle, ./corpus:/corpus]
+    command: [record, "0.0.0.0:5432", "capture:5432", "/corpus/.capture/${CAPTURE_APP:-app}.wire.jsonl.gz", "${CAPTURE_APP:-app}"]
+    healthcheck: {test: [CMD, python, -c, "import socket; socket.create_connection(('127.0.0.1', 5432), 1)"], interval: 2s, retries: 30}
+    stop_grace_period: 300s
+    depends_on: {capture: {condition: service_healthy}}
+    profiles: [capture]
   app:
     build: apps
     volumes: [./apps:/apps:ro]
-    environment: {PGHOST: capture, PGUSER: postgres, PGPASSWORD: postgres}
+    environment: {PGHOST: recorder, PGUSER: postgres, PGPASSWORD: postgres}
+    depends_on: {recorder: {condition: service_healthy}}
     profiles: [capture]
 
 volumes:

@@ -1,7 +1,9 @@
 """Application traffic: what real applications send PostgreSQL, captured from
 a server running with log_statement = all and log_line_prefix = ''.
 
-    oracle weights   writes /corpus/weights.json from /corpus/apps/*.sql
+    oracle weights                       writes /corpus/weights.json from /corpus/apps/*.sql
+    oracle weights file APP VERSION LOG  writes corpus/apps/APP.sql and APP.refs.json from a capture
+    oracle weights check APP             compares the capture's wire recording with its server log
 
 Each application's statements are a corpus file (corpus/apps/<app>.sql), and
 together they weight the inventory: a member's weight is how often the
@@ -106,11 +108,34 @@ def weights_from_counts(per_app: list, inventory: dict) -> dict:
     return out
 
 
+def transparency(records: list, log: str) -> tuple:
+    """The queries the client sent (simple Query and extended Execute
+    messages), and the statements the server logged. They match when the
+    recording proxy changed nothing."""
+    sent = sum(1 for r in records if r["d"] == "F" and r["t"] in ("Q", "E"))
+    # The postgres image's entrypoint runs a query on its init server, before
+    # the server restarts for real. No client sends it, so it doesn't count.
+    ready = log.rfind("database system is ready to accept connections")
+    return sent, len(from_log(log[ready:] if ready >= 0 else log))
+
+
+def check(app: str, capture: Path) -> int:
+    from compat import wire
+    _, records = wire.read(capture / f"{app}.wire.jsonl.gz")
+    sent, logged = transparency(records, (capture / f"{app}.log").read_text(errors="replace"))
+    print(f"{app}: the client sent {sent} queries, the server logged {logged} statements")
+    return 0 if sent == logged else 1
+
+
 def capture_file(app: str, version: str, log_path: Path, corpus: Path) -> None:
     """Write corpus/apps/<app>.sql (each statement shape once, in order) and
     corpus/apps/<app>.refs.json (member counts over the full traffic)."""
     from compat.inventory import keys, load
     stmts = from_log(Path(log_path).read_text(errors="replace"))
+    recording = Path(log_path).parent / f"{app}.wire.jsonl.gz"
+    if recording.exists():  # the recorder started before the version was known
+        from compat import wire
+        wire.stamp(recording, version=version)
     inv = keys(load(Path("/lattices")))
     out = corpus / "apps"
     out.mkdir(parents=True, exist_ok=True)
@@ -128,6 +153,8 @@ def main(argv) -> int:
     if argv and argv[0] == "file":   # oracle weights file APP VERSION LOG
         capture_file(argv[1], argv[2], Path(argv[3]), corpus)
         return 0
+    if argv and argv[0] == "check":  # oracle weights check APP
+        return check(argv[1], corpus / ".capture")
     inv = keys(load(Path("/lattices")))
     per_app = [json.loads(p.read_text()) for p in sorted((corpus / "apps").glob("*.refs.json"))]
     w = weights_from_counts(per_app, inv)
