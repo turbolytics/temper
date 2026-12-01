@@ -13,14 +13,7 @@
 </ul>
 <p><a class="button" data-ph="cta-compatibility" href="{{$.ReportRequest}}">Get a compatibility report →</a></p>
 <p><a href="method/">How the method works</a> · <a href="postgres-17/">PostgreSQL 17 inventory</a></p>
-</section>
-{{end}}
-{{if .Reports}}
-<section id="reports">
-<h2>Published reports</h2>
-<ul>
-{{range .Reports}}<li><a href="postgres-17/{{.Slug}}/">{{.Name}} {{.Version}}</a> · tested {{.Tested}} against PostgreSQL {{.PostgresVersion}}</li>
-{{end}}</ul>
+{{if $.Reports}}<p id="reports">Published reports: {{range $i, $r := $.Reports}}{{if $i}} · {{end}}<a href="postgres-17/{{$r.Slug}}/">{{$r.Name}} {{$r.Version}}</a>{{end}}</p>{{end}}
 </section>
 {{end}}
 {{end}}

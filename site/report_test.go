@@ -253,6 +253,9 @@ func TestCompatibilityIndexListsPublishedReports(t *testing.T) {
 			t.Errorf("index lacks %q", want)
 		}
 	}
+	if strings.Contains(page, "<h2") {
+		t.Error("the published reports add a section to the one-screen Compatibility page")
+	}
 }
 
 func TestGenericCompatibilityPagesNameNoPublishedProduct(t *testing.T) {
