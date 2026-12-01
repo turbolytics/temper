@@ -297,3 +297,10 @@ def test_the_page_file_answers_what_a_template_would_otherwise_compute():
     assert q["confirmed"] == 4 and q["mostly_type_note"] is True
     assert q["summary"]["unscored"]["largest"][0]["outcome_label"] == "App errors"
     assert page_for("acmedb.release", lambda r, b, c, v: c.clear())["confirmed"] == 0
+
+
+def test_publish_refuses_a_name_that_isnt_a_safe_path_segment(tmp_path):
+    src = source(tmp_path)
+    edit(src / "review.yml", "name: acmedb", "name: acme db")
+    with pytest.raises(SystemExit, match="name"):
+        page.publish(src, tmp_path / "out")

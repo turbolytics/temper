@@ -314,4 +314,9 @@ main > section.studies { border-top: 0; padding-top: 0; }
 /* Compatibility report pages */
 .finding { margin: 24px 0; }
 .finding h3 { margin-bottom: 4px; }
+.issue { border-bottom: 1px solid var(--border); padding: 10px 0; }
+.issue summary { cursor: pointer; }
+.issue .issue-rank { font-family: var(--font-mono); color: var(--text-faint); margin-right: 6px; }
+.issue[open] summary { margin-bottom: 8px; }
+.risk-grid td { min-width: 110px; }
 .cta { border: 1px solid var(--border); border-radius: 8px; background: var(--bg-raised); padding: 4px 16px; margin: 40px 0 12px; }

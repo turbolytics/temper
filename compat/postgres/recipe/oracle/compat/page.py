@@ -6,6 +6,7 @@ order and filter is decided in this module.
 import csv
 import io
 import json
+import re
 import sys
 import tempfile
 from pathlib import Path
@@ -142,6 +143,9 @@ def _load_review(path: Path) -> dict:
     for key, v in need.items():
         if not str(v or "").strip():
             raise SystemExit(f"review.yml lacks {key}, which a published report needs")
+    for key in ("name", "version"):  # each becomes part of the page's path
+        if not re.fullmatch(r"[A-Za-z0-9._-]+", str(rv[key])):
+            raise SystemExit(f"review.yml {key} {rv[key]!r} must be letters, digits, dots, dashes or underscores: it names the page")
     for key in ("withheld", "inherited", "buckets"):
         if rv.get(key) and not isinstance(rv[key], dict):
             raise SystemExit(f"review.yml {key} must map bucket ids to values")

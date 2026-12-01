@@ -62,8 +62,8 @@ type page struct {
 	// ReportRequest is the compatibility button's email: it asks for the
 	// product, the Postgres version it targets and a reply address.
 	ReportRequest template.URL
-	Reports       []pubReport // every published compatibility report, for the index
-	Report        pubReport   // the report a compat-report.html page shows
+	Reports       []pageData // every published compatibility report, for the index
+	Report        pageData   // the report a compat-report.html page shows
 }
 
 // reportRequest is a mailto with its subject and body already filled in.
@@ -213,7 +213,7 @@ func Build(opts Options) error {
 			"case-studies/" + c.Slug + "/index.html", "case-" + c.Slug + ".html", c.Title + " · Temper by Turbolytics",
 			"../../", "case-studies/" + c.Slug + "/", c.Summary})
 	}
-	byPath := map[string]pubReport{}
+	byPath := map[string]pageData{}
 	for _, r := range reports {
 		path := "compatibility/postgres-17/" + r.Slug + "/"
 		byPath[path+"index.html"] = r
@@ -222,15 +222,18 @@ func Build(opts Options) error {
 			r.Name + " " + r.Version + " PostgreSQL 17 compatibility report · Temper by Turbolytics", "../../../", path,
 			fmt.Sprintf("Every confirmed difference between %s %s and PostgreSQL %s, ranked by how much it affects users, with a command to reproduce each one.",
 				r.Name, r.Version, r.PostgresVersion)})
-		csvData, err := r.findingsCSV()
-		if err != nil {
-			return err
-		}
-		if err := write(filepath.Join(opts.Out, path, "findings.csv"), csvData); err != nil {
-			return err
-		}
-		if err := write(filepath.Join(opts.Out, path, "buckets.json"), r.buckets); err != nil {
-			return err
+		// The downloads are the pipeline's files, copied byte for byte.
+		for _, name := range []string{"findings.csv", "buckets.json"} {
+			data, err := os.ReadFile(filepath.Join(r.dir, name))
+			if err != nil {
+				return err
+			}
+			if err := os.MkdirAll(filepath.Join(opts.Out, path), 0o755); err != nil {
+				return err
+			}
+			if err := os.WriteFile(filepath.Join(opts.Out, path, name), data, 0o644); err != nil {
+				return err
+			}
 		}
 	}
 	for _, o := range out {
@@ -486,6 +489,13 @@ var funcs = template.FuncMap{
 	"join":   strings.Join,
 	// pct is a share as a percentage with one decimal: 0.9 is 90.0%.
 	"pct": func(x float64) string { return fmt.Sprintf("%.1f%%", x*100) },
+	// share is pct for a share that may be unknown, which shows as a dash.
+	"share": func(x *float64) string {
+		if x == nil {
+			return "—"
+		}
+		return fmt.Sprintf("%.1f%%", *x*100)
+	},
 	// plural picks the word that fits n: 1 issue, 2 issues.
 	"plural": func(n int, one, many string) string {
 		if n == 1 {
