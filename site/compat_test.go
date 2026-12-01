@@ -347,7 +347,7 @@ func TestCompatibilityPageIsOneScreenForABuyer(t *testing.T) {
 		// report can fill it.
 		"Every report opens with one line:",
 		"Matches PostgreSQL on __% of tested features · __ features tested · __ crashes · __ silent wrong answers",
-		"Real workloads.", "2,301 PostgreSQL 17 features, exercised by PostgreSQL's own tests and by Django, psycopg and pg_dump.",
+		"Real workloads.", "2,301 PostgreSQL 17 features, exercised by PostgreSQL's own tests and by Hibernate ORM, Django, psycopg, Prisma and pg_dump.",
 		"Every finding reproduces.", "Run against PostgreSQL itself, the harness finds no differences.",
 		"Fair by design.", "You review results first. Payment never changes them.",
 		"Get a compatibility report →",

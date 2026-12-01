@@ -1,12 +1,20 @@
 {
  "apps": [
   {
+   "id": "hibernate",
+   "name": "Hibernate ORM",
+   "version": "7.4.17",
+   "what": "Hibernate ORM's PostgreSQL test suites, through pgjdbc",
+   "statements": 103424,
+   "share": "61.9%"
+  },
+  {
    "id": "django",
    "name": "Django",
    "version": "6.1.3",
    "what": "Django's ORM test suites",
    "statements": 31484,
-   "share": "64.1%"
+   "share": "18.8%"
   },
   {
    "id": "psycopg",
@@ -14,7 +22,15 @@
    "version": "3.3.9",
    "what": "psycopg's test suite",
    "statements": 17372,
-   "share": "35.4%"
+   "share": "10.4%"
+  },
+  {
+   "id": "prisma",
+   "name": "Prisma",
+   "version": "7.10.1",
+   "what": "Prisma's PostgreSQL test suites",
+   "statements": 14607,
+   "share": "8.7%"
   },
   {
    "id": "pgdump",
@@ -22,9 +38,9 @@
    "version": "17.12",
    "what": "A pg_dump and pg_restore round trip of a sample schema",
    "statements": 285,
-   "share": "0.6%"
+   "share": "0.2%"
   }
  ],
- "names": "Django, psycopg and pg_dump",
- "weights_note": "Each of the 3 test applications counts once in the feature weights, however many statements it sent."
+ "names": "Hibernate ORM, Django, psycopg, Prisma and pg_dump",
+ "weights_note": "Each of the 5 test applications counts once in the feature weights, however many statements it sent."
 }
