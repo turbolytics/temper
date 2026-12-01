@@ -290,3 +290,17 @@ func TestPublishedReportsAreCompatibilityCaseStudies(t *testing.T) {
 		}
 	}
 }
+
+func TestGridCellsReadAsStatementsAndTheirIssues(t *testing.T) {
+	temper.Covers(t, "site.compatibility_published")
+	page := read(t, filepath.Join(buildReports(t), acmePage))
+	for _, want := range []string{
+		"<strong>1 issue</strong><br><span class=\"note\">from 1 statement</span>",
+		"how many of that source&#39;s statements differed from PostgreSQL, and how many distinct issues caused them",
+		"One issue can show up in several columns, and it counts in each.",
+	} {
+		if !strings.Contains(page, want) {
+			t.Errorf("page lacks %q", want)
+		}
+	}
+}

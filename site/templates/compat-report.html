@@ -28,12 +28,12 @@
 
 <section id="risk-areas">
 <h2>Where the risk is</h2>
-<p>Every confirmed issue, by what it means for a customer and where it showed up. Each cell is issues, then statements.</p>
+<p>Each cell shows how many of that source&#39;s statements differed from PostgreSQL, and how many distinct issues caused them. An issue is one cause, such as one function returning a different value, however many statements hit it.</p>
 <table class="statuses risk-grid">
 <tr><th>Outcome</th>{{range .Columns}}<th>{{.Name}}</th>{{end}}</tr>
-{{range .Risks}}<tr><td><strong>{{.Label}}</strong><br><span class="note">{{.Meaning}}</span></td>{{range .Cells}}<td data-cell="{{.Issues}}/{{.Statements}}">{{if .Issues}}<strong>{{commas .Issues}}{{if .MostlyType}}†{{end}}</strong><br><span class="note">{{commas .Statements}} {{plural .Statements "statement" "statements"}}</span>{{else}}<span class="note">0</span>{{end}}</td>{{end}}</tr>
+{{range .Risks}}<tr><td><strong>{{.Label}}</strong><br><span class="note">{{.Meaning}}</span></td>{{range .Cells}}<td data-cell="{{.Issues}}/{{.Statements}}">{{if .Issues}}<strong>{{commas .Issues}} {{plural .Issues "issue" "issues"}}{{if .MostlyType}}†{{end}}</strong><br><span class="note">from {{commas .Statements}} {{plural .Statements "statement" "statements"}}</span>{{else}}<span class="note">0</span>{{end}}</td>{{end}}</tr>
 {{end}}</table>
-<p class="note">A column named for a test application shows the SQL its test suite sent. Other test SQL is PostgreSQL&#39;s regression tests and documentation examples.{{if .MostlyTypeNote}} † Mostly different types: the values match.{{end}}{{if .Header.Withheld}} {{.Header.Withheld}} {{plural .Header.Withheld "finding" "findings"}} withheld until the maintainers have handled {{plural .Header.Withheld "it" "them"}}.{{end}}</p>
+<p class="note">One issue can show up in several columns, and it counts in each. A column named for a test application shows the SQL its test suite sent. Other test SQL is PostgreSQL&#39;s regression tests and documentation examples.{{if .MostlyTypeNote}} † Mostly different types: the values match.{{end}}{{if .Header.Withheld}} {{.Header.Withheld}} {{plural .Header.Withheld "finding" "findings"}} withheld until the maintainers have handled {{plural .Header.Withheld "it" "them"}}.{{end}}</p>
 </section>
 
 {{if .Biggest}}
