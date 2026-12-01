@@ -290,6 +290,7 @@ def test_the_page_file_answers_what_a_template_would_otherwise_compute():
 
     def types(report, buckets, confirm, review):
         confirm["aaaa000005"] = {"confirmed": 10, "runs": 10}  # the type change now confirms
+        next(b for b in buckets if b["id"] == "aaaa000005")["locations"] = ["regress:types:50", "regress:types:51", "regress:types:52"]
         report["summary"]["unscored"]["largest"] = [{"feature": "sql.type/text", "type": "type",
                                                      "signature": "character varying -> text", "statements": 6}]
     q = page_for("acmedb.release", types)
