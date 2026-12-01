@@ -113,22 +113,63 @@ def weights_from_counts(per_app: list, inventory: dict) -> dict:
     return out
 
 
+_ANSWERED = {"Q", "P", "B", "E", "D", "C", "S"}  # client messages the server answers in order
+
+
+def executed(records: list) -> int:
+    """How many queries the server ran: simple Query messages, plus the
+    Execute messages it processed. A pipelining driver (pgjdbc) sends Parse,
+    Bind, Execute and Sync together; when one fails, the server discards the
+    rest until Sync, so those Executes never run and are never logged. Each
+    connection's answers pair with its requests in order, whatever the
+    interleaving between the two directions."""
+    total = 0
+    for c in sorted({r["c"] for r in records}):
+        sent = [r["t"] for r in records if r["c"] == c and r["d"] == "F" and r["t"] in _ANSWERED]
+        answers = [r["t"] for r in records if r["c"] == c and r["d"] == "B"]
+        if "Z" not in answers:
+            continue
+        answers = answers[answers.index("Z") + 1:]  # past the startup's ReadyForQuery
+        i, failed = 0, False
+        for a in answers:
+            if i >= len(sent):
+                break
+            head = sent[i]
+            if head == "Q":  # a simple query is logged when it arrives, and ends at ReadyForQuery
+                if a == "Z":
+                    total += 1
+                    i += 1
+            elif failed:  # discarding until Sync
+                if a == "Z":
+                    while i < len(sent) and sent[i] != "S":
+                        i += 1
+                    i += 1
+                    failed = False
+            elif a == "E":  # ErrorResponse: the head failed, the rest until Sync is discarded
+                total += head == "E"
+                failed = True
+            elif (head, a) in {("P", "1"), ("B", "2"), ("C", "3"), ("D", "T"), ("D", "n"), ("S", "Z")}:
+                i += 1
+            elif head == "E" and a in ("C", "I", "s"):
+                total += 1
+                i += 1
+    return total
+
+
 def transparency(records: list, log: str) -> tuple:
-    """The queries the client sent (simple Query and extended Execute
-    messages), and the statements the server logged. They match when the
-    recording proxy changed nothing."""
-    sent = sum(1 for r in records if r["d"] == "F" and r["t"] in ("Q", "E"))
+    """The queries the server ran, from the wire recording, and the statements
+    it logged. They match when the recording proxy changed nothing."""
     # The postgres image's entrypoint runs a query on its init server, before
     # the server restarts for real. No client sends it, so it doesn't count.
     ready = log.rfind("database system is ready to accept connections")
-    return sent, len(from_log(log[ready:] if ready >= 0 else log))
+    return executed(records), len(from_log(log[ready:] if ready >= 0 else log))
 
 
 def check(app: str, capture: Path) -> int:
     from compat import wire
     _, records = wire.read(capture / f"{app}.wire.jsonl.gz")
     sent, logged = transparency(records, (capture / f"{app}.log").read_text(errors="replace"))
-    print(f"{app}: the client sent {sent} queries, the server logged {logged} statements")
+    print(f"{app}: the server ran {sent} queries by the wire recording, and logged {logged} statements")
     return 0 if sent == logged else 1
 
 
