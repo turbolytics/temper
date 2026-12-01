@@ -154,21 +154,28 @@
   },
   "https://github.com/dolthub/doltgresql/issues/4005": {
     "state": "open",
+    "labels": [
+      "customer issue"
+    ],
     "others_comments": 0
   },
   "https://github.com/dolthub/doltgresql/issues/4006": {
     "state": "open",
+    "labels": [
+      "customer issue"
+    ],
     "others_comments": 0
   },
   "https://github.com/dolthub/doltgresql/issues/4007": {
     "state": "open",
+    "labels": [
+      "customer issue"
+    ],
     "others_comments": 0
   },
   "https://github.com/duckdb/duckdb/issues/29610": {
-    "state": "closed",
-    "state_reason": "completed",
-    "closed": "2026-12-01",
-    "closed_by": "turbolytics",
+    "state": "open",
+    "state_reason": "reopened",
     "linked_prs": [
       {
         "ref": "duckdb/duckdb#29635",
