@@ -132,6 +132,35 @@ def check(app: str, capture: Path) -> int:
     return 0 if sent == logged else 1
 
 
+_HEADER = re.compile(r"^-- Captured from (\S+) \S+ (\S+) against")
+_COUNT = re.compile(r"^-- (\d+) statements captured")
+
+
+def apps_file(corpus: Path) -> dict:
+    """corpus/apps.json: each captured application's name, version, size and
+    share of the logged statements, most statements first, with the sentences
+    the method page shows. The site renders it and computes nothing."""
+    from compat import apps
+    rows = []
+    for path in sorted((Path(corpus) / "apps").glob("*.sql")):
+        head = path.read_text(errors="replace").splitlines()[:2]
+        m, n = _HEADER.match(head[0]), _COUNT.match(head[1]) if len(head) > 1 else None
+        if not m or not n:
+            raise SystemExit(f"{path}: no capture header")
+        app = m.group(1)
+        if app not in apps.NAMES:
+            raise SystemExit(f"{path}: {app} has no display name: add it to compat/apps.py")
+        rows.append({"id": app, "name": apps.NAMES[app], "version": m.group(2), "what": apps.WHAT[app],
+                     "statements": int(n.group(1))})
+    total = sum(r["statements"] for r in rows)
+    rows.sort(key=lambda r: -r["statements"])
+    for r in rows:
+        r["share"] = f"{100 * r['statements'] / total:.1f}%" if total else "0.0%"
+    return {"apps": rows, "names": apps.phrase([r["name"] for r in rows]),
+            "weights_note": f"Each of the {len(rows)} test applications counts once in the feature weights, "
+                            "however many statements it sent."}
+
+
 def capture_file(app: str, version: str, log_path: Path, corpus: Path) -> None:
     """Write corpus/apps/<app>.sql (each statement shape once, in order) and
     corpus/apps/<app>.refs.json (member counts over the full traffic)."""
@@ -165,6 +194,7 @@ def main(argv) -> int:
     w = weights_from_counts(per_app, inv)
     files = per_app
     (corpus / "weights.json").write_text(json.dumps(dict(sorted(w.items())), indent=0) + "\n")
+    (corpus / "apps.json").write_text(json.dumps(apps_file(corpus), indent=1) + "\n")
     used = len({ref for c in per_app for ref in c})
     print(f"weights: {used} of {len(w)} members used by {len(files)} applications")
     return 0

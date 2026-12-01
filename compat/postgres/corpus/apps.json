@@ -1,0 +1,30 @@
+{
+ "apps": [
+  {
+   "id": "django",
+   "name": "Django",
+   "version": "6.1.3",
+   "what": "Django's ORM test suites",
+   "statements": 31484,
+   "share": "64.1%"
+  },
+  {
+   "id": "psycopg",
+   "name": "psycopg",
+   "version": "3.3.9",
+   "what": "psycopg's test suite",
+   "statements": 17372,
+   "share": "35.4%"
+  },
+  {
+   "id": "pgdump",
+   "name": "pg_dump",
+   "version": "17.12",
+   "what": "A pg_dump and pg_restore round trip of a sample schema",
+   "statements": 285,
+   "share": "0.6%"
+  }
+ ],
+ "names": "Django, psycopg and pg_dump",
+ "weights_note": "Each of the 3 test applications counts once in the feature weights, however many statements it sent."
+}

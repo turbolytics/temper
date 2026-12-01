@@ -99,3 +99,36 @@ def test_a_large_app_does_not_bury_a_small_ones_top_feature():
     big = {"sql.command/SELECT": 100000, "sql.function/abs": 50000}
     small = {"sql.function/round": 3}
     assert weights_from_counts([big, small], INV2)["sql.function/round"] >= 0.5
+
+
+def _corpus(tmp_path, apps):
+    d = tmp_path / "apps"
+    d.mkdir()
+    for app, version, n in apps:
+        (d / f"{app}.sql").write_text(f"-- Captured from {app} {version} against PostgreSQL 17.12 with log_statement = all.\n"
+                                      f"-- {n} statements captured; each statement shape appears once, in first-seen order.\n\nSELECT 1;\n")
+    return tmp_path
+
+
+def test_apps_file_lists_apps_most_statements_first(tmp_path):
+    from compat.capture import apps_file
+    f = apps_file(_corpus(tmp_path, [("pgdump", "pg_dump 17.12", 285), ("django", "django 6.1.3", 9000),
+                                     ("psycopg", "psycopg 3.3.9", 715)]))
+    assert [(a["id"], a["name"], a["version"], a["statements"]) for a in f["apps"]] == [
+        ("django", "Django", "6.1.3", 9000), ("psycopg", "psycopg", "3.3.9", 715), ("pgdump", "pg_dump", "17.12", 285)]
+    assert f["apps"][0]["share"] == "90.0%" and f["apps"][0]["what"] == "Django's ORM test suites"
+
+
+def test_apps_file_names_and_weights_note(tmp_path):
+    from compat.capture import apps_file
+    f = apps_file(_corpus(tmp_path, [("pgdump", "pg_dump 17.12", 1), ("django", "django 6.1.3", 3),
+                                     ("psycopg", "psycopg 3.3.9", 2)]))
+    assert f["names"] == "Django, psycopg and pg_dump"
+    assert f["weights_note"] == ("Each of the 3 test applications counts once in the feature weights, "
+                                 "however many statements it sent.")
+
+
+def test_display_names_cover_the_new_stacks():
+    from compat import apps
+    assert apps.NAMES["hibernate"] == "Hibernate ORM" and apps.NAMES["prisma"] == "Prisma"
+    assert set(apps.WHAT) == set(apps.NAMES)

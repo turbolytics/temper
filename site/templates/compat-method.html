@@ -111,8 +111,8 @@
 <h2>Limits</h2>
 <ul>
 <li>The method checks answers. It doesn't measure performance or behavior under concurrent load.</li>
-{{if .Skew}}<li>{{.Skew}}. So the usage weights mostly reflect an ORM's queries and a driver's own tests. JDBC, node-postgres and the catalog queries BI tools send come next.</li>
-{{end}}<li>Server settings, error codes, system catalogs and SQL-standard features appear in the report but aren't scored yet.</li>
+<li>{{.WeightsNote}}</li>
+<li>Server settings, error codes, system catalogs and SQL-standard features appear in the report but aren't scored yet.</li>
 <li>Casts between types aren't separate features yet.</li>
 </ul>
 </section>
