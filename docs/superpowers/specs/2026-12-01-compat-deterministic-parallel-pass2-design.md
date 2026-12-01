@@ -156,6 +156,21 @@ both runs.
 
 The report counts knock-ons, roots, unverified, and unverified by code.
 
+### Infrastructure failures stop the run
+
+Some errors say nothing about the product: the host is out of disk, or a
+server stack can't start. On 2026-12-01, YugabyteDB ran out of disk during
+pass 2 ("Write to tablet … rejected. Node … has insufficient disk"), and
+1,474 checks were recorded as unverified before anyone noticed.
+
+- Part A stops with an error, without writing a verdict, when it meets an
+  infrastructure error. A list of known messages (insufficient disk, no space
+  left on device, a container that can't start) decides, and a test pins each
+  one.
+- The make targets check free Docker disk before each stage, and refuse to
+  start below a stated minimum (20 GB for a YugabyteDB stack).
+- A stopped shard resumes after the fix, from the verdicts it already wrote.
+
 ### Provenance
 
 Each stage that writes `ledger/SUBJECT/outcomes.jsonl` (the replay, pass 2
