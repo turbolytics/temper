@@ -61,6 +61,16 @@ def _issue(b: dict, subject: str, names: dict, label: str, review: dict) -> dict
     }
 
 
+WHERE_KINDS = {"discussions": "Discussion", "issues": "Issue", "pull": "Pull request"}
+
+
+def where_label(url: str) -> str:
+    """The link text for where the review was shared: "Discussion #1152" for
+    a GitHub discussion, issue or pull request, otherwise the URL itself."""
+    m = re.search(r"github\.com/[^/]+/[^/]+/(discussions|issues|pull)/(\d+)", url)
+    return f"{WHERE_KINDS[m.group(1)]} #{m.group(2)}" if m else url
+
+
 def build_page(report: dict, buckets: list, confirm: dict, review: dict) -> dict:
     """The page.json for a report. `review` is validated and `buckets` hold
     no withheld bucket: publish does both before calling this."""
@@ -148,6 +158,8 @@ def build_page(report: dict, buckets: list, confirm: dict, review: dict) -> dict
         "scope": report.get("scope") or [], "pins": report.get("pins") or [],
         "review": {"shared": str((review.get("review") or {}).get("shared") or ""),
                    "where": str((review.get("review") or {}).get("where") or ""),
+                   "where_label": where_label(str((review.get("review") or {}).get("where") or "")),
+                   "until": str((review.get("review") or {}).get("until") or ""),
                    "corrected": bool(review.get("corrections"))},
         "discussion": str(review.get("discussion") or ""),
         "card": {"type": "Compatibility",
