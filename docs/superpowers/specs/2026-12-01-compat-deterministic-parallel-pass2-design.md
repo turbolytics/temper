@@ -1,0 +1,243 @@
+# Compatibility method 1.3: a deterministic, parallel second pass
+
+Status: draft for approval, 2026-12-01.
+
+## Why
+
+A compatibility run has three stages:
+
+1. **Pass 1, in order:** every statement runs once on PostgreSQL and on the
+   product, and differences are recorded.
+2. **Pass 2, isolated:** each difference runs again on fresh databases with
+   only the setup it depends on, after the product's inputs are overwritten
+   with PostgreSQL's. Matching now means a knock-on, and still differing
+   means a root issue.
+3. **Confirmation:** one statement from each issue group runs in 10 rounds,
+   each on freshly created servers.
+
+Two problems came out of the YugabyteDB runs.
+
+- **Pass 2 and confirmation are slow.** Both run one check at a time
+  against one server stack. A YugabyteDB stack needs about 5 GB, and Docker
+  has 8 GB, so one stack is all that fits. A full YugabyteDB run takes 6–10
+  hours, most of it in pass 2 and confirmation.
+- **Pass 2 isn't provably deterministic.** Its rules are code, but:
+  - nothing stops a ledger from being edited outside the pipeline. During
+    method 1.1, one-off scripts relabeled existing ledgers after rule fixes
+    instead of rerunning, and `make` alone can't reproduce those ledgers;
+  - a verdict can hinge on timing (a statement near the timeout) or on a
+    transient error (YugabyteDB's "expired transaction"), and nothing
+    measures how often a rerun would decide differently;
+  - "unverified" is one bucket, with its reasons left in free text.
+
+## Goals
+
+1. Pass 2 and confirmation run in parallel across N server stacks, with
+   results identical to a one-stack run.
+2. Pass 2 runs twice, and a difference whose verdict differs between the two
+   runs is unverified, with that reason.
+3. Every ledger records each pipeline stage that wrote it. The report refuses
+   a ledger changed after its last recorded stage.
+4. The report counts knock-ons, roots and unverified results, and counts the
+   unverified ones by reason.
+
+## Non-goals
+
+- **Parallel pass 1.** Order is the point of pass 1, and it takes 30–60
+  minutes.
+- **Running on another machine.** This change makes N stacks possible on any
+  Docker host. Moving to a larger host is a separate decision.
+- **Changing what a knock-on or a root means.** The rules stay as they are.
+  Only their execution and their bookkeeping change.
+
+## Anti-goals
+
+- **Results that depend on the shard count.** N = 1 and N = 4 must produce
+  byte-identical ledgers, given the same raw outcomes.
+- **Editing a ledger by hand** or by a one-off script. A rule fix means a
+  rerun of the stage it changes.
+
+## How it works today
+
+- `replay.run(..., isolate=True)` runs pass 1, then `alone.check` in the same
+  process.
+- `alone.check` walks the ledger in order. For each `differs` or `documented`
+  line without an `isolated` field, it:
+  1. runs it alone (`run_alone`, against the database `alone` on the
+     subject's servers);
+  2. decides `knock_on`, `root` or `unverified` (`decide`);
+  3. for a knock-on, finds its cause (`_cause`), which reads the outcomes of
+     earlier lines, already relabeled to `drift` if they were knock-ons
+     themselves, and may replay writes to prove a table differs (`_culprit`,
+     cached in `memo`);
+  4. updates the line, and sometimes an earlier line: `_count_write` turns a
+     write proven to store other rows into a counted `differs`.
+
+  It saves every 50 checks, and a stopped run resumes.
+- `oracle confirm --round` takes the next round number, and the
+  `confirm-compat-postgres` make target runs rounds one after another, each
+  on recreated containers.
+
+Step 3 is why pass 2 can't simply be split into shards: a knock-on's root
+depends on earlier verdicts, so with shards the result would depend on which
+shard finished first.
+
+## Approaches considered
+
+1. **Shard the whole check.** Simple, but roots would depend on finishing
+   order. That breaks goal 1.
+2. **Split pass 2 into a parallel part and an ordered part (chosen).** The
+   expensive part, running each difference alone and deciding its raw
+   verdict, depends only on that line and its setup, so it runs in parallel.
+   The cheap part, finding causes and updating earlier lines, runs afterwards,
+   in order, in one process. It gives exactly the same result as today's
+   single walk.
+3. **A work queue shared by the stacks.** Balances load better than fixed
+   shards, but needs a coordinator and makes reruns harder to reason about.
+   Fixed shards with resumable files are enough.
+
+## Design
+
+### Pass 2, part A: raw verdicts, in parallel
+
+`oracle isolate SUBJECT --shard K/N --run R` checks every candidate line
+whose ledger index `i` satisfies `i % N == K`, and writes
+`ledger/SUBJECT/isolate/run-R.shard-K.jsonl`, one line per check:
+
+```json
+{"i": 812, "alone": {...run_alone output...}, "raw": "knock_on" | "root" | "unverified", "why": "..."}
+```
+
+- It doesn't touch `outcomes.jsonl`.
+- It resumes: an index already in its file is skipped.
+- Each shard runs against its own server stack, in its own Compose project
+  (`compat-isolate-K`). Services are reached by container name inside that
+  project's network, so stacks never share a port or a database.
+- `_culprit`'s write replays are not part of part A. They belong to cause
+  finding (part B).
+
+### Pass 2, part B: causes, in order
+
+`oracle isolate SUBJECT --merge` reads every `run-*.shard-*.jsonl`, then
+walks the ledger in index order exactly as `alone.check` does today. It uses
+the stored raw verdicts instead of running each line alone, and it calls
+`_cause` and `_culprit` as now. `_culprit` replays writes against one stack,
+with its cache. It writes `outcomes.jsonl` once.
+
+Part B refuses to start unless every candidate line has a raw verdict from
+every run.
+
+### Two runs, and agreement
+
+Part A runs twice (`--run 1`, `--run 2`), each on freshly created stacks.
+The second run deals lines to shards with a different offset
+(`(i + 1) % N == K`), so no line meets the same stack state twice.
+
+- Both runs agree: that verdict stands.
+- They disagree: the line is `unverified`, with the reason `runs disagree`,
+  and both raw verdicts are kept in the line's `isolated` field.
+
+The report shows the agreement: how many candidates got the same verdict in
+both runs.
+
+### Unverified reasons
+
+`decide` and `run_alone` set a reason code next to the free-text `why`:
+
+| Code | Meaning |
+|---|---|
+| `setup_failed` | a setup statement failed on PostgreSQL |
+| `postgres_changed` | PostgreSQL's isolated answer differs from its in-order one |
+| `copy_failed` | copying PostgreSQL's inputs to the product failed |
+| `product_crashed` | the product crashed |
+| `product_timeout` | the product timed out |
+| `transient` | transient errors outlasted the retries |
+| `runs_disagree` | the two runs decided differently |
+
+The report counts knock-ons, roots, unverified, and unverified by code.
+
+### Provenance
+
+Each stage that writes `ledger/SUBJECT/outcomes.jsonl` (the replay, pass 2
+part B) appends one line to `ledger/SUBJECT/provenance.jsonl`:
+
+```json
+{"stage": "replay" | "isolate", "commit": "<temper commit>", "method": "1.3", "at": "<UTC time>", "sha256": "<of outcomes.jsonl after the stage>"}
+```
+
+`oracle report` refuses a ledger whose sha256 doesn't match the last
+provenance line, and says which stage to rerun. The commit comes from the
+oracle image's build argument, or from `git rev-parse HEAD` when the source
+is mounted.
+
+### Confirmation, in parallel
+
+- `oracle confirm SUBJECT --round N` takes an explicit round number and
+  refuses one that already exists.
+- The `confirm-compat-postgres` target starts up to `STACKS` rounds at a
+  time, each in its own Compose project (`compat-confirm-K`) on recreated
+  containers, until `ROUNDS` rounds exist.
+- The fingerprint check is unchanged: rounds still tie to their
+  `buckets.json` and ledger.
+
+### Make targets
+
+- `make compat-postgres` runs pass 1 only (`replay` gets `--no-isolate`, or
+  `isolate=False` becomes the scenario's default).
+- `make isolate-compat-postgres SUBJECT= RESULTS= STACKS=1 RUNS=2` runs part
+  A for each run, all shards at once, then part B.
+- `make confirm-compat-postgres SUBJECT= RESULTS= STACKS=1 ROUNDS=10`.
+
+`STACKS` defaults to 1. About 5 GB per YugabyteDB stack: 24 GB of Docker
+memory fits 4.
+
+### Method 1.3
+
+Disagreement now makes a line unverified, so results can change: that's a
+method bump. `METHOD` goes to 1.3, and the control is rerun, as every bump
+requires.
+
+## Tests
+
+- **Same result at any shard count:** a fixture ledger gives byte-identical
+  `outcomes.jsonl` with STACKS = 1 and STACKS = 3, given the same stored raw
+  verdicts.
+- **Order-dependent causes:** a fixture where line 9's cause chains through
+  line 5, which is itself a knock-on, gives the same root whether shard 0 or
+  shard 1 finishes first.
+- **Agreement:** the same raw verdict from both runs stands. Different
+  verdicts give `unverified` with `runs_disagree`, keeping both.
+- **Part B refuses** to start with a candidate missing a raw verdict.
+- **Resume:** a shard file with some indices skips them, and finishes the
+  rest.
+- **Provenance:** a ledger edited after its last stage makes `oracle report`
+  fail and name the stage to rerun.
+- **Reason codes:** each unverified path sets its code, and the report counts
+  them.
+- **Confirmation:** `--round N` refuses an existing round. Two rounds started
+  together produce two files.
+
+## Rollout
+
+1. Build and test parts A and B, agreement, reason codes and provenance.
+2. Parallel confirmation.
+3. Bump to 1.3 and rerun the control.
+4. Raise Docker memory to 24 GB, then rerun YugabyteDB with STACKS = 4.
+
+## Left to the builder
+
+- How part A's file format stores `run_alone`'s output, as long as part B
+  needs nothing else.
+- Whether `alone.check` stays as a thin wrapper (part A with one shard, then
+  part B) for the tests that call it.
+- How the make target waits for parallel shards and reports a failed one.
+
+## Open for the user
+
+1. **Two runs of pass 2 every time?** It doubles pass 2's cost, which parallel
+   stacks pay back. The alternative is a second run of only the lines the
+   first run marked knock-on or root, which is cheaper but leaves unverified
+   lines unchecked. I recommend two full runs.
+2. **Method 1.3 now?** Bumping keeps the rule that results cite the method
+   that made them. YugabyteDB's run tonight is on 1.2. Its next run would be
+   on 1.3.
