@@ -323,7 +323,9 @@
  "review": {
   "corrected": false,
   "shared": "2026-11-27",
-  "where": "https://github.com/example/acmedb/discussions/1"
+  "until": "2026-12-04",
+  "where": "https://github.com/example/acmedb/discussions/1",
+  "where_label": "Discussion #1"
  },
  "risks": [
   {

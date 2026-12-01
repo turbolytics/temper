@@ -116,11 +116,13 @@ def test_header_and_tail_come_from_the_inputs():
                                 {"label": "Row order", "n": 9}, {"label": "Not claimed", "n": 400},
                                 {"label": "Didn't reproduce alone", "n": 1}]
     assert p["review"] == {"shared": "2026-11-27", "where": "https://github.com/example/acmedb/discussions/1",
-                           "corrected": False}
+                           "where_label": "Discussion #1", "until": "2026-12-04", "corrected": False}
     assert p["card"] == {"type": "Compatibility", "title": "acmedb 2.0.1 against PostgreSQL 17.12",
                          "summary": "Most statements acmedb ran matched PostgreSQL. Joins and aggregates held up."}
     assert [t["type"] for t in p["types"]] == ["crash", "silent", "wrong_error"]  # confirmed issues' types
-    assert page_for("zebradb.release")["review"]["corrected"] is True
+    zebra = page_for("zebradb.release")["review"]
+    assert zebra["corrected"] is True
+    assert (zebra["where_label"], zebra["until"]) == ("Issue #9", "")  # no deadline set
 
 
 def test_nothing_confirmed_lists_nothing():

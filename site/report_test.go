@@ -135,20 +135,28 @@ func TestCallToActionIsTheSameOnEveryReport(t *testing.T) {
 			t.Errorf("call to action lacks %q", want)
 		}
 	}
-	if !strings.Contains(read(t, filepath.Join(out, acmePage)), `Maintainers: corrections welcome. Reply on <a href="https://github.com/example/acmedb/discussions/1">`) {
-		t.Error("the maintainers' line is missing")
-	}
 }
 
-func TestReviewNoteMentionsCorrectionsOnlyWhenThereAreSome(t *testing.T) {
+func TestReviewTimelineComesFromThePageFile(t *testing.T) {
 	temper.Covers(t, "site.compatibility_published")
 	out := buildReports(t)
 	acme, zebra := read(t, filepath.Join(out, acmePage)), read(t, filepath.Join(out, zebraPage))
-	if !strings.Contains(acme, "Shared with the maintainers on 2026-11-27 in") || strings.Contains(acme, "Their corrections are included.") {
-		t.Error("acmedb's review note is wrong")
+	want := `Initial findings shared with the maintainers on 2026-11-27 (<a href="https://github.com/example/acmedb/discussions/1">Discussion #1</a>). Full rerun on 2026-11-30 with method `
+	if !strings.Contains(acme, want) || !strings.Contains(acme, "Corrections welcome through 2026-12-04.") {
+		t.Error("acmedb's review timeline is wrong")
+	}
+	if !strings.Contains(acme, "Corrections welcome through 2026-12-04. Reply there or open an issue.</p>") {
+		t.Error("acmedb's timeline doesn't say where to reply")
+	}
+	if strings.Contains(acme, "Their corrections are included.") {
+		t.Error("acmedb's timeline claims corrections it doesn't have")
+	}
+	if !strings.Contains(zebra, `(<a href="https://github.com/example/zebradb/issues/9">Issue #9</a>)`) ||
+		!strings.Contains(zebra, "Corrections welcome.") || strings.Contains(zebra, "Corrections welcome through") {
+		t.Error("zebradb's timeline should name its issue and set no deadline")
 	}
 	if !strings.Contains(zebra, "Their corrections are included.") {
-		t.Error("zebradb's review note omits its corrections")
+		t.Error("zebradb's timeline omits its corrections")
 	}
 }
 

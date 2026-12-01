@@ -68,14 +68,12 @@
 {{if .Pins}}<ul>{{range .Pins}}<li>{{.Name}}: <code>{{.Image}}</code></li>{{end}}</ul>{{end}}
 <pre><code>make compat-postgres RESULTS=../compat-results
 make confirm-compat-postgres SUBJECT={{.Subject}} RESULTS=../compat-results</code></pre></details>
-<details><summary>Review</summary>
-<p>Shared with the maintainers on {{.Review.Shared}} in <a href="{{.Review.Where}}">{{.Review.Where}}</a>.{{if .Review.Corrected}} Their corrections are included.{{end}}</p></details>
 </section>
 
 <aside class="cta">
 <p><strong>Want this for your product?</strong> We run the same check privately on your versions and your customers' workloads, then rerun it on every release. <a href="{{$.ReportRequest}}">Get in touch</a></p>
 </aside>
-<p class="note">Maintainers: corrections welcome. Reply on <a href="{{.Discussion}}">{{.Discussion}}</a> or open an issue.</p>
+<p class="note" id="review">Initial findings shared with the maintainers on {{.Review.Shared}} (<a href="{{.Review.Where}}">{{.Review.WhereLabel}}</a>). Full rerun on {{.Tested}} with method {{.Method.Version}}. {{if .Review.Until}}Corrections welcome through {{.Review.Until}}.{{else}}Corrections welcome.{{end}}{{if .Review.Corrected}} Their corrections are included.{{end}} Reply there or open an issue.</p>
 </div>
 {{end}}
 {{end}}

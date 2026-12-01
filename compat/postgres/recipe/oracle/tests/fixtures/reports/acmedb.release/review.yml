@@ -11,6 +11,7 @@ inherited:
 review:
   shared: 2026-11-27
   where: https://github.com/example/acmedb/discussions/1
+  until: 2026-12-04
 discussion: https://github.com/example/acmedb/discussions/1
 teaser: [aaaa000002, aaaa000003]
 buckets:

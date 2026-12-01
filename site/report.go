@@ -104,9 +104,11 @@ type pageData struct {
 		Image string `json:"image"`
 	} `json:"pins"`
 	Review struct {
-		Shared    string `json:"shared"`
-		Where     string `json:"where"`
-		Corrected bool   `json:"corrected"`
+		Shared     string `json:"shared"`
+		Where      string `json:"where"`
+		WhereLabel string `json:"where_label"`
+		Until      string `json:"until"` // corrections welcome through this date; empty for no deadline
+		Corrected  bool   `json:"corrected"`
 	} `json:"review"`
 	Discussion string `json:"discussion"`
 	Card       struct {

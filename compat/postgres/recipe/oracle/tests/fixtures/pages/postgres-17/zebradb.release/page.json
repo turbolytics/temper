@@ -206,7 +206,9 @@
  "review": {
   "corrected": true,
   "shared": "2026-11-20",
-  "where": "https://github.com/example/zebradb/issues/9"
+  "until": "",
+  "where": "https://github.com/example/zebradb/issues/9",
+  "where_label": "Issue #9"
  },
  "risks": [
   {
