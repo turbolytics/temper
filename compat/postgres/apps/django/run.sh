@@ -10,9 +10,9 @@ pip install -q -r tests/requirements/py3.txt 2>/dev/null || true
 cat > tests/test_capture.py <<PY
 DATABASES = {
     "default": {"ENGINE": "django.db.backends.postgresql", "NAME": "django", "USER": "postgres",
-                "PASSWORD": "postgres", "HOST": "capture"},
+                "PASSWORD": "postgres", "HOST": "$PGHOST"},
     "other": {"ENGINE": "django.db.backends.postgresql", "NAME": "django_other", "USER": "postgres",
-              "PASSWORD": "postgres", "HOST": "capture"},
+              "PASSWORD": "postgres", "HOST": "$PGHOST"},
 }
 SECRET_KEY = "capture"
 PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]

@@ -53,7 +53,7 @@
 </svg>
 </figure>
 <ul>
-<li><strong>Real workloads.</strong> The tests come from PostgreSQL's own regression tests and documentation, and from the test suites of {{.AppNames}}.</li>
+<li><strong>Real workloads.</strong> The tests come from PostgreSQL's own regression tests and documentation, and from the test suites of {{.AppNames}}. Every statement is replayed as SQL text. Each application's capture also keeps its wire recording, for a protocol replay later.</li>
 <li><strong>A control.</strong> Every test also runs on a second PostgreSQL server. When the two disagree, the test isn't deterministic, so we drop it.</li>
 <li><strong>The tests are tested.</strong> Before testing any product, we run every test with PostgreSQL in your product's place: PostgreSQL against PostgreSQL. That run finds zero differences, so every difference in your report comes from your product.</li>
 <li><strong>The score.</strong> The share of tested features that pass, weighted by how often applications use them. The score always appears with its coverage and the counts of crashes and silent wrong answers.</li>
@@ -111,8 +111,8 @@
 <h2>Limits</h2>
 <ul>
 <li>The method checks answers. It doesn't measure performance or behavior under concurrent load.</li>
-{{if .Skew}}<li>{{.Skew}}. So the usage weights mostly reflect an ORM's queries and a driver's own tests. JDBC, node-postgres and the catalog queries BI tools send come next.</li>
-{{end}}<li>Server settings, error codes, system catalogs and SQL-standard features appear in the report but aren't scored yet.</li>
+<li>{{.WeightsNote}}</li>
+<li>Server settings, error codes, system catalogs and SQL-standard features appear in the report but aren't scored yet.</li>
 <li>Casts between types aren't separate features yet.</li>
 </ul>
 </section>

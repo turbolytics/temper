@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bufio"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -25,12 +24,14 @@ type inventory struct {
 	// the harness's run against PostgreSQL itself.
 	Version, Date string
 	Control       control
-	Skew          string // the largest applications' share of the logged statements
-	Image         string // the PostgreSQL server image, pinned by digest
-	Total         int
-	Lists         []invList
-	Pins          []pin
-	Apps          []app
+	// AppNames and WeightsNote are the pipeline's sentences from
+	// corpus/apps.json: "Django, psycopg and pg_dump", and the weights rule.
+	AppNames, WeightsNote string
+	Image                 string // the PostgreSQL server image, pinned by digest
+	Total                 int
+	Lists                 []invList
+	Pins                  []pin
+	Apps                  []app
 }
 
 type invList struct {
@@ -53,9 +54,12 @@ type control struct {
 }
 
 type app struct {
-	ID, Name, Version, What string
-	Statements              int
-	Share                   string // of all logged statements, such as 64.1%
+	ID         string `json:"id"`
+	Name       string `json:"name"`
+	Version    string `json:"version"`
+	What       string `json:"what"`
+	Statements int    `json:"statements"`
+	Share      string `json:"share"` // of all logged statements, such as 64.1%
 }
 
 // lists says how the site names each list, in page order. A list in
@@ -72,18 +76,9 @@ var lists = []struct{ id, title, about string }{
 	{"catalog.table", "System catalogs and views", "Every table and view in pg_catalog and information_schema. Drivers and tools read these to discover a database."},
 }
 
-// appInfo describes each captured application's traffic.
-var appInfo = map[string]string{
-	"django":  "Django's ORM test suites",
-	"psycopg": "psycopg's test suite",
-	"pgdump":  "A pg_dump and pg_restore round trip of a sample schema",
-}
-
 var (
 	pgSource   = regexp.MustCompile(`^((?:doc|src)/[^\s:]+)(?::(\d+))?$`)
 	methodCode = regexp.MustCompile(`^(compat/[^\s:]+)`)
-	captured   = regexp.MustCompile(`^-- Captured from (\S+) (\S+) (\S+) against`)
-	stmtCount  = regexp.MustCompile(`^-- (\d+) statements captured`)
 )
 
 func loadInventory(root string) (inventory, error) {
@@ -101,10 +96,9 @@ func loadInventory(root string) (inventory, error) {
 	if len(errs) != 0 {
 		return inv, fmt.Errorf("%s: %v", compatDir, errs)
 	}
-	if inv.Apps, err = loadApps(dir); err != nil {
+	if inv.Apps, inv.AppNames, inv.WeightsNote, err = loadApps(dir); err != nil {
 		return inv, err
 	}
-	inv.Skew = skew(inv.Apps)
 	used, err := appUse(dir, inv.Apps)
 	if err != nil {
 		return inv, err
@@ -214,28 +208,6 @@ func loadMethod(dir string) (version, date string, c control, err error) {
 	return version, date, c, nil
 }
 
-// skew sets each application's share and says how much of the logged
-// traffic the two largest make up: "Django and psycopg make up 99.4%".
-func skew(apps []app) string {
-	total := 0
-	for _, a := range apps {
-		total += a.Statements
-	}
-	if total == 0 {
-		return ""
-	}
-	for i := range apps {
-		apps[i].Share = fmt.Sprintf("%.1f%%", 100*float64(apps[i].Statements)/float64(total))
-	}
-	if len(apps) < 3 {
-		return ""
-	}
-	top := append([]app(nil), apps...)
-	sort.SliceStable(top, func(i, j int) bool { return top[i].Statements > top[j].Statements })
-	share := 100 * float64(top[0].Statements+top[1].Statements) / float64(total)
-	return fmt.Sprintf("%s and %s make up %.1f%% of the logged statements", top[0].Name, top[1].Name, share)
-}
-
 // noteURL links a member's source: a file in PostgreSQL's source at the
 // tag, or a file of the method. Catalog names get no link.
 func (inv inventory) noteURL(note string) string {
@@ -252,43 +224,26 @@ func (inv inventory) noteURL(note string) string {
 	return ""
 }
 
-// loadApps reads each captured application's name, version and size from
-// the header of its corpus file.
-func loadApps(dir string) ([]app, error) {
-	files, err := filepath.Glob(filepath.Join(dir, "corpus", "apps", "*.sql"))
+// loadApps reads the captured applications and the method page's sentences
+// about them from corpus/apps.json, which oracle weights writes.
+func loadApps(dir string) ([]app, string, string, error) {
+	path := filepath.Join(dir, "corpus", "apps.json")
+	raw, err := os.ReadFile(path)
 	if err != nil {
-		return nil, err
+		return nil, "", "", err
 	}
-	sort.Strings(files)
-	var apps []app
-	for _, f := range files {
-		fh, err := os.Open(f)
-		if err != nil {
-			return nil, err
-		}
-		var a app
-		sc := bufio.NewScanner(fh)
-		for i := 0; i < 2 && sc.Scan(); i++ {
-			if m := captured.FindStringSubmatch(sc.Text()); m != nil {
-				a.ID, a.Name, a.Version = m[1], m[2], m[3]
-			}
-			if m := stmtCount.FindStringSubmatch(sc.Text()); m != nil {
-				a.Statements, _ = strconv.Atoi(m[1])
-			}
-		}
-		fh.Close()
-		if a.ID == "" || a.Statements == 0 {
-			return nil, fmt.Errorf("%s: no capture header", f)
-		}
-		if a.What = appInfo[a.ID]; a.What == "" {
-			return nil, fmt.Errorf("%s: application %s has no description; add it to appInfo in site/compat.go", f, a.ID)
-		}
-		if a.Name == "django" {
-			a.Name = "Django"
-		}
-		apps = append(apps, a)
+	var f struct {
+		Apps        []app  `json:"apps"`
+		Names       string `json:"names"`
+		WeightsNote string `json:"weights_note"`
 	}
-	return apps, nil
+	if err := json.Unmarshal(raw, &f); err != nil {
+		return nil, "", "", fmt.Errorf("%s: %w", path, err)
+	}
+	if len(f.Apps) == 0 || f.Names == "" || f.WeightsNote == "" {
+		return nil, "", "", fmt.Errorf("%s: needs apps, names and weights_note: rerun oracle weights", path)
+	}
+	return f.Apps, f.Names, f.WeightsNote, nil
 }
 
 // appUse maps each member to the applications whose traffic uses it.
@@ -373,22 +328,4 @@ func over(n int) string {
 		return "over " + commas(r)
 	}
 	return commas(n)
-}
-
-// AppNames names the captured applications, most statements first:
-// "Django, psycopg and pg_dump".
-func (inv inventory) AppNames() string {
-	apps := append([]app(nil), inv.Apps...)
-	sort.SliceStable(apps, func(i, j int) bool { return apps[i].Statements > apps[j].Statements })
-	names := make([]string, len(apps))
-	for i, a := range apps {
-		names[i] = a.Name
-	}
-	switch len(names) {
-	case 0:
-		return ""
-	case 1:
-		return names[0]
-	}
-	return strings.Join(names[:len(names)-1], ", ") + " and " + names[len(names)-1]
 }

@@ -227,7 +227,6 @@
 "sql.syntax/array slice": 14,
 "sql.syntax/array subscript": 154,
 "sql.syntax/boolean AND/OR/NOT": 1116,
-"sql.syntax/positional parameter": 1,
 "sql.syntax/scalar subquery": 184,
 "sql.syntax/set-returning function in FROM": 534,
 "sql.syntax/typecast": 1548,

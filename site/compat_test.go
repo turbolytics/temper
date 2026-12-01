@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"html"
 	"net/url"
+	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -206,19 +207,23 @@ func TestInventoryDownloadsAsJSON(t *testing.T) {
 }
 
 // The method page carries the method's version and date, the publication
-// rules, and the corpus skew among its limits.
-func TestMethodPageVersionRulesAndSkew(t *testing.T) {
+// rules, and the weights rule from corpus/apps.json among its limits.
+func TestMethodPageVersionRulesAndWeights(t *testing.T) {
 	temper.Covers(t, "site.compatibility")
 	out := build(t, false)
 	page := html.UnescapeString(read(t, filepath.Join(out, "compatibility", "method", "index.html")))
 	for _, want := range []string{
-		"Method version 1.1", "2026-11-30",
+		"Method version 1.2", "2026-12-01",
 		"we share them with the product's maintainers", "only with the vendor's approval",
-		"Django and psycopg make up 99.4% of the logged statements", "JDBC", "node-postgres",
+		"counts once in the feature weights, however many statements it sent",
+		"Every statement is replayed as SQL text. Each application's capture also keeps its wire recording, for a protocol replay later.",
 	} {
 		if !strings.Contains(page, want) {
 			t.Errorf("method page lacks %q", want)
 		}
+	}
+	if strings.Contains(page, "node-postgres") || strings.Contains(page, "make up") {
+		t.Error("method page still carries the old skew line")
 	}
 	// No fixed waiting period: results go out once the maintainers have seen
 	// them and their corrections are in.
@@ -226,7 +231,7 @@ func TestMethodPageVersionRulesAndSkew(t *testing.T) {
 		t.Error("method page still sets a 7-day review period")
 	}
 	inv := read(t, filepath.Join(out, "compatibility", "postgres-17", "index.html"))
-	if !strings.Contains(inv, "Method version 1.1") {
+	if !strings.Contains(inv, "Method version 1.2") {
 		t.Error("inventory page lacks the method version")
 	}
 	var doc struct {
@@ -236,7 +241,7 @@ func TestMethodPageVersionRulesAndSkew(t *testing.T) {
 	if err := json.Unmarshal([]byte(read(t, filepath.Join(out, "compatibility", "postgres-17", "inventory.json"))), &doc); err != nil {
 		t.Fatal(err)
 	}
-	if doc.MethodVersion != "1.1" || doc.MethodDate != "2026-11-30" {
+	if doc.MethodVersion != "1.2" || doc.MethodDate != "2026-12-01" {
 		t.Errorf("inventory.json method = %q %q", doc.MethodVersion, doc.MethodDate)
 	}
 }
@@ -253,7 +258,7 @@ func TestMethodPageMatchesTheHarness(t *testing.T) {
 		"The score always appears with its coverage and the counts of crashes and silent wrong answers.",
 		// The method in a few lines: a rounded test count, a second PostgreSQL
 		// server as the control, noise dropped, clean against itself.
-		"We run over 50,000 compatibility tests.", "your product and to PostgreSQL 17.12",
+		"We run over 60,000 compatibility tests.", "your product and to PostgreSQL 17.12",
 		"a second PostgreSQL server", "When the two disagree, the test isn't deterministic, so we drop it.",
 		"The tests are tested.", "PostgreSQL against PostgreSQL",
 		"so every difference in your report comes from your product.",
@@ -343,7 +348,7 @@ func TestCompatibilityPageIsOneScreenForABuyer(t *testing.T) {
 		// report can fill it.
 		"Every report opens with one line:",
 		"Matches PostgreSQL on __% of tested features · __ features tested · __ crashes · __ silent wrong answers",
-		"Real workloads.", "2,301 PostgreSQL 17 features, exercised by PostgreSQL's own tests and by Django, psycopg and pg_dump.",
+		"Real workloads.", "2,301 PostgreSQL 17 features, exercised by PostgreSQL's own tests and by Hibernate ORM, Django, psycopg, Prisma and pg_dump.",
 		"Every finding reproduces.", "Run against PostgreSQL itself, the harness finds no differences.",
 		"Fair by design.", "You review results first. Payment never changes them.",
 		"Get a compatibility report →",
@@ -414,6 +419,30 @@ func TestOverRoundsDown(t *testing.T) {
 	for n, want := range map[int]string{52296: "over 50,000", 50000: "50,000", 9876: "over 9,000", 400: "400"} {
 		if got := over(n); got != want {
 			t.Errorf("over(%d) = %q, want %q", n, got, want)
+		}
+	}
+}
+
+// The pipeline names the test applications in corpus/apps.json; the site
+// renders those names and computes nothing.
+func TestMethodPageNamesAppsFromAppsFile(t *testing.T) {
+	temper.Covers(t, "site.compatibility")
+	raw, err := os.ReadFile(filepath.Join("..", "compat", "postgres", "corpus", "apps.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var f struct {
+		Names       string `json:"names"`
+		WeightsNote string `json:"weights_note"`
+	}
+	if err := json.Unmarshal(raw, &f); err != nil {
+		t.Fatal(err)
+	}
+	out := build(t, false)
+	page := html.UnescapeString(read(t, filepath.Join(out, "compatibility", "method", "index.html")))
+	for _, want := range []string{f.Names, f.WeightsNote} {
+		if want == "" || !strings.Contains(page, want) {
+			t.Errorf("method page lacks %q from apps.json", want)
 		}
 	}
 }

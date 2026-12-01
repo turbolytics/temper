@@ -179,7 +179,7 @@ def method_version(path: Path = Path("/METHOD")) -> str | None:
     return method_info(path).get("version")
 
 
-APP_NAMES = {"django": "Django", "psycopg": "psycopg", "pgdump": "pg_dump"}
+from compat.apps import NAMES as APP_NAMES  # noqa: E402
 
 
 def suites_phrase(names: list) -> str:

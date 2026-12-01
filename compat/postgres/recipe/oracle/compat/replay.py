@@ -558,7 +558,7 @@ def _one(subject, subj, sides, stmt, rules, inv=None) -> dict:
         # SELECT a one-row one, on every side, so the subject's engine runs it.
         sql = f"SELECT compat_q.* FROM ({stmt.sql}) AS compat_q CROSS JOIN (VALUES (1)) AS compat_one(compat_x)"
         rewritten = True
-    line = {"file": stmt.file, "line": stmt.line, "sql": stmt.sql, "rewritten": rewritten,
+    line = {"file": stmt.file, "line": stmt.line, "sql": stmt.sql, "replay": stmt.replay, "rewritten": rewritten,
             "outcome": None, "reason": "", "a": None, "b": None, "akey": None}
     if rewritten:
         line["sent"] = sql

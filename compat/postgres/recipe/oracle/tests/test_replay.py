@@ -311,3 +311,8 @@ def test_rows_reordered_on_distinct_keys_stay_a_difference():
     # Keys the harness can't map to output columns: no reclassification.
     assert replay.compare(a, b, True, "SELECT id, alias FROM t ORDER BY lower(alias)") == \
         ("differs", "different columns or types")
+
+
+def test_ledger_lines_carry_the_replay_type(tmp_path):
+    replay.run("postgres.reference", [parse_file("t", "SELECT 1;")], tmp_path, isolate=False)
+    assert [o["replay"] for o in outcomes(tmp_path, "postgres.reference")] == ["text"]

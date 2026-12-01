@@ -14,6 +14,7 @@ COMMANDS = {
     "page": "page",
     "report": "report",
     "weights": "capture",
+    "record": "recorder",
 }
 
 

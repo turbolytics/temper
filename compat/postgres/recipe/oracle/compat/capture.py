@@ -1,11 +1,14 @@
 """Application traffic: what real applications send PostgreSQL, captured from
 a server running with log_statement = all and log_line_prefix = ''.
 
-    oracle weights   writes /corpus/weights.json from /corpus/apps/*.sql
+    oracle weights                       writes /corpus/weights.json from /corpus/apps/*.sql
+    oracle weights file APP VERSION LOG  writes corpus/apps/APP.sql and APP.refs.json from a capture
+    oracle weights check APP             compares the capture's wire recording with its server log
 
 Each application's statements are a corpus file (corpus/apps/<app>.sql), and
-together they weight the inventory: a member's weight is how often the
-captured statements use it, divided by the most-used member's count. A
+together they weight the inventory. Each application counts once: a
+member's count in an app is divided by that app's most-used member's count,
+the results are summed across apps, and divided by the largest sum. A
 member no application uses gets FLOOR.
 """
 import json
@@ -94,9 +97,13 @@ def weights(app_files: dict, inventory: dict) -> dict:
 
 
 def weights_from_counts(per_app: list, inventory: dict) -> dict:
+    """Each app counts once: its counts are divided by its own largest count,
+    then summed across apps, so a large test suite can't swamp the others."""
     counts = Counter()
     for c in per_app:
-        counts.update(c)
+        most = max(c.values(), default=0)
+        if most:
+            counts.update({ref: n / most for ref, n in c.items()})
     top = max(counts.values(), default=0)
     out = {}
     for lattice, keys in inventory.items():
@@ -106,11 +113,104 @@ def weights_from_counts(per_app: list, inventory: dict) -> dict:
     return out
 
 
+_ANSWERED = {"Q", "P", "B", "E", "D", "C", "S"}  # client messages the server answers in order
+
+
+def executed(records: list) -> int:
+    """How many queries the server ran: simple Query messages, plus the
+    Execute messages it processed. A pipelining driver (pgjdbc) sends Parse,
+    Bind, Execute and Sync together; when one fails, the server discards the
+    rest until Sync, so those Executes never run and are never logged. Each
+    connection's answers pair with its requests in order, whatever the
+    interleaving between the two directions."""
+    total = 0
+    for c in sorted({r["c"] for r in records}):
+        sent = [r["t"] for r in records if r["c"] == c and r["d"] == "F" and r["t"] in _ANSWERED]
+        answers = [r["t"] for r in records if r["c"] == c and r["d"] == "B"]
+        if "Z" not in answers:
+            continue
+        answers = answers[answers.index("Z") + 1:]  # past the startup's ReadyForQuery
+        i, failed = 0, False
+        for a in answers:
+            if i >= len(sent):
+                break
+            head = sent[i]
+            if head == "Q":  # a simple query is logged when it arrives, and ends at ReadyForQuery
+                if a == "Z":
+                    total += 1
+                    i += 1
+            elif failed:  # discarding until Sync
+                if a == "Z":
+                    while i < len(sent) and sent[i] != "S":
+                        i += 1
+                    i += 1
+                    failed = False
+            elif a == "E":  # ErrorResponse: the head failed, the rest until Sync is discarded
+                total += head == "E"
+                failed = True
+            elif (head, a) in {("P", "1"), ("B", "2"), ("C", "3"), ("D", "T"), ("D", "n"), ("S", "Z")}:
+                i += 1
+            elif head == "E" and a in ("C", "I", "s"):
+                total += 1
+                i += 1
+    return total
+
+
+def transparency(records: list, log: str) -> tuple:
+    """The queries the server ran, from the wire recording, and the statements
+    it logged. They match when the recording proxy changed nothing."""
+    # The postgres image's entrypoint runs a query on its init server, before
+    # the server restarts for real. No client sends it, so it doesn't count.
+    ready = log.rfind("database system is ready to accept connections")
+    return executed(records), len(from_log(log[ready:] if ready >= 0 else log))
+
+
+def check(app: str, capture: Path) -> int:
+    from compat import wire
+    _, records = wire.read(capture / f"{app}.wire.jsonl.gz")
+    sent, logged = transparency(records, (capture / f"{app}.log").read_text(errors="replace"))
+    print(f"{app}: the server ran {sent} queries by the wire recording, and logged {logged} statements")
+    return 0 if sent == logged else 1
+
+
+_HEADER = re.compile(r"^-- Captured from (\S+) \S+ (\S+) against")
+_COUNT = re.compile(r"^-- (\d+) statements captured")
+
+
+def apps_file(corpus: Path) -> dict:
+    """corpus/apps.json: each captured application's name, version, size and
+    share of the logged statements, most statements first, with the sentences
+    the method page shows. The site renders it and computes nothing."""
+    from compat import apps
+    rows = []
+    for path in sorted((Path(corpus) / "apps").glob("*.sql")):
+        head = path.read_text(errors="replace").splitlines()[:2]
+        m, n = _HEADER.match(head[0]), _COUNT.match(head[1]) if len(head) > 1 else None
+        if not m or not n:
+            raise SystemExit(f"{path}: no capture header")
+        app = m.group(1)
+        if app not in apps.NAMES:
+            raise SystemExit(f"{path}: {app} has no display name: add it to compat/apps.py")
+        rows.append({"id": app, "name": apps.NAMES[app], "version": m.group(2), "what": apps.WHAT[app],
+                     "statements": int(n.group(1))})
+    total = sum(r["statements"] for r in rows)
+    rows.sort(key=lambda r: -r["statements"])
+    for r in rows:
+        r["share"] = f"{100 * r['statements'] / total:.1f}%" if total else "0.0%"
+    return {"apps": rows, "names": apps.phrase([r["name"] for r in rows]),
+            "weights_note": f"Each of the {len(rows)} test applications counts once in the feature weights, "
+                            "however many statements it sent."}
+
+
 def capture_file(app: str, version: str, log_path: Path, corpus: Path) -> None:
     """Write corpus/apps/<app>.sql (each statement shape once, in order) and
     corpus/apps/<app>.refs.json (member counts over the full traffic)."""
     from compat.inventory import keys, load
     stmts = from_log(Path(log_path).read_text(errors="replace"))
+    recording = Path(log_path).parent / f"{app}.wire.jsonl.gz"
+    if recording.exists():  # the recorder started before the version was known
+        from compat import wire
+        wire.stamp(recording, version=version)
     inv = keys(load(Path("/lattices")))
     out = corpus / "apps"
     out.mkdir(parents=True, exist_ok=True)
@@ -128,11 +228,14 @@ def main(argv) -> int:
     if argv and argv[0] == "file":   # oracle weights file APP VERSION LOG
         capture_file(argv[1], argv[2], Path(argv[3]), corpus)
         return 0
+    if argv and argv[0] == "check":  # oracle weights check APP
+        return check(argv[1], corpus / ".capture")
     inv = keys(load(Path("/lattices")))
     per_app = [json.loads(p.read_text()) for p in sorted((corpus / "apps").glob("*.refs.json"))]
     w = weights_from_counts(per_app, inv)
     files = per_app
     (corpus / "weights.json").write_text(json.dumps(dict(sorted(w.items())), indent=0) + "\n")
+    (corpus / "apps.json").write_text(json.dumps(apps_file(corpus), indent=1) + "\n")
     used = len({ref for c in per_app for ref in c})
     print(f"weights: {used} of {len(w)} members used by {len(files)} applications")
     return 0

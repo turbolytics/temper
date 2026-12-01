@@ -18,6 +18,16 @@ DOC_FILES = ("func.sgml", "queries.sgml", "dml.sgml", "ddl.sgml", "datatype.sgml
              "json.sgml", "textsearch.sgml", "rangetypes.sgml", "arrays.sgml", "rowtypes.sgml")
 
 
+# How a statement is replayed. Every corpus statement is replayed as SQL
+# text today; a protocol replay of wire recordings will be a second type.
+TEXT = "text"
+
+
+def replay_type(line: dict) -> str:
+    """A ledger line's replay type. Lines written before method 1.2 have none: they are text."""
+    return line.get("replay") or TEXT
+
+
 @dataclass
 class Stmt:
     file: str
@@ -26,6 +36,7 @@ class Stmt:
     # For COPY ... FROM STDIN: the rows to send, inline, or a file under /pg.
     copy_data: str | None = None
     copy_file: str | None = None
+    replay: str = TEXT
 
 
 @dataclass
@@ -38,6 +49,7 @@ class CorpusFile:
     # Regression files share one database, in schedule order, as pg_regress
     # runs them; doc and app files each get a fresh one.
     shared_db: bool = False
+    replay: str = TEXT
 
 
 _META_LINE = re.compile(r"^\s*\\")
@@ -179,7 +191,7 @@ def _emit(f: CorpusFile, sql: str, line: int, files: dict, lines: list, i: int) 
     sql = strip_comments(sql)
     if not sql:
         return i
-    stmt = Stmt(f.name, line, sql)
+    stmt = Stmt(f.name, line, sql, replay=f.replay)
     cv = _COPY_VAR.match(sql)
     if cv and cv.group(2) in files:
         stmt.sql = f"COPY {cv.group(1)} FROM STDIN{cv.group(3)}".rstrip()
@@ -252,7 +264,7 @@ def docs(pg: Path) -> list:
             for sql in _split(_unsgml(m.group(1))):
                 sql = strip_comments(sql)
                 if sql and _parses(sql):
-                    f.statements.append(Stmt(f.name, line, sql))
+                    f.statements.append(Stmt(f.name, line, sql, replay=f.replay))
                 else:
                     f.skipped_unparsed += 1
         # func.sgml's tables: an example expression and the value it returns.
@@ -261,7 +273,7 @@ def docs(pg: Path) -> list:
             sql = f"SELECT {expr}"
             line = body.count("\n", 0, m.start()) + 1
             if _parses(sql):
-                f.statements.append(Stmt(f.name, line, sql))
+                f.statements.append(Stmt(f.name, line, sql, replay=f.replay))
             else:
                 f.skipped_unparsed += 1
         out.append(f)
