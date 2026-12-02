@@ -105,7 +105,7 @@ services:
       - ${COMPAT_LEDGER:-ledger}:/ledger
       - ./METHOD:/METHOD:ro      # buckets.json records the method version
       - ./compose.yml:/compose.yml:ro   # report.json records the pinned images
-    environment: {PGPASSWORD: postgres}
+    environment: {PGPASSWORD: postgres, TEMPER_COMMIT: "${TEMPER_COMMIT:-unknown}"}
     depends_on:
       reference: {condition: service_healthy}
       reference_a2: {condition: service_healthy}

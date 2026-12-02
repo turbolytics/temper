@@ -225,10 +225,13 @@ def test_check_keeps_finished_checks_when_one_raises(tmp_path, monkeypatch):
         return ROOT
 
     monkeypatch.setattr(alone, "run_alone", run)
+    before = path.read_bytes()
     with pytest.raises(RuntimeError):
         alone.check("s", files, tmp_path)
-    saved = [json.loads(l) for l in path.read_text().splitlines()]
-    assert "isolated" in saved[0] and "isolated" not in saved[1]
+    # Part A keeps finished checks in its shard file; the ledger waits for part B.
+    header, done = alone.read_shard(alone.shard_path(tmp_path, "s", 1, 0))
+    assert list(done) == [0]
+    assert path.read_bytes() == before
 
 
 # --- A knock-on needs a cause: something it depends on diverged earlier ---

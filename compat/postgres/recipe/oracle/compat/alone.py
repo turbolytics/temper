@@ -35,7 +35,6 @@ from compat.tag import ordered
 CHECKED = ("differs", "documented")
 BATCH = 500
 RESET_TRIES = 3  # transient errors (YugabyteDB's "expired transaction") retried before giving up
-SAVE_EVERY = 50  # checks between ledger saves, so a failure keeps the finished ones
 
 
 INFRASTRUCTURE = ("insufficient disk", "no space left on device")
@@ -714,47 +713,116 @@ def run_shard(subject: str, files: list, ledger: Path, shard: int, of: int, run:
     return EXIT_MORE if left else EXIT_DONE
 
 
-def check(subject: str, files: list, ledger: Path, timeout_ms: int = 30000) -> None:
-    """Run every difference in the ledger alone and rewrite the ledger."""
-    path = Path(ledger) / subject / "outcomes.jsonl"
-    lines = [json.loads(l) for l in path.read_text().splitlines()]
+def _settle(i: int, rec: dict, lines: list, idx: list, pos: dict, memo: dict, subject: str, stmts: list,
+            timeout_ms: int) -> None:
+    """Give line i its isolated result. A knock-on needs a cause: an earlier
+    statement it depends on that diverged. Without one it is a root."""
+    line = lines[i]
+    if rec["result"] == "knock_on":
+        def prove(table):
+            return _culprit(subject, table, idx, lines, stmts, timeout_ms, memo)
+        cause = _cause(i, rec, idx, pos, lines, prove)
+        if cause:
+            j, via = cause
+            if lines[j]["outcome"] not in DIVERGED:
+                _count_write(lines[j], via[0])
+            _blame(line, _ref(j, lines), via)
+        else:
+            rec.update(result="root", why="matches when run alone, but nothing it depends on "
+                                          "diverged, so the difference is its own")
+    line["isolated"] = rec
+
+
+def _agree(raws: list) -> dict:
+    """One isolated record from each run's raw record: the verdict when the
+    runs agree, unverified when they don't. Every raw record is kept."""
+    first = raws[0]
+    rec = dict(first)
+    if any(r["result"] != first["result"] for r in raws[1:]):
+        rec = {"setup": first.get("setup", 0), "copied": first.get("copied", []), "result": "unverified",
+               "why": "the runs decided differently: " + ", ".join(r["result"] for r in raws),
+               "code": "runs_disagree"}
+    rec["runs"] = raws
+    return rec
+
+
+def _verdicts(subject: str, ledger: Path, runs: int, sha: str) -> dict:
+    """{(run, line index): raw record} from every shard file, refusing shard
+    files written for another pass 1 or two shard counts in one run."""
+    out = {}
+    for run in range(1, runs + 1):
+        counts = {}
+        for path in sorted((Path(ledger) / subject / "isolate").glob(f"run-{run}.shard-*.jsonl")):
+            header, done = read_shard(path)
+            if header is None or header.get("pass1_sha256") != sha:
+                raise SystemExit(f"{path} was written for another pass 1: rerun part A for run {run}")
+            counts.setdefault(header["of"], []).append(path.name)
+            for i, rec in done.items():
+                out[(run, i)] = rec
+        if len(counts) > 1:
+            raise SystemExit(f"run {run} has shard files for two shard counts ({sorted(counts)}): "
+                             f"remove the run's shard files and rerun part A")
+    return out
+
+
+def merge(subject: str, files: list, ledger: Path, runs: int, timeout_ms: int = 30000) -> dict:
+    """Part B: walk pass 1's ledger in order, settle each candidate from the
+    runs' raw verdicts, and write the ledger once. Returns counts by result."""
+    from compat import provenance
+    d = Path(ledger) / subject
+    src = pass1(ledger, subject)
+    raw = src.read_bytes()
+    sha = hashlib.sha256(raw).hexdigest()
+    replayed = provenance.last(ledger, subject, "replay")
+    if replayed and replayed["sha256"] != sha:
+        raise SystemExit(f"{src} changed after the replay stage wrote it at {replayed['at']}: rerun the replay")
+    lines = [json.loads(l) for l in raw.decode().splitlines()]
     stmts, shared = _prepare(files, lines)
+    found = _verdicts(subject, ledger, runs, sha)
+    cands = candidates(lines)
+    for run in range(1, runs + 1):
+        for i in cands:
+            if (run, i) not in found:
+                L = lines[i]
+                raise SystemExit(f"run {run} has no verdict for line {i} ({L['file']}:{L['line']}): "
+                                 f"finish run {run}'s shards first")
+    kept = d / "outcomes.pass1.jsonl"
+    if not kept.exists():
+        tmp = kept.with_suffix(".tmp")
+        tmp.write_bytes(raw)
+        tmp.replace(kept)
     index = _index(lines)
     pos = {}
     for k, L in enumerate(lines):
         pos.setdefault((L["file"], L["line"]), []).append(k)
-    memo = {}  # (write, table) -> does the table differ after it
+    memo = {}
+    counts = {}
+    for i in cands:
+        rec = _agree([found[(run, i)] for run in range(1, runs + 1)])
+        _settle(i, rec, lines, _setup_indices(i, lines, shared, index), pos, memo, subject, stmts, timeout_ms)
+        counts[rec["result"]] = counts.get(rec["result"], 0) + 1
+    out = d / "outcomes.jsonl"
+    tmp = out.with_suffix(".tmp")
+    tmp.write_text("".join(json.dumps(l) + "\n" for l in lines))
+    tmp.replace(out)
+    provenance.record(ledger, subject, "isolate")
+    return counts
 
-    def save():
-        tmp = path.with_suffix(".tmp")
-        tmp.write_text("".join(json.dumps(l) + "\n" for l in lines))
-        tmp.replace(path)
 
-    done = 0
-    try:
-        for i, line in enumerate(lines):
-            # A line already checked keeps its result, so a stopped run resumes.
-            if line["outcome"] not in CHECKED or "isolated" in line:
-                continue
-            rec, idx = _isolate(subject, i, lines, stmts, shared, index, timeout_ms)
-            if rec["result"] == "knock_on":
-                def prove(table, idx=idx):
-                    return _culprit(subject, table, idx, lines, stmts, timeout_ms, memo)
-                cause = _cause(i, rec, idx, pos, lines, prove)
-                if cause:
-                    j, via = cause
-                    if lines[j]["outcome"] not in DIVERGED:
-                        _count_write(lines[j], via[0])
-                    _blame(line, _ref(j, lines), via)
-                else:
-                    rec.update(result="root", why="matches when run alone, but nothing it depends on "
-                                                  "diverged, so the difference is its own")
-            line["isolated"] = rec
-            done += 1
-            if done % SAVE_EVERY == 0:
-                save()
-    finally:
-        save()
+def clear(ledger: Path, subject: str) -> None:
+    """Remove the last pass 2's files. A new pass 1 calls it, so part A never
+    reads a pass 1 that no longer exists."""
+    import shutil
+    d = Path(ledger) / subject
+    (d / "outcomes.pass1.jsonl").unlink(missing_ok=True)
+    shutil.rmtree(d / "isolate", ignore_errors=True)
+
+
+def check(subject: str, files: list, ledger: Path, timeout_ms: int = 30000, runs: int = 1) -> None:
+    """Pass 2 in one process: part A as one shard for each run, then part B."""
+    for run in range(1, runs + 1):
+        isolate_shard(subject, files, ledger, 0, 1, run, timeout_ms=timeout_ms)
+    merge(subject, files, ledger, runs, timeout_ms)
 
 
 def _shard_main(args, files) -> int:
@@ -785,11 +853,18 @@ def main(argv) -> int:
     ap.add_argument("--shard", help="K/N: this shard's number K, counted from 0, of N")
     ap.add_argument("--run", type=int, default=1)
     ap.add_argument("--limit", type=int, default=None, help="stop after this many checks")
+    ap.add_argument("--merge", action="store_true", help="part B: settle the shards' verdicts into the ledger")
+    ap.add_argument("--runs", type=int, default=1, help="how many runs part B requires")
     args = ap.parse_args(argv)
+    if args.shard and args.merge:
+        raise SystemExit("--shard and --merge are separate steps: run the shards, then merge")
     if args.shard:
         return _shard_main(args, load(Path("/pg"), Path("/corpus")))
     subject, ledger = args.subject, args.ledger
-    check(subject, load(Path("/pg"), Path("/corpus")), ledger)
+    if args.merge:
+        merge(subject, load(Path("/pg"), Path("/corpus")), ledger, args.runs)
+    else:
+        check(subject, load(Path("/pg"), Path("/corpus")), ledger, runs=args.runs)
     counts = {}
     for l in (ledger / subject / "outcomes.jsonl").read_text().splitlines():
         r = json.loads(l).get("isolated", {}).get("result")
