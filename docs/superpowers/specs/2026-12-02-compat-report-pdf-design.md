@@ -1,6 +1,6 @@
 # The compatibility report PDF, rendered by temper from page.json
 
-Status: draft for approval, 2026-12-02.
+Status: approved 2026-12-02.
 
 ## Why
 
@@ -85,6 +85,13 @@ Computed by `oracle page`, shown by both the site and the PDF:
 - `tracker`: confirmed issues with a tracker link (`review.yml`
   `buckets.<id>.issue`) and without one, counted separately for the product's
   own issues.
+- `expected`: a new `review.yml` key, `expected: {<bucket id>: <reason>}`, for
+  differences that come from the product's setup rather than its behavior
+  (preinstalled extensions, its own catalog objects, storage without TOAST).
+  Each expected issue carries its reason, counts under `causes.expected`, and
+  is listed under Expected differences instead of among the product's own.
+  This is option A from 2026-12-02: marked per report, with no method change.
+  Rules that cite the vendor's docs (documented.yml) remain the long-term fix.
 
 ### The renderer
 
