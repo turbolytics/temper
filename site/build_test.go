@@ -14,7 +14,7 @@ import (
 	"github.com/turbolytics/temper/findings"
 )
 
-var pages = []string{"index.html", "findings/index.html", "tutorial/index.html", "case-studies/index.html", "case-studies/feldera/index.html", "contact/index.html",
+var pages = []string{"index.html", "findings/index.html", "tutorial/index.html", "case-studies/index.html", "case-studies/feldera/index.html", "contact/index.html", "capabilities/index.html",
 	"compatibility/index.html", "compatibility/method/index.html", "compatibility/postgres-17/index.html"}
 
 // build builds the real repository into a temp directory.
@@ -477,7 +477,7 @@ func TestContactOnEveryPage(t *testing.T) {
 	temper.Covers(t, "site.contact")
 	out := build(t, false)
 	rel := map[string]string{"index.html": "./", "findings/index.html": "../", "tutorial/index.html": "../",
-		"case-studies/index.html": "../", "case-studies/feldera/index.html": "../../", "contact/index.html": "../",
+		"case-studies/index.html": "../", "case-studies/feldera/index.html": "../../", "contact/index.html": "../", "capabilities/index.html": "../",
 		"compatibility/index.html": "../", "compatibility/method/index.html": "../../", "compatibility/postgres-17/index.html": "../../"}
 	for _, p := range pages {
 		page := read(t, filepath.Join(out, p))
@@ -492,6 +492,40 @@ func TestContactOnEveryPage(t *testing.T) {
 		page := read(t, filepath.Join(out, p))
 		if !strings.Contains(page, "Tell us what your product promises") || !strings.Contains(page, `class="button"`) {
 			t.Errorf("%s has no call to action", p)
+		}
+	}
+}
+
+// The Capabilities page leads with the value to a vendor, names the three
+// kinds of test we run, defines an onboarding journey, and links to the
+// Contact page. Every page links to it from the header.
+func TestCapabilitiesPage(t *testing.T) {
+	temper.Covers(t, "site.capabilities")
+	out := build(t, false)
+	page := read(t, filepath.Join(out, "capabilities", "index.html"))
+	for _, want := range []string{
+		"not in your issue tracker", "break into new markets",
+		"<h3>Compatibility tests</h3>", "<h3>Correctness tests</h3>", "<h3>Onboarding journey tests</h3>",
+		"An onboarding journey is", "What a journey looks like", "What you get",
+		`data-ph="capabilities-call" href="../contact/"`, `href="../compatibility/"`, `href="../findings/"`,
+	} {
+		if !strings.Contains(page, want) {
+			t.Errorf("capabilities page lacks %q", want)
+		}
+	}
+	if n := strings.Count(page, `<article class="study">`); n != 3 {
+		t.Errorf("capabilities page lists %d kinds of test, want 3", n)
+	}
+	if lead, first := strings.Index(page, "not in your issue tracker"), strings.Index(page, "<h3>"); lead < 0 || lead > first {
+		t.Errorf("the capabilities page does not lead with the value before the kinds of test")
+	}
+	for _, p := range []string{"index.html", "findings/index.html", "contact/index.html", "compatibility/method/index.html"} {
+		rel := strings.Repeat("../", strings.Count(p, "/"))
+		if rel == "" {
+			rel = "./"
+		}
+		if !strings.Contains(read(t, filepath.Join(out, p)), `<a href="`+rel+`capabilities/">Capabilities</a>`) {
+			t.Errorf("%s has no Capabilities link in the header", p)
 		}
 	}
 }

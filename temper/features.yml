@@ -56,6 +56,9 @@ features:
   - id: site.contact
     description: Builds the Contact page, three offers (compatibility report, correctness report and vendor evaluation) with a call link, an email and what to send us, and points every contact link on the site to it so no visitor leaves the site to reach us.
     requires: [unit]
+  - id: site.capabilities
+    description: "Builds the Capabilities page, linked from the header and footer of every page. It leads with the value to a vendor (a new user's first experience is in the product, not in the issue tracker), then says what we run: compatibility tests, correctness tests and onboarding journey tests. It defines an onboarding journey, gives example journeys, says what a customer gets, and links to the Contact page."
+    requires: [unit]
   - id: site.compatibility_reports
     description: Features compatibility reports on the home page and leads the Contact page with them. The home page says what a report tests and links to the Contact page, which says what a report delivers (a co-branded hosted matrix, a PDF, a badge and reruns on every release) and that it stays independent.
     requires: [unit]

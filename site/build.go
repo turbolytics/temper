@@ -209,6 +209,8 @@ func Build(opts Options) error {
 			"A seven-step tutorial that designs Temper itself with Temper: levels, features, invariants, complete lists of cases, tests and the matrix."},
 		{"case-studies/index.html", "case-studies.html", "Case Studies · Temper by Turbolytics", "../", "case-studies/",
 			"Audits of open-source systems against their own documented guarantees, written up with each project's approval."},
+		{"capabilities/index.html", "capabilities.html", "Capabilities · Temper by Turbolytics", "../", "capabilities/",
+			"Compatibility tests, correctness tests and onboarding journey tests for data systems. We find what breaks for a new user before the user does."},
 		{"contact/index.html", "contact.html", "Contact · Temper by Turbolytics", "../", "contact/",
 			"Compatibility reports, correctness reports and vendor evaluations from Turbolytics. Book a call or email us."},
 		{"compatibility/index.html", "compatibility.html", "Postgres compatibility reports · Temper by Turbolytics", "../", "compatibility/",
