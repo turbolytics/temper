@@ -189,6 +189,7 @@ type pageIssue struct {
 	Repro           string   `json:"repro"`
 	Issue           string   `json:"issue"`
 	Inherited       string   `json:"inherited"`
+	InheritedFrom   string   `json:"inherited_from"` // "PostgreSQL 15.12": oracle inherit found the base release fails the same way
 	Impact          string   `json:"impact"`
 }
 

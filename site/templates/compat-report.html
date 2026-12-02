@@ -40,7 +40,7 @@
 {{if not .Confirmed}}<p class="none">No finding is confirmed yet.</p>{{else}}
 <div class="inv-wrap"><table class="inv">
 <tr><th>Feature</th><th>Kind</th><th>Outcome</th><th>What happens</th><th>PostgreSQL</th><th>{{.Name}}</th><th>Stmts</th><th>Seen in</th></tr>
-{{range .Findings}}{{range .Issues}}<tr id="{{.Anchor}}"><td><code>{{.FeatureName}}</code></td><td>{{.Kind}}</td><td>{{.OutcomeLabel}}</td><td>{{.What}}{{if .Issue}} · <a href="{{.Issue}}">issue</a>{{end}}{{if .Inherited}} · <a href="{{.Inherited}}">upstream</a>{{end}}</td><td><code>{{.PostgresShort}}</code></td><td><code>{{.ProductShort}}</code></td><td class="num">{{commas .Statements}}</td><td>{{join .Columns ", "}}</td></tr>
+{{range .Findings}}{{range .Issues}}<tr id="{{.Anchor}}"><td><code>{{.FeatureName}}</code></td><td>{{.Kind}}</td><td>{{.OutcomeLabel}}</td><td>{{.What}}{{if .Issue}} · <a href="{{.Issue}}">issue</a>{{end}}{{if .Inherited}} · <a href="{{.Inherited}}">upstream</a>{{end}}{{if .InheritedFrom}} · inherited from {{.InheritedFrom}}{{end}}</td><td><code>{{.PostgresShort}}</code></td><td><code>{{.ProductShort}}</code></td><td class="num">{{commas .Statements}}</td><td>{{join .Columns ", "}}</td></tr>
 {{end}}{{end}}</table></div>
 {{end}}
 </section>
@@ -55,7 +55,7 @@
 {{if .Documented}}<ul>{{range .Documented}}<li><code>{{.FeatureName}}</code>: {{.What}}</li>{{end}}</ul>{{end}}</details>
 <details><summary>Inherited · {{len .Inherited}}</summary>
 <p>Findings whose fix belongs in a dependency. They stay in the list above, because users of {{.Name}} still hit them.</p>
-{{if .Inherited}}<ul>{{range .Inherited}}<li><code>{{.FeatureName}}</code>: <a href="{{.Inherited}}">{{.Inherited}}</a></li>{{end}}</ul>{{end}}</details>
+{{if .Inherited}}<ul>{{range .Inherited}}<li><code>{{.FeatureName}}</code>: {{if .Inherited}}<a href="{{.Inherited}}">{{.Inherited}}</a>{{else}}{{.InheritedFrom}}{{end}}</li>{{end}}</ul>{{end}}</details>
 <details><summary>Not counted</summary>
 <p>Statements and findings set aside as expected, with how many of each.</p>
 <table class="statuses">

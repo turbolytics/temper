@@ -3,7 +3,7 @@
 TEMPER  := go run ./cmd/temper
 EXAMPLE := examples/inventory
 
-.PHONY: test evidence matrix check-matrix example example-matrix compat-postgres check-compat-postgres confirm-compat-postgres publish-compat-report correctness-clickhouse check-correctness-clickhouse site serve-site refresh-projects findings-check og-image
+.PHONY: test evidence matrix check-matrix example example-matrix compat-postgres check-compat-postgres confirm-compat-postgres inherit-compat-postgres publish-compat-report correctness-clickhouse check-correctness-clickhouse site serve-site refresh-projects findings-check og-image
 
 test:
 	go vet ./...
@@ -63,7 +63,8 @@ ROUNDS ?= 10
 CONFIRM := COMPAT_LEDGER=$(abspath $(RESULTS))/postgres/ledger docker compose -p compat-confirm -f $(COMPAT)/compose.yml
 confirm-compat-postgres:
 	@test -n "$(RESULTS)" -a -n "$(SUBJECT)" || { echo "set SUBJECT and RESULTS"; exit 2; }
-	set -e; svc=$$($(CONFIRM) run --rm --no-deps oracle subjects --services $(SUBJECT)); \
+	$(CONFIRM) build oracle
+	set -e; svc=$$($(CONFIRM) run --rm --no-deps -T oracle subjects --services $(SUBJECT) | tail -1); \
 	done_rounds() { $(CONFIRM) run --rm --no-deps -v $(abspath $(RESULTS))/postgres:/results oracle confirm $(SUBJECT) --complete; }; \
 	while [ "$$(done_rounds)" -lt $(ROUNDS) ]; do \
 		$(CONFIRM) up -d --wait --force-recreate --renew-anon-volumes $$svc; \
@@ -71,6 +72,19 @@ confirm-compat-postgres:
 		$(CONFIRM) down --volumes; \
 	done; \
 	$(CONFIRM) run --rm --no-deps -v $(abspath $(RESULTS))/postgres:/results oracle confirm $(SUBJECT) --tally /results/reports/$(SUBJECT)
+
+# Which of a product's issue groups it inherits from its base PostgreSQL
+# release: each group's statement, alone, on the stock release. Writes
+# inherit.json beside buckets.json. Run make compat-postgres first.
+#   make inherit-compat-postgres SUBJECT=yugabyte.release RESULTS=../compat-results
+INHERIT := COMPAT_LEDGER=$(abspath $(RESULTS))/postgres/ledger docker compose -p compat-inherit -f $(COMPAT)/compose.yml
+inherit-compat-postgres:
+	@test -n "$(RESULTS)" -a -n "$(SUBJECT)" || { echo "set SUBJECT and RESULTS"; exit 2; }
+	$(INHERIT) build oracle
+	set -e; svc=$$($(INHERIT) run --rm --no-deps -T oracle subjects --base-services $(SUBJECT) | tail -1); \
+	$(INHERIT) up -d --wait --force-recreate --renew-anon-volumes $$svc; \
+	status=0; $(INHERIT) run --rm --no-deps -v $(abspath $(RESULTS))/postgres:/results oracle inherit $(SUBJECT) /results/reports/$(SUBJECT) || status=$$?; \
+	$(INHERIT) down --volumes; exit $$status
 
 # Publish one product's report: its review.yml must say status: published.
 # Withheld findings stay out of every file. Commit the snapshot in a PR.

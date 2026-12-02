@@ -1,6 +1,6 @@
-rank,id,type,outcome,feature,statements,test_suite_statements,confirmed,issue,inherited
-1,aaaa000001,crash,Outages,sql.function/boom,3,1,Confirmed 10/10,,
-2,aaaa000002,silent,Wrong or lost data,sql.function/sum,9,1,Confirmed 10/10,https://github.com/example/acmedb/issues/2,
-4,aaaa000004,wrong_error,App errors,sql.operator//,4,0,Confirmed 10/10,,https://github.com/example/upstream/issues/1
-5,aaaa000005,type,App errors,sql.type/text,6,0,"Intermittent, 6/10",,
-6,aaaa000006,refused,Migration blockers,sql.command/LISTEN,1,0,Didn't reproduce alone,,
+rank,id,type,outcome,feature,statements,test_suite_statements,confirmed,issue,inherited,inherited_from
+1,aaaa000001,crash,Outages,sql.function/boom,3,1,Confirmed 10/10,,,
+2,aaaa000002,silent,Wrong or lost data,sql.function/sum,9,1,Confirmed 10/10,https://github.com/example/acmedb/issues/2,,PostgreSQL 15.12
+4,aaaa000004,wrong_error,App errors,sql.operator//,4,0,Confirmed 10/10,,https://github.com/example/upstream/issues/1,
+5,aaaa000005,type,App errors,sql.type/text,6,0,"Intermittent, 6/10",,,
+6,aaaa000006,refused,Migration blockers,sql.command/LISTEN,1,0,Didn't reproduce alone,,,
