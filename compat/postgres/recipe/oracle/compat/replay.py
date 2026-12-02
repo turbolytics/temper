@@ -475,6 +475,7 @@ class _Db:
         self.graph = Diverged()
         self.path = ["public"]
         self.temps = set()
+        self.views = {}  # plain view -> the relations it reads
 
     def new_session(self):
         # Each file opens a new session: its search path and temporary
@@ -482,12 +483,29 @@ class _Db:
         self.path = ["public"]
         self.temps = set()
         self.graph.map = {k: v for k, v in self.graph.map.items() if not k.startswith("pg_temp.")}
+        self.views = {k: v for k, v in self.views.items() if not k.startswith("pg_temp.")}
+
+
+def _through_views(writes: set, views: dict) -> set:
+    """A write through a view also writes the relations under it, through
+    nested views too. A view that reads itself stops the walk."""
+    out, todo = set(), list(writes)
+    while todo:
+        n = todo.pop()
+        if n not in out:
+            out.add(n)
+            todo.extend(views.get(n, ()))
+    return out
 
 
 def _record(line: dict, acc, state: _Db) -> None:
     """Add the statement's reads and writes to its ledger line, name a
     candidate root for a difference that touches a diverged object, and
     update the graph."""
+    for n in acc.drops:
+        state.views.pop(n, None)
+    state.views.update(acc.views)
+    acc.writes = _through_views(acc.writes, state.views)
     line["reads"], line["writes"] = sorted(acc.reads), sorted(acc.writes)
     line["creates"], line["uses"] = sorted(acc.creates), sorted(acc.uses)
     line["session"], line["txn"] = acc.session, list(acc.txn) if acc.txn else None

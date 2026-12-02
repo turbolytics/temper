@@ -10,6 +10,8 @@ import hashlib
 import json
 import re
 
+import pglast
+
 from compat.replay import REFUSED
 
 SEVERITY = {"crash": 5, "silent": 4, "wrong_error": 3, "type": 2, "refused": 1}
@@ -83,6 +85,31 @@ def signature(line: dict, k: str) -> str:
     return "rows differ"
 
 
+CATALOG_SCHEMAS = ("pg_catalog", "information_schema")
+
+
+def _is_catalog(name: str) -> bool:
+    schema, _, rel = name.rpartition(".")
+    return schema in CATALOG_SCHEMAS or rel.startswith("pg_")
+
+
+def shape(line: dict) -> str:
+    """The statement's type ("select", "delete", ...), with "/catalog" when
+    every relation it reads is a system catalog; "unparsed" when it doesn't
+    parse. Crashes and silent wrong answers group by it, so a catalog query
+    and a statement that changes data never share a bucket."""
+    try:
+        stmt = pglast.parse_sql(line.get("sql") or "")[0].stmt
+    except Exception:
+        return "unparsed"
+    name = type(stmt).__name__
+    out = (name[:-4] if name.endswith("Stmt") else name).lower()
+    reads = [r for r in line.get("reads") or () if ":" not in r]
+    if reads and all(_is_catalog(r) for r in reads):
+        out += "/catalog"
+    return out
+
+
 def _specificity(ref: str):
     group = ref.split("/", 1)[0]
     return (SPECIFIC.index(group) if group in SPECIFIC else len(SPECIFIC), ref)
@@ -140,10 +167,13 @@ def build(lines: list, passed: set, failed: set, weights: dict) -> list:
         feat = feature(line, passed)
         sig = signature(line, k)
         documented = line.get("outcome") == "documented"
-        key = (k, documented, feat if k in BY_FEATURE else "", sig)
+        # A line the isolated check couldn't verify never shares a bucket with a root.
+        unverified = (line.get("isolated") or {}).get("result") == "unverified"
+        shp = shape(line) if k in BY_FEATURE else ""
+        key = (k, documented, feat if k in BY_FEATURE else "", shp, sig, unverified)
         groups.setdefault(key, []).append((feat, line, pos))
     out = []
-    for (k, documented, _, sig), pairs in groups.items():
+    for (k, documented, _, shp, sig, unverified), pairs in groups.items():
         # Input order must not matter: members sort by location.
         pairs = sorted(pairs, key=lambda p: (str(p[1].get("file")), p[1].get("line") or 0, p[1].get("sql") or "", p[2]))
         members = [m for _, m, _ in pairs]
@@ -161,13 +191,17 @@ def build(lines: list, passed: set, failed: set, weights: dict) -> list:
             "score": SEVERITY[k] * imp, "severity": SEVERITY[k], "impact": imp, "type": k,
             "documented": documented, "feature": feat, "features": features,
             "scored": any(scored(f, failed) for f in features), "signature": sig,
-            "members": len(members),
+            "unverified": unverified, "members": len(members),
+            **({"shape": shp} if k in BY_FEATURE else {}),
             "app_members": sum(1 for m in members if str(m.get("file", "")).startswith("app:")),
             "representative": {"file": rep.get("file"), "line": rep.get("line"), "sql": rep.get("sql"),
                                "n": positions[r], **_answers(rep, k)},
             "positions": positions,
             "locations": [f"{m.get('file')}:{m.get('line')}" for m in members],
-            "_key": "\x1f".join([k, str(documented), feat if k in BY_FEATURE else "", sig]),
+            # A bucket without unverified lines keeps the id it had before they grouped apart.
+            "_key": "\x1f".join([k, str(documented), feat if k in BY_FEATURE else ""]
+                                 + ([shp] if k in BY_FEATURE else []) + [sig])
+                    + ("\x1funverified" if unverified else ""),
         })
     out.sort(key=lambda b: (-b["score"], -b["app_members"], -b["members"], b["_key"]))
     for rank, b in enumerate(out, 1):

@@ -495,3 +495,45 @@ def test_review_yml_accepts_expected_and_checks_its_ids(tmp_path):
     edit(src / "review.yml", "corrections: []", "corrections: []\nexpected:\n  nope000000: setup")
     with pytest.raises(SystemExit, match="nope000000"):
         page.publish(src, tmp_path / "out")
+
+
+def _mark_unverified(bid):
+    def change(report, buckets, confirm, review):
+        next(b for b in buckets if b["id"] == bid)["unverified"] = True
+    return change
+
+
+def test_unverified_buckets_are_listed_apart():
+    p = page_for("acmedb.release", _mark_unverified("aaaa000001"))
+    assert [i["anchor"] for i in p["unverified"]] == ["aaaa000001"]
+    assert "aaaa000001" not in listed(p)
+    assert all(i["anchor"] != "aaaa000001" for i in p["intermittent"])
+    assert p["unverified"][0]["confirmation"] == "Couldn't isolate"
+
+
+def test_no_unverified_buckets_is_an_empty_list():
+    assert page_for("acmedb.release")["unverified"] == []
+
+
+def test_publish_strips_withheld_unverified(tmp_path):
+    def change(src):
+        path = src / "buckets.json"
+        data = json.loads(path.read_text())
+        next(b for b in data["buckets"] if b["id"] == "aaaa000003")["unverified"] = True
+        path.write_text(json.dumps(data))
+    dst = published(tmp_path, change)
+    p = json.loads((dst / "page.json").read_text())
+    assert p["unverified"] == []
+    for leak in ("aaaa000003", "hidden-sql"):
+        assert leak not in (dst / "page.json").read_text()
+
+
+def test_findings_csv_labels_unverified_like_the_page(tmp_path):
+    def change(src):
+        path = src / "buckets.json"
+        data = json.loads(path.read_text())
+        next(b for b in data["buckets"] if b["id"] == "aaaa000001")["unverified"] = True
+        path.write_text(json.dumps(data))
+    dst = published(tmp_path, change)
+    row = next(r for r in (dst / "findings.csv").read_text().splitlines() if ",aaaa000001," in r)
+    assert "Couldn't isolate" in row

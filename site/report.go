@@ -104,6 +104,7 @@ type pageData struct {
 		Issues []pageIssue `json:"issues"`
 	} `json:"findings"`
 	Intermittent []pageIssue `json:"intermittent"`
+	Unverified   []pageIssue `json:"unverified"`
 	Documented   []pageIssue `json:"documented"`
 	Inherited    []pageIssue `json:"inherited"`
 	NotCounted   []struct {

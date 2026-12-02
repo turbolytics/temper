@@ -19,6 +19,7 @@ from compat import risk
 PAGE_VERSION = 2
 SHORT = 120  # the longest answer the findings table shows on its one line
 CONFIRM_RUNS = 10  # rounds on fresh servers a confirmation takes
+UNVERIFIED = "Couldn't isolate"
 _OUTCOME_LABEL = {key: label for key, label, _, _ in risk.OUTCOMES}
 
 
@@ -34,6 +35,12 @@ def confirmation(entry: dict | None) -> tuple:
     if k == 0:
         return "Didn't reproduce alone", False
     return f"Intermittent, {k}/{n}", False
+
+
+def label_of(b: dict, confirm: dict) -> tuple:
+    """(label, confirmed) for a bucket: an unverified bucket is never
+    confirmed, since confirmation skips it."""
+    return (UNVERIFIED, False) if b.get("unverified") else confirmation(confirm.get(b["id"]))
 
 
 def _short(text: str) -> str:
@@ -105,7 +112,8 @@ def build_page(report: dict, buckets: list, confirm: dict, review: dict, inherit
     issues, confirmed_ids, state = {}, set(), {}
     for b in buckets:
         b["columns"] = risk.columns(b["locations"], app_ids)
-        label, ok = confirmation(confirm.get(b["id"]))
+        # The isolated check couldn't run these alone, so confirmation skips them.
+        label, ok = label_of(b, confirm)
         issues[b["id"]] = _issue(b, subject, names, label, review, inherit)
         state[b["id"]] = label
         if ok:
@@ -183,6 +191,7 @@ def build_page(report: dict, buckets: list, confirm: dict, review: dict, inherit
                       "issues": [issues[b["id"]] for b in confirmed if risk.outcome(b["type"]) == key]}
                      for key, label, _, _ in risk.OUTCOMES],
         "intermittent": [issues[b["id"]] for b in buckets if state[b["id"]].startswith("Intermittent")],
+        "unverified": [issues[b["id"]] for b in buckets if state[b["id"]] == UNVERIFIED],
         "withheld": [issues[b["id"]] for b in buckets if issues[b["id"]]["withheld"]],
         "documented": [issues[b["id"]] for b in buckets if b.get("documented")],
         "expected": [issues[b["id"]] for b in buckets if issues[b["id"]]["expected"]],
@@ -395,7 +404,7 @@ def publish(src: Path, dst: Path, private: bool = False) -> None:
     for b in sorted(kept, key=lambda b: b["rank"]):
         note = (rv.get("buckets") or {}).get(b["id"]) or {}
         w.writerow([b["rank"], b["id"], b["type"], _OUTCOME_LABEL[risk.outcome(b["type"])], b["feature"], b["members"],
-                    b["app_members"], confirmation(confirm.get(b["id"]))[0], note.get("issue") or "",
+                    b["app_members"], label_of(b, confirm)[0], note.get("issue") or "",
                     (rv.get("inherited") or {}).get(b["id"]) or "",
                     page_issue(page, b["id"]).get("inherited_from", "")])
     files = {"page.json": json.dumps(page, indent=1, sort_keys=True) + "\n", "findings.csv": rows.getvalue(),
@@ -417,7 +426,7 @@ def _write_in_place(dst: Path, files: dict) -> None:
 
 def page_issue(page: dict, bid: str) -> dict:
     """A bucket's issue in page.json, wherever the page lists it."""
-    for i in [i for g in page["findings"] for i in g["issues"]] + page["intermittent"]:
+    for i in [i for g in page["findings"] for i in g["issues"]] + page["intermittent"] + page.get("unverified", []):
         if i["anchor"] == bid:
             return i
     return {}
