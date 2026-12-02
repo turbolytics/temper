@@ -280,10 +280,10 @@ def main(argv) -> int:
         number = int(rest.pop(0)) if rest and rest[0].isdigit() else None
         ledger = Path(rest[0] if rest else "/ledger")
         reports = Path(rest[1] if len(rest) > 1 else f"/results/reports/{subject}")
-        if os.environ.get("POOL") == "0":
+        from compat.pool import Pool, wanted
+        if not wanted(subject):
             n = run_round(subject, ledger, reports, number=number)
         else:
-            from compat.pool import Pool
             with Pool(subject) as pool:
                 n = run_round(subject, ledger, reports, number=number, pool=pool)
         print(json.dumps({"subject": subject, "round": n}))

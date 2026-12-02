@@ -36,6 +36,15 @@ def _drop(subject: str, name: str) -> None:
             pass  # the next pool's creator drops a stale name before using it
 
 
+def wanted(subject: str) -> bool:
+    """Whether a subject's checks use the pool: POOL=0 or POOL=1 when set,
+    else the subject's own setting."""
+    env = os.environ.get("POOL")
+    if env in ("0", "1"):
+        return env == "1"
+    return db.SUBJECTS[subject].pool
+
+
 class Pool:
     def __init__(self, subject: str, size: int = 2, creators: int = 2, create=None):
         self.subject = subject

@@ -38,6 +38,9 @@ class Subject:
     # Side b's tables are mirrored into ClickHouse behind foreign tables
     # (compat/mirror.py), for a product that only runs queries on those.
     mirror: bool = False
+    # Isolated checks take databases from a warm pool (compat/pool.py). Off
+    # for a server whose background creates slow the checks down.
+    pool: bool = True
 
 
 # Doltgres rejects PST8PDT, the zone pg_regress sets. America/Los_Angeles has
@@ -73,6 +76,10 @@ SUBJECTS = {
     "yugabyte.release": Subject(
         "yugabyte_ref_a", "yugabyte_ref_a2", "yugabyte", "cmp_a", "cmp_a2", "cmp_b",
         client_timeout_s=120, port_b=5433,
+        # Measured 2026-12-02: creating databases while a check runs DDL made
+        # 25 checks take 163-363 s instead of 112 s, and concurrent creates
+        # fail with "Keyspace ... already exists".
+        pool=False,
     ),
     # pg_clickhouse only runs a query that reads a foreign table, so side b
     # mirrors each table the corpus creates into ClickHouse. Sides a and a2

@@ -829,9 +829,9 @@ def _shard_main(args, files) -> int:
     k, n = (int(x) for x in args.shard.split("/"))
     if not 0 <= k < n:
         raise SystemExit(f"--shard {args.shard}: K must be at least 0 and less than N")
-    if os.environ.get("POOL") == "0":
+    from compat.pool import Pool, wanted
+    if not wanted(args.subject):
         return run_shard(args.subject, files, args.ledger, k, n, args.run, args.limit)
-    from compat.pool import Pool
     try:
         pool = Pool(args.subject)
     except psycopg.Error as e:

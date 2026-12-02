@@ -80,3 +80,18 @@ def test_run_alone_with_a_pool_matches_without():
         pooled = alone.run_alone(S, setup, target, ["public.t"], pool=p)
     assert plain["error"] is None and pooled["error"] is None
     assert [pooled[s] for s in db.SIDES] == [plain[s] for s in db.SIDES]
+
+
+@pytest.mark.parametrize("subject, env, want", [
+    ("postgres.reference", None, True),
+    ("yugabyte.release", None, False),   # background creates slow its checks down (measured 2026-12-02)
+    ("yugabyte.release", "1", True),
+    ("postgres.reference", "0", False),
+])
+def test_whether_a_subject_uses_the_pool(monkeypatch, subject, env, want):
+    from compat.pool import wanted
+    if env is None:
+        monkeypatch.delenv("POOL", raising=False)
+    else:
+        monkeypatch.setenv("POOL", env)
+    assert wanted(subject) is want
