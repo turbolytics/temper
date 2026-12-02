@@ -101,7 +101,9 @@
      "suite_statements": 1,
      "type": "silent",
      "type_label": "Silent wrong answer",
-     "what": "Silent wrong answer"
+     "what": "Silent wrong answer",
+     "withheld": false,
+     "withheld_why": ""
     }
    ],
    "key": "data",
@@ -145,7 +147,9 @@
      "suite_statements": 0,
      "type": "wrong_error",
      "type_label": "Wrong error",
-     "what": "Wrong error"
+     "what": "Wrong error",
+     "withheld": false,
+     "withheld_why": ""
     }
    ],
    "key": "app",
@@ -446,5 +450,6 @@
    "type": "wrong_error"
   }
  ],
- "version": "0.9"
+ "version": "0.9",
+ "withheld": []
 }

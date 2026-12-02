@@ -99,7 +99,7 @@ def test_an_issue_carries_what_the_page_shows():
         "statements": 9, "suite_statements": 1, "columns": ["Django"],
         "sql": "SELECT sum(x) FROM t", "postgres": "10", "product": "11",
         "confirmation": "Confirmed 10/10", "repro": "oracle confirm acmedb.release --bucket aaaa000002",
-        "issue": "https://github.com/example/acmedb/issues/2", "inherited": "", "inherited_from": "",
+        "issue": "https://github.com/example/acmedb/issues/2", "inherited": "", "inherited_from": "", "withheld": False, "withheld_why": "",
         "impact": "Totals come out one too high.",
     }
     inherited = p["inherited"]
@@ -413,3 +413,45 @@ def test_publish_reads_the_inherit_file_into_page_and_csv(tmp_path):
     rows = (tmp_path / "out" / "findings.csv").read_text().splitlines()
     assert rows[0].endswith(",inherited_from")
     assert any(r.split(",")[1] == "aaaa000002" and r.endswith(",PostgreSQL 15.12") for r in rows[1:])
+
+
+def test_private_keeps_withheld_findings_marked(tmp_path):
+    src = source(tmp_path)
+    page.publish(src, tmp_path / "out", private=True)
+    p = json.loads((tmp_path / "out" / "page.json").read_text())
+    w = {i["anchor"]: i for i in p["withheld"]}
+    assert set(w) == {"aaaa000003"}
+    assert w["aaaa000003"]["withheld"] is True
+    assert w["aaaa000003"]["withheld_why"] == "touches access checks; the maintainers are fixing it"
+    assert "aaaa000003" in (tmp_path / "out" / "findings.csv").read_text()
+
+
+def test_private_doesnt_need_status_published_or_a_review_note(tmp_path):
+    src = source(tmp_path)
+    edit(src / "review.yml", "status: published", "status: private")
+    edit(src / "review.yml", "  shared: 2026-11-27\n", "")
+    page.publish(src, tmp_path / "out", private=True)
+    with pytest.raises(SystemExit, match="status"):
+        page.publish(src, tmp_path / "pub")
+
+
+def test_private_refuses_paths_outside_results(tmp_path):
+    src = source(tmp_path)
+    for bad in ("/tmp/x", "/results/../etc/x", "relative/x"):
+        with pytest.raises(SystemExit, match="/results"):
+            page.main(["acmedb.release", str(src), bad, "--private"])
+
+
+def test_private_folder_may_hold_the_pdfs(tmp_path):
+    src = source(tmp_path)
+    page.publish(src, tmp_path / "out", private=True)
+    (tmp_path / "out" / "report.pdf").write_bytes(b"%PDF")
+    page.publish(src, tmp_path / "out", private=True)  # rewrites page.json, keeps going
+
+
+def test_public_mode_still_strips_withheld(tmp_path):
+    src = source(tmp_path)
+    page.publish(src, tmp_path / "pub")
+    p = json.loads((tmp_path / "pub" / "page.json").read_text())
+    assert p["withheld"] == []
+    assert "aaaa000003" not in (tmp_path / "pub" / "findings.csv").read_text()

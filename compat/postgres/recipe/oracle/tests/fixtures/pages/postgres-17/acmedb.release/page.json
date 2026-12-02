@@ -32,7 +32,9 @@
    "suite_statements": 1,
    "type": "silent",
    "type_label": "Silent wrong answer",
-   "what": "Totals come out one too high."
+   "what": "Totals come out one too high.",
+   "withheld": false,
+   "withheld_why": ""
   }
  ],
  "buckets": [
@@ -135,7 +137,9 @@
      "suite_statements": 1,
      "type": "silent",
      "type_label": "Silent wrong answer",
-     "what": "Totals come out one too high."
+     "what": "Totals come out one too high.",
+     "withheld": false,
+     "withheld_why": ""
     }
    ],
    "key": "data",
@@ -169,7 +173,9 @@
      "suite_statements": 1,
      "type": "crash",
      "type_label": "Crash",
-     "what": "Crash"
+     "what": "Crash",
+     "withheld": false,
+     "withheld_why": ""
     }
    ],
    "key": "outage",
@@ -208,7 +214,9 @@
      "suite_statements": 0,
      "type": "wrong_error",
      "type_label": "Wrong error",
-     "what": "Wrong error"
+     "what": "Wrong error",
+     "withheld": false,
+     "withheld_why": ""
     }
    ],
    "key": "app",
@@ -252,7 +260,9 @@
    "suite_statements": 1,
    "type": "silent",
    "type_label": "Silent wrong answer",
-   "what": "Totals come out one too high."
+   "what": "Totals come out one too high.",
+   "withheld": false,
+   "withheld_why": ""
   },
   {
    "anchor": "aaaa000004",
@@ -280,7 +290,9 @@
    "suite_statements": 0,
    "type": "wrong_error",
    "type_label": "Wrong error",
-   "what": "Wrong error"
+   "what": "Wrong error",
+   "withheld": false,
+   "withheld_why": ""
   }
  ],
  "intermittent": [
@@ -310,7 +322,9 @@
    "suite_statements": 0,
    "type": "type",
    "type_label": "Different type",
-   "what": "Different type"
+   "what": "Different type",
+   "withheld": false,
+   "withheld_why": ""
   }
  ],
  "method": {
@@ -598,5 +612,6 @@
    "type": "wrong_error"
   }
  ],
- "version": "2.0.1"
+ "version": "2.0.1",
+ "withheld": []
 }
