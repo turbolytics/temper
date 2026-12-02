@@ -90,7 +90,10 @@ class Pool:
     def _fill(self) -> None:
         while not self._stop.is_set():
             name = self._name()
-            item = self._make(name)
+            try:
+                item = self._make(name)
+            except Exception as e:  # a bug in create: take() raises it instead of waiting forever
+                item = e
             if not isinstance(item, str):
                 self.used.put(name)  # a failed create may leave part of it behind
             while not self._stop.is_set():

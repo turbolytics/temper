@@ -354,9 +354,13 @@ def _reset(sides) -> None:
                 sides.get(side)  # creates it again; YugabyteDB may still be dropping it
                 break
             except psycopg.OperationalError as e:
+                if infrastructure(str(e)):
+                    raise InfrastructureError(str(e).splitlines()[0][:200]) from e
                 if time.time() > deadline:
                     raise _Unverified("transient", f"couldn't reset the product's database: {str(e).splitlines()[0][:200]}")
             except psycopg.Error as e:
+                if infrastructure(str(e)):
+                    raise InfrastructureError(str(e).splitlines()[0][:200]) from e
                 tries += 1
                 if tries >= RESET_TRIES:
                     raise _Unverified("transient", f"couldn't reset the product's database: {str(e).splitlines()[0][:200]}")

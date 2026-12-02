@@ -95,3 +95,25 @@ def test_whether_a_subject_uses_the_pool(monkeypatch, subject, env, want):
     else:
         monkeypatch.setenv("POOL", env)
     assert wanted(subject) is want
+
+
+def test_take_raises_a_creator_s_unexpected_error_instead_of_hanging():
+    def create(subject, name):
+        raise RuntimeError("a bug in create")
+
+    import threading
+    p = Pool(S, create=create)
+    got = []
+    t = threading.Thread(target=lambda: got.append(_raised(p.take)), daemon=True)
+    t.start()
+    t.join(10)
+    assert got and isinstance(got[0], RuntimeError) and "a bug in create" in str(got[0])
+    p.close()
+
+
+def _raised(fn):
+    try:
+        fn()
+    except Exception as e:
+        return e
+    return None

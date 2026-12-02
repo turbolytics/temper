@@ -441,3 +441,17 @@ def test_a_proven_write_records_why_and_is_not_checked_again(tmp_path, monkeypat
     ran.clear()
     alone.check("s", files, tmp_path)  # a resumed run
     assert ran == []
+
+
+def test_a_full_disk_while_resetting_is_infrastructure(monkeypatch):
+    # YugabyteDB out of disk fails the reset's CREATE DATABASE: the run stops instead of
+    # recording the check as transient.
+    _no_sleep(monkeypatch)
+
+    def drop(subject, side, name):
+        if side == "b":
+            raise psycopg.errors.InternalError_("Write to tablet t rejected. Node n has insufficient disk space")
+
+    monkeypatch.setattr(db, "drop_db", drop)
+    with pytest.raises(alone.InfrastructureError):
+        alone.run_alone("yugabyte.release", [], Stmt("f", 1, "SELECT 1"), [])
