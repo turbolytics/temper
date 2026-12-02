@@ -176,3 +176,13 @@ def test_foreign_data_wrappers_and_servers():
     assert acc.creates == {"server:s"} and "fdw:foo" in acc.uses
     assert a("DROP FOREIGN DATA WRAPPER foo").drops == {"fdw:foo"}
     assert a("DROP SERVER s").drops == {"server:s"}
+
+
+def test_create_view_records_its_sources_as_a_plain_view():
+    acc = a("CREATE VIEW v AS SELECT * FROM t")
+    assert acc.views == {"public.v": {"public.t"}}
+
+
+def test_matview_is_not_a_plain_view():
+    acc = a("CREATE MATERIALIZED VIEW m AS SELECT * FROM t")
+    assert acc.views == {}

@@ -101,6 +101,53 @@ def test_reference_has_no_candidates(tmp_path):
     assert not any("candidate" in l for l in outcomes(tmp_path))
 
 
+def writes_of(tmp_path, sql, target):
+    replay.run(S, [parse_file("t", sql)], tmp_path, isolate=False)
+    return by_sql(outcomes(tmp_path), target)["writes"]
+
+
+def test_insert_through_a_view_writes_its_table(tmp_path):
+    sql = "CREATE TABLE t(a int); CREATE VIEW v AS SELECT * FROM t; INSERT INTO v VALUES (1);"
+    assert writes_of(tmp_path, sql, "INSERT INTO v VALUES (1)") == ["public.t", "public.v"]
+
+
+def test_nested_view_write_reaches_the_table(tmp_path):
+    sql = ("CREATE TABLE t(a int); CREATE VIEW v1 AS SELECT * FROM t; CREATE VIEW v2 AS SELECT * FROM v1; "
+           "INSERT INTO v2 VALUES (1);")
+    assert writes_of(tmp_path, sql, "INSERT INTO v2 VALUES (1)") == ["public.t", "public.v1", "public.v2"]
+
+
+def test_dropped_view_stops_expanding(tmp_path):
+    sql = ("CREATE TABLE t(a int); CREATE VIEW v AS SELECT * FROM t; DROP VIEW v; CREATE TABLE v(a int); "
+           "INSERT INTO v VALUES (1);")
+    assert writes_of(tmp_path, sql, "INSERT INTO v VALUES (1)") == ["public.v"]
+
+
+def test_replaced_view_expands_to_new_sources(tmp_path):
+    sql = ("CREATE TABLE t(a int); CREATE TABLE u(a int); CREATE VIEW v AS SELECT * FROM t; "
+           "CREATE OR REPLACE VIEW v AS SELECT * FROM u; INSERT INTO v VALUES (1);")
+    assert writes_of(tmp_path, sql, "INSERT INTO v VALUES (1)") == ["public.u", "public.v"]
+
+
+def test_recursive_view_expansion_terminates(tmp_path):
+    sql = "CREATE RECURSIVE VIEW r(n) AS VALUES (1) UNION ALL SELECT n+1 FROM r WHERE n < 3; UPDATE r SET n = 0;"
+    assert "public.r" in writes_of(tmp_path, sql, "UPDATE r SET n = 0")
+
+
+VIEW = "create view insertconflictv as select * from insertconflict with cascaded check option"
+UPSERT = "insert into insertconflictv values (1,'foo') on conflict (f1) do update set f2 = excluded.f2"
+
+
+def test_view_refused_on_the_product_makes_the_read_a_knock_on(tmp_path, monkeypatch):
+    plant(monkeypatch, rewrites={VIEW: "select 1/0"})
+    f = parse_file("t", f"create table insertconflict (f1 int primary key, f2 text); {VIEW}; {UPSERT}; "
+                        "select * from insertconflict;")
+    replay.run(S, [f], tmp_path)
+    sel = by_sql(outcomes(tmp_path), "select * from insertconflict")
+    assert sel["outcome"] == "drift"
+    assert sel["isolated"]["result"] == "knock_on"
+
+
 # The isolated check, end to end.
 
 SELECT_T = "SELECT a FROM t ORDER BY a"
