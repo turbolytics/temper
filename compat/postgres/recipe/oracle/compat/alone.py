@@ -16,6 +16,8 @@ the product with PostgreSQL's. Then:
 """
 import hashlib
 import json
+import os
+import sys
 import time
 from pathlib import Path
 
@@ -586,10 +588,10 @@ def _blame(line: dict, root: dict, via: list) -> None:
     line["reason"] = f"state diverged earlier: {via[0]} at {root['file']}:{root['line']}"
 
 
-def check(subject: str, files: list, ledger: Path, timeout_ms: int = 30000) -> None:
-    """Run every difference in the ledger alone and rewrite the ledger."""
-    path = Path(ledger) / subject / "outcomes.jsonl"
-    lines = [json.loads(l) for l in path.read_text().splitlines()]
+def _prepare(files: list, lines: list) -> tuple:
+    """The corpus statements beside the ledger lines, and whether each one's
+    file shares a database. Adds role access to lines recorded before roles
+    were tracked."""
     stmts, shared = [], []
     for f in files:
         for s in f.statements:
@@ -597,11 +599,126 @@ def check(subject: str, files: list, ledger: Path, timeout_ms: int = 30000) -> N
             shared.append(f.shared_db)
     if len(stmts) != len(lines):
         raise RuntimeError(f"ledger has {len(lines)} lines for {len(stmts)} statements")
-    for L in lines:  # ledgers recorded before roles were tracked
+    for L in lines:
         r = _role_access(L.get("sql", ""))
         for key, extra in (("creates", r.creates), ("writes", r.writes), ("uses", r.uses)):
             if extra - set(L.get(key, ())):
                 L[key] = sorted(set(L.get(key, ())) | extra)
+    return stmts, shared
+
+
+def _isolate(subject: str, i: int, lines: list, stmts: list, shared: list, index: dict, timeout_ms: int,
+             pool=None) -> tuple:
+    """Run line i alone; returns (decide's record, the setup's indices)."""
+    line = lines[i]
+    idx = _setup_indices(i, lines, shared, index)
+    setup_lines = [lines[j] for j in idx]
+    made = sorted({n[5:] for L in setup_lines for n in L.get("creates", ()) if n.startswith("role:")})
+    out = run_alone(subject, [stmts[j] for j in idx], stmts[i], _inputs(line, setup_lines),
+                    timeout_ms, sql=line.get("sent"), roles=made, pool=pool)
+    return decide(line, out), idx
+
+
+def pass1(ledger: Path, subject: str) -> Path:
+    """Pass 1's ledger: the kept copy when part B already wrote the ledger."""
+    d = Path(ledger) / subject
+    kept = d / "outcomes.pass1.jsonl"
+    return kept if kept.exists() else d / "outcomes.jsonl"
+
+
+def candidates(lines) -> list:
+    """The indices of the lines pass 2 checks."""
+    return [i for i, L in enumerate(lines) if L["outcome"] in CHECKED and "isolated" not in L]
+
+
+def shard_of(i: int, run: int, of: int) -> int:
+    """The shard that checks line i in a run. Each run deals the lines one
+    shard further on, so the two runs of a line use different stacks."""
+    return (i + run - 1) % of
+
+
+def shard_path(ledger: Path, subject: str, run: int, shard: int) -> Path:
+    return Path(ledger) / subject / "isolate" / f"run-{run}.shard-{shard}.jsonl"
+
+
+def read_shard(path: Path) -> tuple:
+    """A shard file's header and its verdicts by line index. A last line cut
+    by a stopped run is ignored, so that check runs again."""
+    header, done = None, {}
+    if not path.exists():
+        return header, done
+    for raw in path.read_text().splitlines():
+        try:
+            row = json.loads(raw)
+        except json.JSONDecodeError:
+            break  # only the last line can be cut: each line is flushed whole
+        if "header" in row:
+            header = row["header"]
+        else:
+            done[row["i"]] = row["rec"]
+    return header, done
+
+
+def isolate_shard(subject: str, files: list, ledger: Path, shard: int, of: int, run: int,
+                  limit: int | None = None, pool=None, timeout_ms: int = 30000) -> int:
+    """Part A: run this shard's candidates alone and write each raw verdict
+    to the shard file. Never writes the ledger. Returns how many of the
+    shard's candidates are left."""
+    src = pass1(ledger, subject)
+    raw = src.read_bytes()
+    lines = [json.loads(l) for l in raw.decode().splitlines()]
+    stmts, shared = _prepare(files, lines)
+    index = _index(lines)
+    header = {"subject": subject, "run": run, "shard": shard, "of": of,
+              "pass1_sha256": hashlib.sha256(raw).hexdigest()}
+    path = shard_path(ledger, subject, run, shard)
+    old, done = read_shard(path)
+    if old is not None and old != header:
+        raise RuntimeError(f"{path} was written for {old}, not {header}: remove it to start this shard again")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    # Rewrite what was read, which drops a cut last line, then append.
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps({"header": header}) + "\n"
+                   + "".join(json.dumps({"i": i, "rec": r}) + "\n" for i, r in done.items()))
+    tmp.replace(path)
+    mine = [i for i in candidates(lines) if shard_of(i, run, of) == shard]
+    checked = 0
+    with path.open("a") as f:
+        for i in mine:
+            if i in done:
+                continue
+            if limit is not None and checked >= limit:
+                break
+            rec, _ = _isolate(subject, i, lines, stmts, shared, index, timeout_ms, pool)
+            f.write(json.dumps({"i": i, "rec": rec}) + "\n")
+            f.flush()
+            done[i] = rec
+            checked += 1
+    return sum(1 for i in mine if i not in done)
+
+
+EXIT_DONE, EXIT_MORE, EXIT_INFRASTRUCTURE = 0, 3, 4
+
+
+def run_shard(subject: str, files: list, ledger: Path, shard: int, of: int, run: int,
+              limit: int | None = None, pool=None, timeout_ms: int = 30000) -> int:
+    """isolate_shard as an exit code: 0 when the shard is done, 3 when it
+    stopped at the limit with checks left, 4 when the machine or PostgreSQL
+    failed. A failed check writes no verdict, so a rerun checks it again."""
+    try:
+        left = isolate_shard(subject, files, ledger, shard, of, run, limit, pool, timeout_ms)
+    except (InfrastructureError, psycopg.Error) as e:
+        print(f"shard {shard}/{of}, run {run}: infrastructure failed: {str(e).splitlines()[0][:300] if str(e) else e!r}",
+              file=sys.stderr)
+        return EXIT_INFRASTRUCTURE
+    return EXIT_MORE if left else EXIT_DONE
+
+
+def check(subject: str, files: list, ledger: Path, timeout_ms: int = 30000) -> None:
+    """Run every difference in the ledger alone and rewrite the ledger."""
+    path = Path(ledger) / subject / "outcomes.jsonl"
+    lines = [json.loads(l) for l in path.read_text().splitlines()]
+    stmts, shared = _prepare(files, lines)
     index = _index(lines)
     pos = {}
     for k, L in enumerate(lines):
@@ -619,12 +736,7 @@ def check(subject: str, files: list, ledger: Path, timeout_ms: int = 30000) -> N
             # A line already checked keeps its result, so a stopped run resumes.
             if line["outcome"] not in CHECKED or "isolated" in line:
                 continue
-            idx = _setup_indices(i, lines, shared, index)
-            setup_lines = [lines[j] for j in idx]
-            made = sorted({n[5:] for L in setup_lines for n in L.get("creates", ()) if n.startswith("role:")})
-            alone = run_alone(subject, [stmts[j] for j in idx], stmts[i], _inputs(line, setup_lines),
-                              timeout_ms, sql=line.get("sent"), roles=made)
-            rec = decide(line, alone)
+            rec, idx = _isolate(subject, i, lines, stmts, shared, index, timeout_ms)
             if rec["result"] == "knock_on":
                 def prove(table, idx=idx):
                     return _culprit(subject, table, idx, lines, stmts, timeout_ms, memo)
@@ -645,12 +757,38 @@ def check(subject: str, files: list, ledger: Path, timeout_ms: int = 30000) -> N
         save()
 
 
+def _shard_main(args, files) -> int:
+    k, n = (int(x) for x in args.shard.split("/"))
+    if not 0 <= k < n:
+        raise SystemExit(f"--shard {args.shard}: K must be at least 0 and less than N")
+    if os.environ.get("POOL") == "0":
+        return run_shard(args.subject, files, args.ledger, k, n, args.run, args.limit)
+    from compat.pool import Pool
+    try:
+        pool = Pool(args.subject)
+    except psycopg.Error as e:
+        print(f"shard {k}/{n}: couldn't start the database pool: {e}", file=sys.stderr)
+        return EXIT_INFRASTRUCTURE
+    with pool:
+        return run_shard(args.subject, files, args.ledger, k, n, args.run, args.limit, pool)
+
+
 def main(argv) -> int:
-    """oracle isolate <subject> [ledger]: run the isolated checks on a ledger
-    the replay already wrote, resuming where a stopped run left off."""
+    """oracle isolate SUBJECT [LEDGER]: run the isolated checks on a ledger
+    the replay already wrote, resuming where a stopped run left off.
+    oracle isolate SUBJECT --shard K/N --run R [--limit L]: part A for one shard."""
+    import argparse
     from compat.corpus import load
-    subject = argv[0]
-    ledger = Path(argv[1] if len(argv) > 1 else "/ledger")
+    ap = argparse.ArgumentParser(prog="oracle isolate")
+    ap.add_argument("subject")
+    ap.add_argument("ledger", nargs="?", type=Path, default=Path("/ledger"))
+    ap.add_argument("--shard", help="K/N: this shard's number K, counted from 0, of N")
+    ap.add_argument("--run", type=int, default=1)
+    ap.add_argument("--limit", type=int, default=None, help="stop after this many checks")
+    args = ap.parse_args(argv)
+    if args.shard:
+        return _shard_main(args, load(Path("/pg"), Path("/corpus")))
+    subject, ledger = args.subject, args.ledger
     check(subject, load(Path("/pg"), Path("/corpus")), ledger)
     counts = {}
     for l in (ledger / subject / "outcomes.jsonl").read_text().splitlines():
