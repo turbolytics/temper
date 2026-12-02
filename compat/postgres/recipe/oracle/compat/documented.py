@@ -6,7 +6,7 @@ from pathlib import Path
 import yaml
 
 SUBJECT_DIRS = {"pg_duckdb.release": "pg_duckdb", "doltgres.release": "doltgres",
-               "yugabyte.release": "yugabyte"}
+               "yugabyte.release": "yugabyte", "pg_clickhouse.release": "pg_clickhouse"}
 ROOT = Path("/subjects")  # compat/postgres/subjects, mounted in the oracle container
 def load(subject: str, root: Path | None = None) -> list:
     d = SUBJECT_DIRS.get(subject)
@@ -71,6 +71,10 @@ def match(rules: list, sql: str, a: dict, b: dict) -> str | None:
         if "b_rows" in r and not re.search(r["b_rows"], json.dumps((b or {}).get("rows") or [])):
             continue
         if "sql" in r and not re.search(r["sql"], sql):
+            continue
+        if "a_sqlstate" in r and not re.fullmatch(r["a_sqlstate"], (a or {}).get("sqlstate") or ""):
+            continue
+        if r.get("b_ok") and (b or {}).get("sqlstate"):
             continue
         if ("a_type" in r or "b_type" in r) and not _type_change_only(r, a, b):
             continue

@@ -14,6 +14,7 @@ the product with PostgreSQL's. Then:
 - The product matches PostgreSQL: a knock-on.
 - The product still differs: a root difference.
 """
+import hashlib
 import json
 import time
 from pathlib import Path
@@ -175,12 +176,12 @@ def _inputs(target_line: dict, setup_lines: list) -> list:
 def _run(sides, stmt, side, subj, sql=None):
     conn = sides.get(side)
     try:
-        r = replay.execute(conn, stmt, side, sql=sql, alone=True,
+        r = replay.execute(conn, stmt, side, sql=sql, alone=True, mirror=_mirror(sides) if side == "b" else None,
                            timeout_s=subj.client_timeout_s if side == "b" else 0)
     except psycopg.OperationalError as e:
+        sides.conns.pop(side, None)
         if side != "b":
-            raise
-        sides.conns.pop("b", None)
+            raise _Unverified(f"PostgreSQL's own server stopped: {str(e).splitlines()[0][:200]}")
         raise _Unverified(f"the product's connection dropped: {str(e).splitlines()[0][:200]}")
     if r.get("timeout"):
         sides.conns.pop(side, None)
@@ -194,6 +195,23 @@ def _ident(name: str):
 
 
 FINGERPRINT = "SELECT count(*), md5(coalesce(string_agg(md5(x::text), ',' ORDER BY md5(x::text)), '')) FROM {} x"
+
+
+def _mirror(sides):
+    """The sides' ClickHouse mirror, for a subject whose tables are mirrored."""
+    return getattr(sides, "mirror", None)
+
+
+def _fingerprint(sides, conn, name: str):
+    """A table's contents as (row count, digest). For a mirrored subject the
+    rows are fetched with the plainest scan there is and digested here: the
+    query above casts a whole row, which pg_clickhouse refuses on a foreign
+    table, and a check must not depend on what it is checking."""
+    if _mirror(sides) is None:
+        return conn.execute(q.SQL(FINGERPRINT).format(_ident(name))).fetchone()
+    rows = conn.execute(q.SQL("SELECT * FROM {}").format(_ident(name))).fetchall()
+    keys = sorted(json.dumps(r, default=str) for r in rows)
+    return len(rows), hashlib.md5("\n".join(keys).encode()).hexdigest()
 
 
 def _as_harness(conn):
@@ -256,16 +274,25 @@ def _copy_inputs(sides, a, b, inputs: list) -> list:
                     b.execute("SELECT setval(%s, %s, %s)", (name, want[0], want[1] == "t" or want[1] is True))
                     copied.append(name)
             elif kind[0] in ("r", "p"):
-                fp = q.SQL(FINGERPRINT).format(_ident(name))
-                want = a.execute(fp).fetchone()
+                want = _fingerprint(sides, a, name)
                 try:
-                    have = b.execute(fp).fetchone()
+                    have = _fingerprint(sides, b, name)
                 except psycopg.Error:
                     have = None
                 if have != want:
                     rows = a.execute(q.SQL("SELECT * FROM {}").format(_ident(name))).fetchall()
                     b.execute(q.SQL("TRUNCATE {}").format(_ident(name)))
-                    if rows:
+                    if rows and _mirror(sides):
+                        # One statement per batch: ClickHouse writes a data
+                        # part for every INSERT, so a row at a time takes
+                        # minutes for a table of ten thousand rows.
+                        one = q.SQL("({})").format(q.SQL(", ").join(q.Placeholder() * len(rows[0])))
+                        step = max(1, min(1000, 30000 // len(rows[0])))
+                        for i in range(0, len(rows), step):
+                            chunk = rows[i:i + step]
+                            b.execute(q.SQL("INSERT INTO {} VALUES {}").format(
+                                _ident(name), q.SQL(", ").join([one] * len(chunk))), [v for r in chunk for v in r])
+                    elif rows:
                         ins = q.SQL("INSERT INTO {} VALUES ({})").format(
                             _ident(name), q.SQL(", ").join(q.Placeholder() * len(rows[0])))
                         with b.cursor() as cur:
@@ -285,6 +312,8 @@ def _reset(sides) -> None:
     restarted by Docker, so wait for it as the main replay does; a product
     that keeps failing makes this check unverified. PostgreSQL failing raises."""
     sides.close()
+    if _mirror(sides):
+        _mirror(sides).reset()
     for side in db.SIDES:
         if side != "b":
             db.drop_db(sides.subject, side, sides.name(side))
@@ -460,10 +489,9 @@ def _stores_other_rows(subject: str, setup: list, table: str, timeout_ms: int = 
                 r = _run(sides, st, side, subj)
                 if r.get("sqlstate") and side == "a":
                     return None
-        fp = q.SQL(FINGERPRINT).format(_ident(table))
-        want = sides.get("a").execute(fp).fetchone()
+        want = _fingerprint(sides, sides.get("a"), table)
         try:
-            have = sides.get("b").execute(fp).fetchone()
+            have = _fingerprint(sides, sides.get("b"), table)
         except psycopg.Error:
             return True  # the product lost or never made the table
         return have != want

@@ -9,7 +9,7 @@ One line per statement, with one outcome:
   differs            both answered differently, or only one errored
   refused            the subject errors with "not supported" where PostgreSQL ran it
   documented         a difference the subject's docs already list
-  postgres_executed  the subject handed the statement to PostgreSQL (DuckDB never ran it)
+  postgres_executed  the subject handed the statement to PostgreSQL (its own engine never ran it)
   crash              the subject's connection dropped
   noise              side a and side a2 differ: the result changes run to run
 """
@@ -26,7 +26,7 @@ from pathlib import Path
 import psycopg
 from psycopg.adapt import Loader
 
-from compat import db, documented
+from compat import db, documented, mirror as mirroring
 from compat.access import access
 from compat.graph import Diverged
 from compat.tag import is_query, ordered, plan_dependent, tag
@@ -164,6 +164,13 @@ def execute(conn, stmt, side, **kw):
     timeout_s, a statement that hasn't answered by then drops the connection
     and returns PostgreSQL's timeout code, 57014, marked "timeout"."""
     sql = kw.get("sql") or stmt.sql
+    if kw.get("mirror") is not None:
+        # A product that only runs queries on foreign tables: the mirror
+        # handles the few statements a foreign table needs help with.
+        plain = dict(kw, mirror=None)
+        handled = kw["mirror"].run(conn, sql, lambda s: execute(conn, stmt, side, **dict(plain, sql=s)))
+        if handled is not None:
+            return handled
     out = {"cols": None, "rows": None, "digest": None, "sqlstate": None, "error": None}
     timer = _drop_after(conn, kw["timeout_s"]) if kw.get("timeout_s") else None
     if timer:
@@ -383,19 +390,42 @@ def _tableless(sql: str) -> bool:
             and stmt.intoClause is None)
 
 
-def _engine(conn, sql) -> str | None:
-    """'duckdb' or 'postgres' from EXPLAIN on side b; None if EXPLAIN failed."""
+# The plan node that shows a product's own engine ran a query.
+ENGINE_NODE = {"duckdb": "DuckDBScan", "clickhouse": "Foreign Scan"}
+ENGINE_NAME = {"duckdb": "DuckDB", "clickhouse": "ClickHouse"}
+
+
+def _plan(conn, sql, options="COSTS OFF") -> str | None:
+    """EXPLAIN's text on side b; None if EXPLAIN failed."""
     try:
         with conn.cursor(binary=False) as cur:
-            cur.execute("EXPLAIN (COSTS OFF) " + sql, prepare=False)
-            plan = "\n".join(str(r[0]) for r in cur.fetchall())
+            cur.execute(f"EXPLAIN ({options}) " + sql, prepare=False)
+            return "\n".join(str(r[0]) for r in cur.fetchall())
     except psycopg.OperationalError:
         if conn.closed or conn.broken:
             raise  # the session is gone: a crash
         return None
     except psycopg.Error:
         return None
-    return "duckdb" if "DuckDBScan" in plan else "postgres"
+
+
+def _engine(conn, sql, product="duckdb") -> str | None:
+    """The product's engine or 'postgres', from EXPLAIN on side b; None if EXPLAIN failed."""
+    plan = _plan(conn, sql)
+    if plan is None:
+        return None
+    return product if ENGINE_NODE[product] in plan else "postgres"
+
+
+def pushdown(plan: str) -> dict:
+    """How much of a query a foreign data wrapper sent to its server: "full"
+    when the whole plan is one Foreign Scan, else "partial" (PostgreSQL
+    finished the query over the rows the server returned). With the first
+    statement it sent."""
+    nodes = [l for l in plan.splitlines() if "->" in l or not l.startswith(" ")]
+    full = len(nodes) == 1 and nodes[0].lstrip().startswith("Foreign Scan")
+    remote = next((l.split("Remote SQL:", 1)[1].strip() for l in plan.splitlines() if "Remote SQL:" in l), None)
+    return {"pushdown": "full" if full else "partial", "remote": remote[:500] if remote else None}
 
 
 def _shorten(r):
@@ -416,6 +446,8 @@ class _Sides:
         self.subject, self.dbname, self.timeout_ms = subject, dbname, timeout_ms
         self.conns = {}
         self.tainted = False  # the subject refused a state change earlier in this file
+        # The ClickHouse database behind side b's, for a subject whose tables are mirrored.
+        self.mirror = mirroring.Mirror(self.name("b")) if db.SUBJECTS[subject].mirror else None
 
     def name(self, side):
         return f"{db.base_db(self.subject, side)}_{self.dbname}"
@@ -440,11 +472,15 @@ class _Sides:
 
     def fresh(self):
         self.close()
+        if self.mirror:
+            self.mirror.reset()
         for side in db.SIDES:
             db.drop_db(self.subject, side, self.name(side))
 
     def drop(self):
         self.close()
+        if self.mirror:
+            self.mirror.reset()
         for side in db.SIDES:
             try:
                 db.drop_db(self.subject, side, self.name(side))
@@ -475,6 +511,9 @@ class _Db:
         self.graph = Diverged()
         self.path = ["public"]
         self.temps = set()
+        # Mirrored tables whose ClickHouse table the harness couldn't change
+        # with a schema change: name -> why. Nothing run on one is a fair test.
+        self.stale = {}
         self.views = {}  # plain view -> the relations it reads
 
     def new_session(self):
@@ -509,12 +548,31 @@ def _record(line: dict, acc, state: _Db) -> None:
     line["reads"], line["writes"] = sorted(acc.reads), sorted(acc.writes)
     line["creates"], line["uses"] = sorted(acc.creates), sorted(acc.uses)
     line["session"], line["txn"] = acc.session, list(acc.txn) if acc.txn else None
+    follows = line.get("unclaimed") or line["outcome"]
+    unfollowed = ((line.get("b") or {}).get("mirror") or {}).get("as") == "refused"
+    if unfollowed:
+        # The harness couldn't make the ClickHouse table follow this schema
+        # change. That is the harness's limit, not the product's answer.
+        why = line["b"]["mirror"]["why"]
+        for n in acc.writes or acc.reads:
+            state.stale[n] = why
+        line.update(outcome="drift", reason=f"the harness's ClickHouse table couldn't follow this change: {why}")
+        follows = "refused"  # what it wrote has diverged all the same
+    else:
+        if line["outcome"] == "match":
+            for n in acc.creates | acc.drops:
+                state.stale.pop(n, None)
+        touched = sorted(n for n in acc.reads | acc.writes if n in state.stale)
+        if touched and line["outcome"] in ("differs", "refused", "documented", "order"):
+            follows = line["outcome"]
+            line.update(outcome="drift", reason=f"the harness's ClickHouse table couldn't follow an earlier change "
+                                                f"to {touched[0]}: {line['reason']}"[:400])
     if line["outcome"] in ("differs", "documented"):
         touched = state.graph.touched(acc)
         if touched:
             line["candidate"] = {"root": next(iter(touched.values())), "via": sorted(touched)}
     timed_out = bool((line.get("b") or {}).get("timeout"))
-    state.graph.after(acc, {"file": line["file"], "line": line["line"]}, "timeout" if timed_out else line["outcome"])
+    state.graph.after(acc, {"file": line["file"], "line": line["line"]}, "timeout" if timed_out else follows)
     if acc.search_path:
         state.path = acc.search_path
     state.temps |= {n.split(".", 1)[1] for n in acc.creates if n.startswith("pg_temp.")}
@@ -571,7 +629,7 @@ def _one(subject, subj, sides, stmt, rules, inv=None) -> dict:
     sql = stmt.sql
     query = is_query(sql)
     rewritten = False
-    if subj.engine_check and query and _tableless(sql):
+    if subj.engine_check in ("duckdb", "probe-only") and query and _tableless(sql):
         # DuckDB only runs queries that read a relation; give a table-less
         # SELECT a one-row one, on every side, so the subject's engine runs it.
         sql = f"SELECT compat_q.* FROM ({stmt.sql}) AS compat_q CROSS JOIN (VALUES (1)) AS compat_one(compat_x)"
@@ -582,10 +640,11 @@ def _one(subject, subj, sides, stmt, rules, inv=None) -> dict:
         line["sent"] = sql
     engine = None
     results = {}
+    reference_down = False
     for side in ("a", "a2", "b"):
         conn = sides.get(side)
         try:
-            results[side] = execute(conn, stmt, side, sql=sql,
+            results[side] = execute(conn, stmt, side, sql=sql, mirror=sides.mirror if side == "b" else None,
                                     timeout_s=subj.client_timeout_s if side == "b" else 0)
             if results[side].get("timeout"):
                 # The dropped session's state is gone: later differences are knock-ons.
@@ -593,19 +652,28 @@ def _one(subject, subj, sides, stmt, rules, inv=None) -> dict:
                 sides.conns.pop(side, None)
                 continue
             if side == "b" and subj.engine_check:
-                engine = _engine_after(conn, sql, query, results["b"])
+                engine = _engine_after(conn, sql, query, results["b"], subj.engine_check)
         except psycopg.OperationalError as e:
-            if side != "b":
-                raise
+            sides.conns.pop(side, None)
+            if side != "b" or reference_down:
+                # PostgreSQL's own server stopped (a bug in that PostgreSQL
+                # version). Every side still runs the statement, so each loses
+                # its session the same way, and the statement proves nothing.
+                reference_down = True
+                results[side] = None
+                continue
             line.update(outcome="crash", reason=(str(e).splitlines() or [""])[0][:300],
                         a=_shorten(results.get("a")), akey=answer_key(results.get("a"), ordered(stmt.sql)))
-            sides.conns.pop("b", None)
             return line
         if RESETS.match(stmt.sql):
             try:
                 _settings(conn, subject, side, sides.timeout_ms)
             except psycopg.Error:
                 pass  # inside an aborted transaction the RESET didn't apply either
+    if reference_down:
+        line.update(outcome="noise", reason="PostgreSQL's own server stopped on this statement",
+                    b=_shorten(results.get("b")))
+        return line
     a, a2, b = results["a"], results["a2"], results["b"]
     is_ordered = ordered(stmt.sql)
     line["a"], line["b"] = _shorten(a), _shorten(b)
@@ -619,10 +687,11 @@ def _one(subject, subj, sides, stmt, rules, inv=None) -> dict:
         return line
     outcome, reason = compare(a, b, is_ordered, sql)
     if outcome in ("match", "names"):
-        if subj.engine_check == "duckdb" and engine != "duckdb":
-            # Only a statement DuckDB ran can prove a feature.
+        if subj.engine_check in ENGINE_NODE and engine != subj.engine_check:
+            # Only a statement the product's engine ran can prove a feature.
             line.update(outcome="postgres_executed",
-                        reason="EXPLAIN shows no DuckDB scan" if engine == "postgres" else "engine unknown")
+                        reason=f"EXPLAIN shows no {ENGINE_NAME[subj.engine_check]} scan" if engine == "postgres"
+                        else "engine unknown")
             return line
         line.update(outcome=outcome, reason=reason)
         return line
@@ -644,13 +713,21 @@ def _one(subject, subj, sides, stmt, rules, inv=None) -> dict:
     if outcome == "differs" and plan_dependent(stmt.sql) and _same_shape(a, b):
         line.update(outcome="order", reason="the answer depends on the plan (unordered aggregate or LIMIT)")
         return line
-    if subj.engine_check == "duckdb" and engine == "postgres" and query:
-        # DuckDB declined and PostgreSQL ran it on both sides, yet the answers
-        # differ: the sides' states diverged.
+    if subj.engine_check in ENGINE_NODE and engine == "postgres" and query:
+        # The product's engine declined and PostgreSQL ran it on both sides,
+        # yet the answers differ: the sides' states diverged.
         line.update(outcome="drift", reason=f"run by PostgreSQL on both sides: {reason}")
         return line
     if not query and outcome in ("differs", "refused"):
         sides.tainted = True  # a refused state change: later knock-ons are drift
+    if subj.engine_check == "clickhouse" and outcome in ("differs", "refused") and not mirroring.claimed(stmt.sql):
+        # A schema change or utility statement: PostgreSQL's own code ran it,
+        # and its different answer for a foreign table is PostgreSQL's. What
+        # it left behind has diverged all the same (_record reads "unclaimed").
+        line["unclaimed"] = outcome
+        line.update(outcome="postgres_executed",
+                    reason=f"not a statement the product's reference covers; PostgreSQL's own answer: {reason}"[:400])
+        return line
     if outcome in ("differs", "refused"):
         rule = documented.match(rules, stmt.sql, a, b)
         if rule:
@@ -665,17 +742,43 @@ def _same_shape(a, b) -> bool:
     return a.get("sqlstate") is None and b.get("sqlstate") is None and a.get("cols") == b.get("cols")
 
 
-def _engine_after(conn, sql, query, result):
+def _engine_after(conn, sql, query, result, check="duckdb"):
     """Which engine ran the statement on side b, asked after it ran so the
-    probe can never change the corpus's transaction: 'duckdb', 'postgres', or
-    None when it can't be asked (a failed statement, or inside a transaction)."""
-    if not query:
+    probe can never change the corpus's transaction: the product's engine,
+    'postgres', or None when it can't be asked (a failed statement, or inside
+    a transaction). For pg_clickhouse a write counts when its target is a
+    foreign table, a query's ledger line says how much was pushed down, and
+    the probe also runs inside a transaction, behind a savepoint."""
+    product = check if check in ENGINE_NODE else "duckdb"
+    if not query and product != "clickhouse":
         return "postgres"
     if result.get("sqlstate") is not None:
         return None
-    if conn.info.transaction_status != psycopg.pq.TransactionStatus.IDLE:
+    status = conn.info.transaction_status
+    if product != "clickhouse":
+        return _engine(conn, sql, product) if status == psycopg.pq.TransactionStatus.IDLE else None
+    if status not in (psycopg.pq.TransactionStatus.IDLE, psycopg.pq.TransactionStatus.INTRANS):
         return None
-    return _engine(conn, sql)
+    # Applications run nearly every statement inside a transaction. A
+    # savepoint keeps a failed probe from aborting the corpus's transaction.
+    guarded = status == psycopg.pq.TransactionStatus.INTRANS
+    if guarded:
+        conn.execute("SAVEPOINT compat_probe")
+    try:
+        if not query:
+            foreign = mirroring.writes_foreign(conn, sql)
+            return None if foreign is None else ("clickhouse" if foreign else "postgres")
+        plan = _plan(conn, sql, "VERBOSE, COSTS OFF")
+        if plan is None:
+            return None
+        if ENGINE_NODE[product] not in plan:
+            return "postgres"
+        result.update(pushdown(plan))
+        return product
+    finally:
+        if guarded and not (conn.closed or conn.broken):
+            conn.execute("ROLLBACK TO SAVEPOINT compat_probe")
+            conn.execute("RELEASE SAVEPOINT compat_probe")
 
 
 def main(argv) -> int:

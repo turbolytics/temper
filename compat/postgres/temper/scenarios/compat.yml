@@ -6,7 +6,8 @@
 #
 # sql.standard, server.setting, server.errcode and catalog.table are not
 # decided here: no statement maps to an SQL-standard feature id yet, and for
-# pg_duckdb the settings, error codes and catalogs are PostgreSQL's own code.
+# pg_duckdb and pg_clickhouse the settings, error codes and catalogs are
+# PostgreSQL's own code.
 # Their cells read missing, and REPORT.md says why.
 - id: compat.replay
   runner: temper
@@ -25,6 +26,7 @@
     pg_duckdb.release: {reference: 1, pg_duckdb_a: 1, pg_duckdb_a2: 1, pg_duckdb: 1}
     doltgres.release: {reference: 1, doltgres_ref_a: 1, doltgres_ref_a2: 1, doltgres: 1}
     yugabyte.release: {reference: 1, yugabyte_ref_a: 1, yugabyte_ref_a2: 1, yugabyte: 1}
+    pg_clickhouse.release: {reference: 1, pg_clickhouse_ch: 1, pg_clickhouse_a: 1, pg_clickhouse_a2: 1, pg_clickhouse: 1}
   covers:
     - compat.matches_postgres
     - "sql.command/ABORT"
