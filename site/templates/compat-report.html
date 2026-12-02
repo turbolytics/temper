@@ -27,6 +27,17 @@
 <p class="note">{{commas .Confirmed}} confirmed {{plural .Confirmed "issue" "issues"}}. An issue is one cause, however many statements hit it. The numbers under each bar are the issues seen in that test suite&#39;s SQL, and one issue can be seen in several.{{if .Header.Withheld}} {{.Header.Withheld}} {{plural .Header.Withheld "finding" "findings"}} withheld until the maintainers have handled {{plural .Header.Withheld "it" "them"}}.{{end}}</p>
 </section>
 
+{{if .Causes}}{{with .Causes}}<section class="panel" id="causes">
+<h2>Where the differences come from</h2>
+<ul class="causes">
+<li><b>{{commas .Own}}</b> {{$.Report.Name}}&#39;s own</li>
+<li><b>{{commas .Inherited}}</b> inherited from {{if .Base}}{{.Base}} or {{end}}a dependency</li>
+{{if .Expected}}<li><b>{{commas .Expected}}</b> from {{$.Report.Name}}&#39;s setup, not its behavior</li>{{end}}
+{{if .Documented}}<li><b>{{commas .Documented}}</b> described in {{$.Report.Name}}&#39;s own documentation</li>{{end}}
+</ul>{{end}}
+{{with .Tracker}}<p class="note">{{commas .Tracked}} tracked in {{$.Report.Name}}&#39;s issue tracker, {{commas .Untracked}} not. Of {{$.Report.Name}}&#39;s own: {{commas .OwnTracked}} tracked, {{commas .OwnUntracked}} not.</p>{{end}}
+</section>{{end}}
+
 {{if .Biggest}}
 <section class="panel" id="top-findings">
 <h2>Top findings</h2>
@@ -50,6 +61,9 @@
 {{if .Intermittent}}<details><summary>Intermittent findings · {{len .Intermittent}}</summary>
 <p>These reproduced in some runs on fresh servers, but not in all of them.</p>
 <ul>{{range .Intermittent}}<li><code>{{.FeatureName}}</code>: {{.What}} · {{.Confirmation}}</li>{{end}}</ul></details>{{end}}
+{{if .Unverified}}<details><summary>Couldn&#39;t isolate · {{len .Unverified}}</summary>
+<p>These differences couldn&#39;t be run alone with the setup they need, so they weren&#39;t confirmed. They still count in the score.</p>
+<ul>{{range .Unverified}}<li><code>{{.FeatureName}}</code>: {{.What}} · {{commas .Statements}} {{plural .Statements "statement" "statements"}}</li>{{end}}</ul></details>{{end}}
 <details><summary>Documented · {{len .Documented}}</summary>
 <p>Differences {{.Name}}&#39;s own documentation describes.</p>
 {{if .Documented}}<ul>{{range .Documented}}<li><code>{{.FeatureName}}</code>: {{.What}}</li>{{end}}</ul>{{end}}</details>

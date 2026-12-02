@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>{{ page.name }} {{ page.version }}: PostgreSQL {{ page.postgres_version.split(".")[0] }} compatibility report</title>
+<link rel="stylesheet" href="print.css">
+</head>
+<body>
+{% set name = page.name %}
+<header class="masthead">
+  <span class="eyebrow">PostgreSQL {{ page.postgres_version.split(".")[0] }} compatibility report{% if page.withheld %} · private{% endif %}</span>
+  <span class="eyebrow">Report {{ page.report_id }}</span>
+</header>
+
+<section id="glance">
+<h1>{{ name }} {{ page.version }}</h1>
+<p class="kicker">Results at a glance</p>
+<div class="hero">
+  <div class="pct">{{ page.header.score | pct }}</div>
+  <div class="sub">of the PostgreSQL features we tested give PostgreSQL's answer. {{ page.header.crashes }} {{ page.header.crashes | plural("statement", "statements") }} crashed the server.</div>
+</div>
+<p class="note">Tested {{ page.tested }} against PostgreSQL {{ page.postgres_version }} · Method version {{ page.method.version }} · {{ page.confirmed | commas }} confirmed {{ page.confirmed | plural("issue", "issues") }}</p>
+{% if page.held_up %}<p>{{ page.held_up }}</p>{% endif %}
+
+<h2>The scope</h2>
+<div class="funnel">
+{% for s in page.scope_steps %}<div class="step"><b>{{ s.n | commas }}</b><strong>{{ s.title }}</strong><span>{{ s.detail }}</span></div>{% endfor %}
+</div>
+
+<h2>How {{ name }} sits in that surface</h2>
+<p class="note">Each bar is the features we tested in that group. <span class="swatch ok"></span>match <span class="swatch bad"></span>differ</p>
+<table class="surface">
+{% for g in page.surface %}<tr><td class="lab">{{ g.label }}</td><td class="barcell"><div class="bar"><span class="ok" style="width: {{ g.match_share | pct }}"></span><span class="bad" style="width: {{ g.differ_share | pct }}"></span></div></td><td class="num"><b>{{ g.match | commas }}</b> match · <b class="badt">{{ g.differ | commas }}</b> differ</td><td class="num muted">{{ g.issues | commas }} {{ g.issues | plural("issue", "issues") }}</td></tr>
+{% endfor %}
+</table>
+
+<h2>What a difference means for your app</h2>
+<table class="buckets">
+{% for b in page.buckets %}<tr><td class="bl"><b>{{ b.label }}</b><br><span class="muted">{{ b.meaning }}</span></td><td class="barcell"><div class="bar"><span class="{{ b.tone }}" style="width: {{ b.share | pct }}"></span></div></td><td class="num"><b>{{ b.issues | commas }}</b></td></tr>
+{% endfor %}
+</table>
+
+<h2>Where the differences come from</h2>
+{% if page.causes %}
+<div class="causes">
+  <div><b>{{ page.causes.own | commas }}</b>{{ name }}'s own</div>
+  <div><b>{{ page.causes.inherited | commas }}</b>inherited from {% if page.causes.base %}{{ page.causes.base }} or {% endif %}a dependency</div>
+  {% if page.causes.expected %}<div><b>{{ page.causes.expected | commas }}</b>from {{ name }}'s setup, not its behavior</div>{% endif %}
+  {% if page.causes.documented %}<div><b>{{ page.causes.documented | commas }}</b>described in {{ name }}'s own documentation</div>{% endif %}
+  {% if page.causes.withheld %}<div><b>{{ page.causes.withheld | commas }}</b>withheld from public pages</div>{% endif %}
+</div>
+{% if page.tracker %}<p class="note">{{ page.tracker.tracked | commas }} tracked in {{ name }}'s issue tracker, {{ page.tracker.untracked | commas }} not. Of {{ name }}'s own: {{ page.tracker.own_tracked | commas }} tracked, {{ page.tracker.own_untracked | commas }} not.</p>{% endif %}
+{% else %}<p class="none">None.</p>{% endif %}
+</section>
+
+<section id="top" class="page-break">
+<h2 class="section">Top findings</h2>
+{% for i in page.biggest %}
+<div class="card">
+  <p class="type">{{ i.outcome_label }}{% if i.inherited_from %} · inherited from {{ i.inherited_from }}{% endif %}{% if i.issue %} · tracked #{{ i.issue.rsplit("/", 1)[-1] }}{% endif %}</p>
+  <p class="big">{{ i.what }}</p>
+  <pre>{{ i.sql }}</pre>
+  <p class="answers"><span class="muted">PostgreSQL</span> <code>{{ i.postgres_short }}</code></p>
+  <p class="answers"><span class="muted">{{ name }}</span> <code>{{ i.product_short }}</code></p>
+  <p class="muted small">{{ i.statements | commas }} {{ i.statements | plural("statement", "statements") }} · {{ i.confirmation }} · <code>{{ i.repro }}</code></p>
+</div>
+{% else %}<p class="none">None.</p>
+{% endfor %}
+{% if not full %}<p class="note teaser-end">The full report lists every finding, with each statement, both answers and the command that reproduces it.</p>{% endif %}
+</section>
+
+{% if full %}
+<section id="findings" class="page-break">
+<h2 class="section">Every finding</h2>
+<p class="note">Every issue that reproduced in every one of at least 10 runs on fresh servers, by what it means for an app, then by rank.</p>
+{% set ns = namespace(any=false) %}
+{% for g in page.findings %}{% if g.issues %}{% set ns.any = true %}
+<h3>{{ g.label }} · {{ g.issues | length }}</h3>
+<table class="inv">
+<thead><tr><th>#</th><th>Feature</th><th>What happens</th><th>PostgreSQL</th><th>{{ name }}</th><th>Stmts</th><th>Cause</th><th>Tracker</th></tr></thead>
+{% for i in g.issues %}<tr><td class="num">{{ i.rank }}</td><td><code>{{ i.feature_name }}</code><br><span class="muted small">{{ i.kind }}</span></td><td>{{ i.what }}</td><td><code>{{ i.postgres_short }}</code></td><td><code>{{ i.product_short }}</code></td><td class="num">{{ i.statements | commas }}</td><td class="small">{% if i.withheld %}withheld{% elif i.expected %}setup{% elif i.inherited_from %}{{ i.inherited_from }}{% elif i.inherited %}dependency{% else %}{{ name }}{% endif %}</td><td class="small">{% if i.issue %}<a href="{{ i.issue }}">#{{ i.issue.rsplit("/", 1)[-1] }}</a>{% else %}not tracked{% endif %}</td></tr>
+{% endfor %}
+</table>
+{% endif %}{% endfor %}
+{% if not ns.any %}<p class="none">None.</p>{% endif %}
+</section>
+
+<section id="appendix" class="page-break">
+<h2 class="section">Appendix</h2>
+{% if page.withheld %}
+<h3>Withheld from public pages · {{ page.withheld | length }}</h3>
+<p>Security-related findings, shared only with {{ name }}'s maintainers until they've handled them.</p>
+<ul>{% for i in page.withheld %}<li><code>{{ i.feature_name }}</code>: {{ i.what }} · {{ i.withheld_why }}</li>{% endfor %}</ul>
+{% endif %}
+{% if page.intermittent %}
+<h3>Intermittent · {{ page.intermittent | length }}</h3>
+<p>These reproduced in some runs on fresh servers, but not in all of them.</p>
+<ul>{% for i in page.intermittent %}<li><code>{{ i.feature_name }}</code>: {{ i.what }} · {{ i.confirmation }}</li>{% endfor %}</ul>
+{% endif %}
+{% if page.unverified %}
+<h3>Couldn't isolate · {{ page.unverified | length }}</h3>
+<p>These differences couldn't be run alone with the setup they need, so they weren't confirmed. They still count in the score.</p>
+<ul>{% for i in page.unverified %}<li><code>{{ i.feature_name }}</code>: {{ i.what }} · {{ i.statements | commas }} {{ i.statements | plural("statement", "statements") }}</li>{% endfor %}</ul>
+{% endif %}
+<h3>Inherited · {{ page.inherited | length }}</h3>
+<p>Findings whose fix belongs in a dependency or in the PostgreSQL release {{ name }} is built on. They stay in the list above, because users of {{ name }} still hit them.</p>
+{% if page.inherited %}<ul>{% for i in page.inherited %}<li><code>{{ i.feature_name }}</code>: {% if i.inherited %}{{ i.inherited }}{% else %}{{ i.inherited_from }}{% endif %}</li>{% endfor %}</ul>{% else %}<p class="none">None.</p>{% endif %}
+{% if page.expected %}
+<h3>Expected differences · {{ page.expected | length }}</h3>
+<p>Differences that come from {{ name }}'s setup rather than its behavior.</p>
+<ul>{% for i in page.expected %}<li><code>{{ i.feature_name }}</code>: {{ i.expected }}</li>{% endfor %}</ul>
+{% endif %}
+<h3>Documented · {{ page.documented | length }}</h3>
+<p>Differences {{ name }}'s own documentation describes.</p>
+{% if page.documented %}<ul>{% for i in page.documented %}<li><code>{{ i.feature_name }}</code>: {{ i.what }}</li>{% endfor %}</ul>{% else %}<p class="none">None.</p>{% endif %}
+<h3>Not counted</h3>
+<table class="statuses">{% for n in page.not_counted %}<tr><td>{{ n.label }}</td><td class="num">{{ n.n | commas }}</td></tr>{% endfor %}</table>
+{% if page.scope %}
+<h3>What's out of scope</h3>
+<ul>{% for s in page.scope %}<li><code>{{ s.members }}</code>: {{ s.why }}</li>{% endfor %}</ul>
+{% endif %}
+<h3>Method and reproduction</h3>
+<p>Every statement runs on {{ name }} and on two PostgreSQL servers. This report used method version {{ page.method.version }}, updated {{ page.method.date }}.</p>
+{% if page.pins %}<ul>{% for p in page.pins %}<li>{{ p.name }}: <code>{{ p.image }}</code></li>{% endfor %}</ul>{% endif %}
+<pre>make compat-postgres RESULTS=../compat-results
+make confirm-compat-postgres SUBJECT={{ page.subject }} RESULTS=../compat-results</pre>
+{% if page.review.shared %}<p class="note">Shared with the maintainers on {{ page.review.shared }}{% if page.review.where_label %} ({{ page.review.where_label }}){% endif %}.</p>{% endif %}
+</section>
+{% endif %}
+</body>
+</html>

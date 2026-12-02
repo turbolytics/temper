@@ -1,6 +1,6 @@
 # pg_clickhouse as a compatibility subject
 
-Status: built, 2026-12-02. Method 1.2. "As built" at the end lists what changed while building.
+Status: built and run, 2026-12-02. Method 1.2.1. "As built" at the end lists what changed while building.
 
 ## Why
 
@@ -175,3 +175,28 @@ table, and reruns the statement alone.
 - **The isolated check compares a table by fetching its rows.** Its usual
   fingerprint casts a whole row, which pg_clickhouse refuses on a foreign
   table.
+- **Method 1.2.1.** The run used main's method 1.2.1. pg_clickhouse has no
+  base release to inherit issues from: all three sides run PostgreSQL 17.11.
+- **A schema command PostgreSQL refuses on a foreign table is skipped on
+  side b.** Indexes, constraints, comments and locks are examples. The
+  statement runs behind a savepoint, so a refusal doesn't abort an
+  application's transaction. The ledger records each skip.
+- **A difference on a statement the product doesn't claim counts as handed
+  to PostgreSQL.** Schema commands are the main case. The difference still
+  marks the table as diverged for later statements.
+- **Two documented rules were added after the first run:** constraints are
+  not enforced on foreign tables, and `UPDATE` or `DELETE` that ClickHouse
+  cannot run whole is refused.
+
+## Known limits of the first run
+
+- **The harness sets `DateStyle` to `Postgres, MDY`,** as PostgreSQL's
+  regression tests do. pg_clickhouse sends date constants in the session's
+  style and ClickHouse cannot parse them. Applications that keep the default
+  style would not see those errors.
+- **A foreign table has no keys.** Statements that depend on a primary key,
+  such as `ON CONFLICT` or grouping by the key alone, fail on side b for that
+  reason and not because of a product defect.
+- **The runs were started by hand,** each under its own Compose project. The
+  scenario runner names its project after the scenario, so two sessions
+  cannot use it at once.

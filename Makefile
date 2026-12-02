@@ -3,7 +3,7 @@
 TEMPER  := go run ./cmd/temper
 EXAMPLE := examples/inventory
 
-.PHONY: test evidence matrix check-matrix example example-matrix compat-postgres check-compat-postgres confirm-compat-postgres inherit-compat-postgres publish-compat-report correctness-clickhouse check-correctness-clickhouse site serve-site refresh-projects findings-check og-image
+.PHONY: test evidence matrix check-matrix example example-matrix compat-postgres check-compat-postgres confirm-compat-postgres inherit-compat-postgres pdf-compat-report publish-compat-report correctness-clickhouse check-correctness-clickhouse site serve-site refresh-projects findings-check og-image
 
 test:
 	go vet ./...
@@ -85,6 +85,18 @@ inherit-compat-postgres:
 	$(INHERIT) up -d --wait --force-recreate --renew-anon-volumes $$svc; \
 	status=0; $(INHERIT) run --rm --no-deps -v $(abspath $(RESULTS))/postgres:/results oracle inherit $(SUBJECT) /results/reports/$(SUBJECT) || status=$$?; \
 	$(INHERIT) down --volumes; exit $$status
+
+# One product's report PDFs, for the vendor: oracle page --private, then the
+# renderer. Everything lands in the results checkout, under
+# RESULTS/postgres/reports/SUBJECT/private/ (page.json, findings.csv,
+# buckets.json, teaser.pdf, report.pdf). Nothing is written into temper.
+#   make pdf-compat-report SUBJECT=yugabyte.release RESULTS=../compat-results
+pdf-compat-report:
+	@test -n "$(RESULTS)" -a -n "$(SUBJECT)" || { echo "set SUBJECT and RESULTS"; exit 2; }
+	docker compose -f $(COMPAT)/compose.yml run --rm --no-deps -T -v $(abspath $(RESULTS))/postgres:/results \
+		oracle page $(SUBJECT) /results/reports/$(SUBJECT) /results/reports/$(SUBJECT)/private --private
+	docker compose -f $(COMPAT)/compose.yml --profile pdf run --rm -T -v $(abspath $(RESULTS))/postgres:/results \
+		pdf python -m pdf /results/reports/$(SUBJECT)/private
 
 # Publish one product's report: its review.yml must say status: published.
 # Withheld findings stay out of every file. Commit the snapshot in a PR.

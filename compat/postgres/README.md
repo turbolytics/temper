@@ -52,7 +52,7 @@ Every statement ends with one of 11 outcomes. Crashes and silent wrong answers a
 | Outcome | Meaning |
 |---|---|
 | Not claimed | Your product doesn't claim the feature, or handed the statement to PostgreSQL to run. See Claims on the [method page](https://temper.turbolytics.io/compatibility/method/#claims). |
-| Blocked | An earlier difference prevents a fair test. Examples are an aborted transaction, a table only one side has, or a table an earlier statement changed differently on your product. A different answer becomes Blocked this last way only when it matches PostgreSQL run alone, with PostgreSQL's rows copied in, and an earlier statement it depends on is shown to differ. That statement counts instead. A write can report the same result as PostgreSQL and still store different rows; the harness finds it by replaying the writes one at a time, and it counts as a different answer. |
+| Blocked | An earlier difference prevents a fair test. Examples are an aborted transaction, a table only one side has, or a table an earlier statement changed differently on your product. A different answer becomes Blocked this last way only when it matches PostgreSQL run alone, with PostgreSQL's rows copied in, and an earlier statement it depends on is shown to differ. That statement counts instead. A write through a view counts as a write to the tables under it. A write can report the same result as PostgreSQL and still store different rows; the harness finds it by replaying the writes one at a time, and it counts as a different answer. |
 | Row order | The same rows in a different order, where `ORDER BY` leaves ties. |
 | Noise | PostgreSQL disagreed with itself. |
 
@@ -62,7 +62,7 @@ Every difference that counts lands in exactly one bucket. Wrong errors,
 different types and refusals group by their signature (the error codes and a
 normalized message, or the column types that differ), so one cause is one
 bucket across every feature it touches. Crashes and silent wrong answers,
-whose messages don't name a cause, group by signature and feature. A
+whose messages don't name a cause, group by signature and feature. They also group by statement type (`select`, `delete` and so on), and a query that reads only system catalogs groups apart. A
 statement whose features all pass elsewhere takes its most specific feature
 (function, then type, operator, syntax, command).
 
@@ -110,12 +110,15 @@ make confirm-compat-postgres SUBJECT=pg_duckdb.release RESULTS=../compat-results
 
 It writes `confirm.json` beside `report.json`: for each bucket, the rounds it
 reproduced in, the rounds run, and why each miss missed.
+A write proven to store other rows is confirmed the same way: each round replays the setup and the write, and the table must match PostgreSQL's before the write and differ after it.
 
 | Rounds reproduced | Label |
 |---|---|
 | 10 of 10 | Confirmed 10/10 |
 | 1 to 9 | Intermittent |
 | 0 | Didn't reproduce alone |
+
+A bucket of differences the isolated check couldn't verify isn't confirmed: PostgreSQL's own answer changed when run alone, so no rerun can reproduce it. The report lists those buckets under "Couldn't isolate", apart from the findings, and they still count in the score.
 
 `oracle confirm <subject> --bucket <id>` reruns one bucket and prints its
 setup, its statement and both answers.

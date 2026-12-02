@@ -49,6 +49,8 @@ class Access:
     truncates: set = field(default_factory=set)
     uses: set = field(default_factory=set)
     view_sources: dict = field(default_factory=dict)
+    # Plain views only (never a materialized one): a write through one writes these.
+    views: dict = field(default_factory=dict)
     search_path: list | None = None
     txn: tuple | None = None
     session: bool = False
@@ -294,6 +296,8 @@ def _statement(stmt, w: _Walk) -> None:
                                           and _name(stmt.objtype) == "OBJECT_MATVIEW"):
         name = next(iter(acc.creates))
         acc.view_sources[name] = set(acc.reads)
+        if isinstance(stmt, ast.ViewStmt):
+            acc.views[name] = set(acc.reads)
 
 
 def access(sql: str, search_path: list, temps: set | None = None, builtins: set | None = None) -> Access:

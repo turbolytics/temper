@@ -318,3 +318,44 @@ func TestInheritedFromTheBaseReleaseIsShown(t *testing.T) {
 		t.Error("the Inherited list doesn't name the base release")
 	}
 }
+
+// The page shows where the confirmed differences come from, and how many the
+// product's own tracker already covers, from page.json's causes and tracker.
+func TestCausesAndTrackerPanelRenders(t *testing.T) {
+	temper.Covers(t, "site.compatibility_published")
+	out := buildReports(t)
+	acme := html.UnescapeString(regexp.MustCompile(`<[^>]+>`).ReplaceAllString(read(t, filepath.Join(out, acmePage)), ""))
+	for _, want := range []string{
+		"Where the differences come from",
+		"1 acmedb's own", "2 inherited from PostgreSQL 15.12 or a dependency",
+		"1 tracked in acmedb's issue tracker, 2 not",
+	} {
+		if !strings.Contains(acme, want) {
+			t.Errorf("the causes panel lacks %q", want)
+		}
+	}
+}
+
+// Differences the isolated check couldn't run alone are listed apart from the
+// findings, from page.json's unverified, and only when there are some.
+func TestReportListsUnverifiedApart(t *testing.T) {
+	temper.Covers(t, "site.compatibility_published")
+	if strings.Contains(html.UnescapeString(read(t, filepath.Join(buildReports(t), acmePage))), "Couldn't isolate") {
+		t.Error("a page with no unverified differences shows the section")
+	}
+	reports := snapshots(t)
+	p := filepath.Join(reports, "postgres-17", "acmedb.release", "page.json")
+	var v map[string]any
+	b, _ := os.ReadFile(p)
+	json.Unmarshal(b, &v)
+	v["unverified"] = []any{map[string]any{"anchor": "aaaa000009", "feature_name": "lonely_fn",
+		"what": "Silent wrong answer", "statements": 4, "confirmation": "Couldn't isolate"}}
+	b, _ = json.Marshal(v)
+	os.WriteFile(p, b, 0o644)
+	page := html.UnescapeString(read(t, filepath.Join(buildFrom(t, reports), acmePage)))
+	for _, want := range []string{"Couldn't isolate · 1", "<code>lonely_fn</code>", "They still count in the score."} {
+		if !strings.Contains(page, want) {
+			t.Errorf("page lacks %q", want)
+		}
+	}
+}

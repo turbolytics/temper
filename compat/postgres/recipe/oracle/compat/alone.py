@@ -529,7 +529,7 @@ def _count_write(line: dict, table: str) -> None:
     line["outcome"] = "differs"
     line["reason"] = f"its output matched, but it stored different rows in {table}"
     # The proof is this write's isolated result: a resumed run leaves it be.
-    line["isolated"] = {"result": "root", "setup": 0, "copied": [],
+    line["isolated"] = {"result": "root", "setup": 0, "copied": [], "stored": table,
                         "why": f"stored different rows in {table} than PostgreSQL, proven by replaying the writes"}
 
 

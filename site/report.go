@@ -72,7 +72,23 @@ type pageData struct {
 			Issues int    `json:"issues"`
 		} `json:"seen"`
 	} `json:"buckets"`
-	Risks          []riskRow   `json:"risks"`
+	Risks []riskRow `json:"risks"`
+	// Causes and Tracker count the confirmed issues: by where they come from,
+	// and by whether the product's issue tracker has them. An older snapshot
+	// has neither, and the page hides the panel.
+	Causes *struct {
+		Own        int    `json:"own"`
+		Inherited  int    `json:"inherited"`
+		Expected   int    `json:"expected"`
+		Documented int    `json:"documented"`
+		Base       string `json:"base"`
+	} `json:"causes"`
+	Tracker *struct {
+		Tracked      int `json:"tracked"`
+		Untracked    int `json:"untracked"`
+		OwnTracked   int `json:"own_tracked"`
+		OwnUntracked int `json:"own_untracked"`
+	} `json:"tracker"`
 	Confirmed      int         `json:"confirmed"`
 	MostlyTypeNote bool        `json:"mostly_type_note"`
 	Biggest        []pageIssue `json:"biggest"`
@@ -88,6 +104,7 @@ type pageData struct {
 		Issues []pageIssue `json:"issues"`
 	} `json:"findings"`
 	Intermittent []pageIssue `json:"intermittent"`
+	Unverified   []pageIssue `json:"unverified"`
 	Documented   []pageIssue `json:"documented"`
 	Inherited    []pageIssue `json:"inherited"`
 	NotCounted   []struct {

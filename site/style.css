@@ -365,3 +365,5 @@ main > section.studies { border-top: 0; padding-top: 0; }
 .report table.inv tr:target td { background: var(--accent-soft); }
 .report #fine-print details { border-bottom: 1px solid var(--border); padding: 10px 0; }
 .report #fine-print summary { cursor: pointer; color: var(--text); }
+.report ul.causes { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 0.5rem 2rem; }
+.report ul.causes b { display: block; font-size: 1.6em; }

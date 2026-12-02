@@ -99,7 +99,7 @@ def test_an_issue_carries_what_the_page_shows():
         "statements": 9, "suite_statements": 1, "columns": ["Django"],
         "sql": "SELECT sum(x) FROM t", "postgres": "10", "product": "11",
         "confirmation": "Confirmed 10/10", "repro": "oracle confirm acmedb.release --bucket aaaa000002",
-        "issue": "https://github.com/example/acmedb/issues/2", "inherited": "", "inherited_from": "",
+        "issue": "https://github.com/example/acmedb/issues/2", "inherited": "", "inherited_from": "", "withheld": False, "withheld_why": "", "expected": "",
         "impact": "Totals come out one too high.",
     }
     inherited = p["inherited"]
@@ -413,3 +413,127 @@ def test_publish_reads_the_inherit_file_into_page_and_csv(tmp_path):
     rows = (tmp_path / "out" / "findings.csv").read_text().splitlines()
     assert rows[0].endswith(",inherited_from")
     assert any(r.split(",")[1] == "aaaa000002" and r.endswith(",PostgreSQL 15.12") for r in rows[1:])
+
+
+def test_private_keeps_withheld_findings_marked(tmp_path):
+    src = source(tmp_path)
+    page.publish(src, tmp_path / "out", private=True)
+    p = json.loads((tmp_path / "out" / "page.json").read_text())
+    w = {i["anchor"]: i for i in p["withheld"]}
+    assert set(w) == {"aaaa000003"}
+    assert w["aaaa000003"]["withheld"] is True
+    assert w["aaaa000003"]["withheld_why"] == "touches access checks; the maintainers are fixing it"
+    assert "aaaa000003" in (tmp_path / "out" / "findings.csv").read_text()
+
+
+def test_private_doesnt_need_status_published_or_a_review_note(tmp_path):
+    src = source(tmp_path)
+    edit(src / "review.yml", "status: published", "status: private")
+    edit(src / "review.yml", "  shared: 2026-11-27\n", "")
+    page.publish(src, tmp_path / "out", private=True)
+    with pytest.raises(SystemExit, match="status"):
+        page.publish(src, tmp_path / "pub")
+
+
+def test_private_refuses_paths_outside_results(tmp_path):
+    src = source(tmp_path)
+    for bad in ("/tmp/x", "/results/../etc/x", "relative/x"):
+        with pytest.raises(SystemExit, match="/results"):
+            page.main(["acmedb.release", str(src), bad, "--private"])
+
+
+def test_private_folder_may_hold_the_pdfs(tmp_path):
+    src = source(tmp_path)
+    page.publish(src, tmp_path / "out", private=True)
+    (tmp_path / "out" / "report.pdf").write_bytes(b"%PDF")
+    page.publish(src, tmp_path / "out", private=True)  # rewrites page.json, keeps going
+
+
+def test_public_mode_still_strips_withheld(tmp_path):
+    src = source(tmp_path)
+    page.publish(src, tmp_path / "pub")
+    p = json.loads((tmp_path / "pub" / "page.json").read_text())
+    assert p["withheld"] == []
+    assert "aaaa000003" not in (tmp_path / "pub" / "findings.csv").read_text()
+
+
+def _with_inherit(change=None):
+    report, buckets, confirm, review = inputs("acmedb.release")
+    inherit = json.loads((FIXTURES / "reports" / "acmedb.release" / "inherit.json").read_text())
+    if change:
+        change(report, buckets, confirm, review)
+    return page.build_page(report, buckets, confirm, review, inherit=inherit)
+
+
+def test_causes_count_confirmed_issues_by_cause():
+    # Confirmed and public: aaaa000001 (own crash), aaaa000002 (inherited by
+    # oracle inherit), aaaa000004 (inherited by review.yml's upstream link).
+    assert _with_inherit()["causes"] == {"own": 1, "inherited": 2, "expected": 0, "documented": 0,
+                                         "withheld": 0, "base": "PostgreSQL 15.12"}
+
+
+def test_tracker_counts_links_overall_and_for_own():
+    assert _with_inherit()["tracker"] == {"tracked": 1, "untracked": 2, "own_tracked": 0, "own_untracked": 1}
+
+
+def test_a_bucket_counts_under_one_cause():
+    def mark(report, buckets, confirm, review):
+        review["expected"] = {"aaaa000002": "a setup difference", "aaaa000001": "preinstalled extension"}
+    c = _with_inherit(mark)["causes"]
+    assert (c["expected"], c["inherited"], c["own"]) == (2, 1, 0)  # expected wins over inherited
+
+
+def test_expected_issues_carry_their_reason_and_list():
+    def mark(report, buckets, confirm, review):
+        review["expected"] = {"aaaa000001": "preinstalled extension"}
+    p = _with_inherit(mark)
+    assert [(i["anchor"], i["expected"]) for i in p["expected"]] == [("aaaa000001", "preinstalled extension")]
+
+
+def test_review_yml_accepts_expected_and_checks_its_ids(tmp_path):
+    src = source(tmp_path)
+    edit(src / "review.yml", "corrections: []", "corrections: []\nexpected:\n  nope000000: setup")
+    with pytest.raises(SystemExit, match="nope000000"):
+        page.publish(src, tmp_path / "out")
+
+
+def _mark_unverified(bid):
+    def change(report, buckets, confirm, review):
+        next(b for b in buckets if b["id"] == bid)["unverified"] = True
+    return change
+
+
+def test_unverified_buckets_are_listed_apart():
+    p = page_for("acmedb.release", _mark_unverified("aaaa000001"))
+    assert [i["anchor"] for i in p["unverified"]] == ["aaaa000001"]
+    assert "aaaa000001" not in listed(p)
+    assert all(i["anchor"] != "aaaa000001" for i in p["intermittent"])
+    assert p["unverified"][0]["confirmation"] == "Couldn't isolate"
+
+
+def test_no_unverified_buckets_is_an_empty_list():
+    assert page_for("acmedb.release")["unverified"] == []
+
+
+def test_publish_strips_withheld_unverified(tmp_path):
+    def change(src):
+        path = src / "buckets.json"
+        data = json.loads(path.read_text())
+        next(b for b in data["buckets"] if b["id"] == "aaaa000003")["unverified"] = True
+        path.write_text(json.dumps(data))
+    dst = published(tmp_path, change)
+    p = json.loads((dst / "page.json").read_text())
+    assert p["unverified"] == []
+    for leak in ("aaaa000003", "hidden-sql"):
+        assert leak not in (dst / "page.json").read_text()
+
+
+def test_findings_csv_labels_unverified_like_the_page(tmp_path):
+    def change(src):
+        path = src / "buckets.json"
+        data = json.loads(path.read_text())
+        next(b for b in data["buckets"] if b["id"] == "aaaa000001")["unverified"] = True
+        path.write_text(json.dumps(data))
+    dst = published(tmp_path, change)
+    row = next(r for r in (dst / "findings.csv").read_text().splitlines() if ",aaaa000001," in r)
+    assert "Couldn't isolate" in row
