@@ -1,0 +1,89 @@
+/* Letter pages, the bundled fonts and a running footer. The match and differ
+   colours are the site's (site/style.css .report .ok and .bad): a test keeps
+   them equal. */
+@font-face { font-family: "Inter"; font-weight: 400; src: url("../../fonts/Inter-Regular.ttf"); }
+@font-face { font-family: "Inter"; font-weight: 500; src: url("../../fonts/Inter-Medium.ttf"); }
+@font-face { font-family: "Inter"; font-weight: 600; src: url("../../fonts/Inter-SemiBold.ttf"); }
+@font-face { font-family: "Inter"; font-weight: 700; src: url("../../fonts/Inter-Bold.ttf"); }
+@font-face { font-family: "Space Grotesk"; font-weight: 500; src: url("../../fonts/SpaceGrotesk-Medium.ttf"); }
+@font-face { font-family: "Space Grotesk"; font-weight: 700; src: url("../../fonts/SpaceGrotesk-Bold.ttf"); }
+@font-face { font-family: "JetBrains Mono"; font-weight: 400; src: url("../../fonts/JetBrainsMono-Regular.ttf"); }
+@font-face { font-family: "JetBrains Mono"; font-weight: 500; src: url("../../fonts/JetBrainsMono-Medium.ttf"); }
+
+:root {
+  --ink: #0E1116; --muted: #4B5563; --rule: #D9DCE1; --wash: #F5F6F7; --accent: #0F5E57;
+  --ok: #3fb37f; --bad: #e5534b; --warn: #B54708;
+}
+
+@page {
+  size: Letter;
+  margin: 0.65in 0.7in 0.75in 0.7in;
+  @bottom-center { content: "Page " counter(page) " of " counter(pages); font: 400 7.5pt "Inter"; color: #4B5563; }
+  @bottom-right { content: "Independent check by Turbolytics"; font: 400 7.5pt "Inter"; color: #4B5563; }
+}
+
+html { font: 400 9pt/1.45 "Inter"; color: var(--ink); }
+body { margin: 0; }
+h1, h2, h3 { font-family: "Space Grotesk"; font-weight: 700; line-height: 1.15; break-after: avoid; }
+h1 { font-size: 24pt; margin: 4pt 0 2pt; }
+h2 { font-size: 11pt; margin: 14pt 0 6pt; }
+h2.section { font-size: 15pt; margin-top: 0; }
+h3 { font-size: 10pt; margin: 12pt 0 4pt; }
+p { margin: 0 0 5pt; }
+a { color: var(--accent); text-decoration: none; overflow-wrap: anywhere; }
+code, pre, .mono { font-family: "JetBrains Mono"; font-size: 7.5pt; overflow-wrap: anywhere; word-break: break-word; }
+pre { white-space: pre-wrap; background: var(--wash); padding: 5pt 6pt; margin: 4pt 0; }
+.muted, .note, .none { color: var(--muted); }
+.note { font-size: 8pt; }
+.small { font-size: 7.5pt; }
+.page-break { break-before: page; }
+.eyebrow { font: 500 7.5pt "JetBrains Mono"; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.kicker { font: 500 8pt "JetBrains Mono"; letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent); margin-bottom: 8pt; }
+.masthead { display: flex; justify-content: space-between; border-bottom: 1.5pt solid var(--ink); padding-bottom: 5pt; }
+
+.hero { display: flex; align-items: center; gap: 14pt; margin: 6pt 0; }
+.hero .pct { font: 700 36pt "Space Grotesk"; color: var(--accent); }
+.hero .sub { font-size: 10pt; max-width: 4.2in; }
+
+.funnel { display: flex; gap: 6pt; }
+.funnel .step { flex: 1; border: 0.75pt solid var(--rule); padding: 6pt; }
+.funnel .step b { display: block; font: 700 14pt "Space Grotesk"; }
+.funnel .step strong { display: block; font-size: 8pt; }
+.funnel .step span { display: block; font-size: 7pt; color: var(--muted); margin-top: 2pt; }
+
+table { border-collapse: collapse; width: 100%; }
+td, th { vertical-align: top; padding: 3pt 4pt; text-align: left; }
+.surface td, .buckets td { border-bottom: 0.5pt solid var(--rule); }
+.barcell { width: 38%; }
+.bar { display: flex; height: 9pt; background: var(--wash); }
+.bar span { display: block; height: 9pt; }
+.ok { background: var(--ok); }
+.bad, .data, .outage { background: var(--bad); }
+.app, .blocker, .warn { background: var(--warn); }
+.badt { color: var(--bad); }
+.num { text-align: right; white-space: nowrap; }
+.lab { width: 22%; font-weight: 600; }
+.bl { width: 40%; }
+.swatch { display: inline-block; width: 7pt; height: 7pt; margin: 0 3pt 0 8pt; vertical-align: -0.5pt; }
+
+.causes { display: flex; gap: 16pt; margin: 4pt 0 6pt; }
+.causes div { font-size: 8.5pt; }
+.causes b { display: block; font: 700 16pt "Space Grotesk"; }
+
+.card { border: 0.75pt solid var(--rule); padding: 7pt 8pt; margin: 0 0 8pt; break-inside: avoid; }
+.card .type { font: 500 7.5pt "JetBrains Mono"; text-transform: uppercase; color: var(--accent); margin: 0; }
+.card .big { font: 700 10.5pt "Space Grotesk"; margin: 2pt 0 3pt; }
+.answers { margin: 1pt 0; }
+.teaser-end { margin-top: 10pt; }
+
+.inv { table-layout: fixed; font-size: 7.5pt; }
+.inv th, .inv td { box-sizing: border-box; } /* the widths below include padding, so the table fits the page */
+.inv th { font: 600 7pt "Inter"; color: var(--muted); border-bottom: 1pt solid var(--ink); }
+.inv td { border-bottom: 0.5pt solid var(--rule); overflow-wrap: anywhere; }
+.inv tr { break-inside: avoid; }
+.inv th:nth-child(1) { width: 4%; } .inv th:nth-child(2) { width: 13%; } .inv th:nth-child(3) { width: 22%; }
+.inv th:nth-child(4), .inv th:nth-child(5) { width: 16%; } .inv th:nth-child(6) { width: 6%; }
+.inv th:nth-child(7) { width: 14%; } .inv th:nth-child(8) { width: 9%; }
+.statuses td { border-bottom: 0.5pt solid var(--rule); }
+ul { margin: 2pt 0 6pt; padding-left: 14pt; }
+li { margin-bottom: 2pt; }

@@ -105,6 +105,16 @@ services:
     environment: {POSTGRES_PASSWORD: postgres}
     healthcheck: {test: [CMD, pg_isready, -U, postgres], interval: 2s, retries: 30}
 
+  # The report PDFs, rendered from page.json (python -m pdf PAGE_DIR). make
+  # pdf-compat-report mounts the results checkout at /results.
+  pdf:
+    build: recipe/pdf
+    volumes:
+      - ./recipe/pdf:/pdf
+      - ../../site/style.css:/site-style.css:ro
+      - ./recipe/oracle/tests/fixtures:/fixtures:ro
+    profiles: [pdf]
+
   # Capturing application traffic (recipe/capture.sh APP): a reference server
   # that logs every statement, and the application's own test suite run
   # against it. Started only with --profile capture.
