@@ -61,7 +61,7 @@ Every difference that counts lands in exactly one bucket. Wrong errors,
 different types and refusals group by their signature (the error codes and a
 normalized message, or the column types that differ), so one cause is one
 bucket across every feature it touches. Crashes and silent wrong answers,
-whose messages don't name a cause, group by signature and feature. A
+whose messages don't name a cause, group by signature and feature. They also group by statement type (`select`, `delete` and so on), and a query that reads only system catalogs groups apart. A
 statement whose features all pass elsewhere takes its most specific feature
 (function, then type, operator, syntax, command).
 
