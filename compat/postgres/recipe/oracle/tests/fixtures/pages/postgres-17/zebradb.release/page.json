@@ -59,6 +59,14 @@
   "title": "zebradb 0.9 against PostgreSQL 17.12",
   "type": "Compatibility"
  },
+ "causes": {
+  "base": "",
+  "documented": 0,
+  "expected": 0,
+  "inherited": 0,
+  "own": 2,
+  "withheld": 0
+ },
  "columns": [
   {
    "id": "app:django",
@@ -72,6 +80,7 @@
  "confirmed": 2,
  "discussion": "https://github.com/example/zebradb/issues/9",
  "documented": [],
+ "expected": [],
  "findings": [
   {
    "issues": [
@@ -81,6 +90,7 @@
       "Django"
      ],
      "confirmation": "Confirmed 10/10",
+     "expected": "",
      "feature": "sql.function/avg",
      "feature_name": "avg",
      "impact": "",
@@ -101,7 +111,9 @@
      "suite_statements": 1,
      "type": "silent",
      "type_label": "Silent wrong answer",
-     "what": "Silent wrong answer"
+     "what": "Silent wrong answer",
+     "withheld": false,
+     "withheld_why": ""
     }
    ],
    "key": "data",
@@ -125,6 +137,7 @@
       "Other test SQL"
      ],
      "confirmation": "Confirmed 10/10",
+     "expected": "",
      "feature": "sql.function/upper",
      "feature_name": "upper",
      "impact": "",
@@ -145,7 +158,9 @@
      "suite_statements": 0,
      "type": "wrong_error",
      "type_label": "Wrong error",
-     "what": "Wrong error"
+     "what": "Wrong error",
+     "withheld": false,
+     "withheld_why": ""
     }
    ],
    "key": "app",
@@ -432,6 +447,12 @@
   }
  ],
  "tested": "2026-11-29",
+ "tracker": {
+  "own_tracked": 0,
+  "own_untracked": 2,
+  "tracked": 0,
+  "untracked": 2
+ },
  "types": [
   {
    "label": "Silent wrong answer",
@@ -446,5 +467,6 @@
    "type": "wrong_error"
   }
  ],
- "version": "0.9"
+ "version": "0.9",
+ "withheld": []
 }

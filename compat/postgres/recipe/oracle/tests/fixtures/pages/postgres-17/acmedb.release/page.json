@@ -12,6 +12,7 @@
     "Django"
    ],
    "confirmation": "Confirmed 10/10",
+   "expected": "",
    "feature": "sql.function/sum",
    "feature_name": "sum",
    "impact": "Totals come out one too high.",
@@ -32,7 +33,9 @@
    "suite_statements": 1,
    "type": "silent",
    "type_label": "Silent wrong answer",
-   "what": "Totals come out one too high."
+   "what": "Totals come out one too high.",
+   "withheld": false,
+   "withheld_why": ""
   }
  ],
  "buckets": [
@@ -93,6 +96,14 @@
   "title": "acmedb 2.0.1 against PostgreSQL 17.12",
   "type": "Compatibility"
  },
+ "causes": {
+  "base": "PostgreSQL 15.12",
+  "documented": 0,
+  "expected": 0,
+  "inherited": 2,
+  "own": 1,
+  "withheld": 0
+ },
  "columns": [
   {
    "id": "app:django",
@@ -106,6 +117,7 @@
  "confirmed": 3,
  "discussion": "https://github.com/example/acmedb/discussions/1",
  "documented": [],
+ "expected": [],
  "findings": [
   {
    "issues": [
@@ -115,6 +127,7 @@
       "Django"
      ],
      "confirmation": "Confirmed 10/10",
+     "expected": "",
      "feature": "sql.function/sum",
      "feature_name": "sum",
      "impact": "Totals come out one too high.",
@@ -135,7 +148,9 @@
      "suite_statements": 1,
      "type": "silent",
      "type_label": "Silent wrong answer",
-     "what": "Totals come out one too high."
+     "what": "Totals come out one too high.",
+     "withheld": false,
+     "withheld_why": ""
     }
    ],
    "key": "data",
@@ -149,6 +164,7 @@
       "Other test SQL"
      ],
      "confirmation": "Confirmed 10/10",
+     "expected": "",
      "feature": "sql.function/boom",
      "feature_name": "boom",
      "impact": "",
@@ -169,7 +185,9 @@
      "suite_statements": 1,
      "type": "crash",
      "type_label": "Crash",
-     "what": "Crash"
+     "what": "Crash",
+     "withheld": false,
+     "withheld_why": ""
     }
    ],
    "key": "outage",
@@ -188,6 +206,7 @@
       "Other test SQL"
      ],
      "confirmation": "Confirmed 10/10",
+     "expected": "",
      "feature": "sql.operator//",
      "feature_name": "/",
      "impact": "",
@@ -208,7 +227,9 @@
      "suite_statements": 0,
      "type": "wrong_error",
      "type_label": "Wrong error",
-     "what": "Wrong error"
+     "what": "Wrong error",
+     "withheld": false,
+     "withheld_why": ""
     }
    ],
    "key": "app",
@@ -232,6 +253,7 @@
     "Django"
    ],
    "confirmation": "Confirmed 10/10",
+   "expected": "",
    "feature": "sql.function/sum",
    "feature_name": "sum",
    "impact": "Totals come out one too high.",
@@ -252,7 +274,9 @@
    "suite_statements": 1,
    "type": "silent",
    "type_label": "Silent wrong answer",
-   "what": "Totals come out one too high."
+   "what": "Totals come out one too high.",
+   "withheld": false,
+   "withheld_why": ""
   },
   {
    "anchor": "aaaa000004",
@@ -260,6 +284,7 @@
     "Other test SQL"
    ],
    "confirmation": "Confirmed 10/10",
+   "expected": "",
    "feature": "sql.operator//",
    "feature_name": "/",
    "impact": "",
@@ -280,7 +305,9 @@
    "suite_statements": 0,
    "type": "wrong_error",
    "type_label": "Wrong error",
-   "what": "Wrong error"
+   "what": "Wrong error",
+   "withheld": false,
+   "withheld_why": ""
   }
  ],
  "intermittent": [
@@ -290,6 +317,7 @@
     "Other test SQL"
    ],
    "confirmation": "Intermittent, 6/10",
+   "expected": "",
    "feature": "sql.type/text",
    "feature_name": "text",
    "impact": "",
@@ -310,7 +338,9 @@
    "suite_statements": 0,
    "type": "type",
    "type_label": "Different type",
-   "what": "Different type"
+   "what": "Different type",
+   "withheld": false,
+   "withheld_why": ""
   }
  ],
  "method": {
@@ -578,6 +608,12 @@
   }
  ],
  "tested": "2026-11-30",
+ "tracker": {
+  "own_tracked": 0,
+  "own_untracked": 1,
+  "tracked": 1,
+  "untracked": 2
+ },
  "types": [
   {
    "label": "Crash",
@@ -598,5 +634,6 @@
    "type": "wrong_error"
   }
  ],
- "version": "2.0.1"
+ "version": "2.0.1",
+ "withheld": []
 }

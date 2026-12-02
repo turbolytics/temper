@@ -6,6 +6,7 @@ order and filter is decided in this module.
 import csv
 import io
 import json
+import os
 import re
 import sys
 import tempfile
@@ -61,10 +62,30 @@ def _issue(b: dict, subject: str, names: dict, label: str, review: dict, inherit
         # Computed by oracle inherit: the product's base release fails the same way.
         "inherited_from": f"PostgreSQL {inherit['postgres']}" if base.get("status") == "inherited" else "",
         "impact": note.get("impact") or "",
+        # Only a private page holds withheld findings: publish strips them otherwise.
+        "withheld": b["id"] in (review.get("withheld") or {}),
+        "withheld_why": (review.get("withheld") or {}).get(b["id"]) or "",
+        # A difference from the product's setup, not its behavior (review.yml expected).
+        "expected": (review.get("expected") or {}).get(b["id"]) or "",
     }
 
 
 WHERE_KINDS = {"discussions": "Discussion", "issues": "Issue", "pull": "Pull request"}
+
+
+def _cause(b: dict, issue: dict) -> str:
+    """One cause per issue, in this order: withheld, expected (the product's
+    setup), documented (its own docs), inherited (a dependency or the base
+    PostgreSQL release), else the product's own."""
+    if issue["withheld"]:
+        return "withheld"
+    if issue["expected"]:
+        return "expected"
+    if b.get("documented"):
+        return "documented"
+    if issue["inherited"] or issue["inherited_from"]:
+        return "inherited"
+    return "own"
 
 
 def where_label(url: str) -> str:
@@ -91,6 +112,18 @@ def build_page(report: dict, buckets: list, confirm: dict, review: dict, inherit
             confirmed_ids.add(b["id"])
     confirmed = [b for b in buckets if b["id"] in confirmed_ids]
     present = {b["type"] for b in confirmed}
+    causes = {"own": 0, "inherited": 0, "expected": 0, "documented": 0, "withheld": 0,
+              "base": f"PostgreSQL {inherit['postgres']}" if inherit else ""}
+    tracker = {"tracked": 0, "untracked": 0, "own_tracked": 0, "own_untracked": 0}
+    for b in confirmed:
+        cause = _cause(b, issues[b["id"]])
+        causes[cause] += 1
+        if cause == "withheld":
+            continue
+        linked = "tracked" if issues[b["id"]]["issue"] else "untracked"
+        tracker[linked] += 1
+        if cause == "own":
+            tracker["own_" + linked] += 1
     counts = report.get("counts") or {}
     risks = risk.rollup(confirmed, apps)
     if "groups" not in report or not report.get("inventory_total"):
@@ -139,7 +172,7 @@ def build_page(report: dict, buckets: list, confirm: dict, review: dict, inherit
         "apps": [{"name": a["name"], "share": a["share"]} for a in apps],
         "columns": [{"id": c, "name": n} for c, n in names.items()],
         "scope_steps": scope_steps, "surface": surface, "buckets": bucket_rows,
-        "risks": risks,
+        "risks": risks, "causes": causes, "tracker": tracker,
         "confirmed": len(confirmed),
         "mostly_type_note": any(c["mostly_type"] for r in risks for c in r["cells"]),
         "biggest": [issues[i] for i in review.get("teaser") or [] if i in issues],
@@ -150,7 +183,9 @@ def build_page(report: dict, buckets: list, confirm: dict, review: dict, inherit
                       "issues": [issues[b["id"]] for b in confirmed if risk.outcome(b["type"]) == key]}
                      for key, label, _, _ in risk.OUTCOMES],
         "intermittent": [issues[b["id"]] for b in buckets if state[b["id"]].startswith("Intermittent")],
+        "withheld": [issues[b["id"]] for b in buckets if issues[b["id"]]["withheld"]],
         "documented": [issues[b["id"]] for b in buckets if b.get("documented")],
+        "expected": [issues[b["id"]] for b in buckets if issues[b["id"]]["expected"]],
         "inherited": [issues[b["id"]] for b in buckets if issues[b["id"]]["inherited"] or issues[b["id"]]["inherited_from"]],
         "not_counted": [{"label": "Knock-ons", "n": counts.get("drift", 0)},
                         {"label": "Noise", "n": counts.get("noise", 0)},
@@ -175,13 +210,13 @@ def build_page(report: dict, buckets: list, confirm: dict, review: dict, inherit
 
 SNAPSHOT = ("page.json", "findings.csv", "buckets.json")
 REVIEW_KEYS = ("name", "version", "report_id", "status", "tested", "teaser", "buckets", "corrections",
-               "held_up", "withheld", "inherited", "review", "discussion")
+               "held_up", "withheld", "inherited", "expected", "review", "discussion")
 NOTE_KEYS = ("issue", "impact")
 CSV_HEADER = ("rank", "id", "type", "outcome", "feature", "statements", "test_suite_statements",
               "confirmed", "issue", "inherited", "inherited_from")
 
 
-def _load_review(path: Path) -> dict:
+def _load_review(path: Path, private: bool = False) -> dict:
     # BaseLoader reads every value as a string: an id such as 12e4567890
     # stays an id, and a date stays the text that was written.
     rv = yaml.load(path.read_text(), Loader=yaml.BaseLoader) or {}
@@ -190,19 +225,21 @@ def _load_review(path: Path) -> dict:
     unknown = sorted(set(rv) - set(REVIEW_KEYS))
     if unknown:  # a misspelled key, such as witheld, must fail, not be ignored
         raise SystemExit(f"review.yml can't set {', '.join(unknown)}")
-    if rv.get("status") != "published":
+    if not private and rv.get("status") != "published":
         raise SystemExit(f"review.yml status is {rv.get('status')!r}: only a published report goes public")
     note = rv.get("review") if isinstance(rv.get("review"), dict) else {}
     need = {"name": rv.get("name"), "version": rv.get("version"), "report_id": rv.get("report_id"),
-            "tested": rv.get("tested"), "held_up": rv.get("held_up"), "review.shared": note.get("shared"),
-            "review.where": note.get("where"), "discussion": rv.get("discussion")}
+            "tested": rv.get("tested")}
+    if not private:  # a private report hasn't been shared or published yet
+        need |= {"held_up": rv.get("held_up"), "review.shared": note.get("shared"),
+                 "review.where": note.get("where"), "discussion": rv.get("discussion")}
     for key, v in need.items():
         if not str(v or "").strip():
             raise SystemExit(f"review.yml lacks {key}, which a published report needs")
     for key in ("name", "version"):  # each becomes part of the page's path
         if not re.fullmatch(r"[A-Za-z0-9._-]+", str(rv[key])):
             raise SystemExit(f"review.yml {key} {rv[key]!r} must be letters, digits, dots, dashes or underscores: it names the page")
-    for key in ("withheld", "inherited", "buckets"):
+    for key in ("withheld", "inherited", "expected", "buckets"):
         if rv.get(key) and not isinstance(rv[key], dict):
             raise SystemExit(f"review.yml {key} must map bucket ids to values")
     for bid, n in (rv.get("buckets") or {}).items():
@@ -287,6 +324,7 @@ def _strip_withheld(report: dict, buckets: list, confirm: dict, rv: dict) -> tup
         confirm.pop(bid, None)
         (rv.get("buckets") or {}).pop(bid, None)
         (rv.get("inherited") or {}).pop(bid, None)
+        (rv.get("expected") or {}).pop(bid, None)
     rv["teaser"] = [t for t in rv.get("teaser") or [] if t not in withheld]
     rv["withheld_count"] = len(withheld)
     rv.pop("withheld", None)
@@ -324,10 +362,12 @@ def _replace_dir(dst: Path, files: dict) -> None:
         old.rmdir()
 
 
-def publish(src: Path, dst: Path) -> None:
-    """Write the public snapshot of the report in src to dst."""
+def publish(src: Path, dst: Path, private: bool = False) -> None:
+    """Write the public snapshot of the report in src to dst. private keeps
+    withheld findings, marked, for the vendor's own copy, and needs neither
+    publication nor review."""
     src, dst = Path(src), Path(dst)
-    rv = _load_review(src / "review.yml")
+    rv = _load_review(src / "review.yml", private)
     report = json.loads((src / "report.json").read_text())
     bfile = json.loads((src / "buckets.json").read_text())
     buckets = bfile["buckets"]
@@ -336,11 +376,16 @@ def publish(src: Path, dst: Path) -> None:
     ipath = src / "inherit.json"  # oracle inherit's verdicts, for a product with a base release
     inherit = json.loads(ipath.read_text()) if ipath.exists() else None
     ids = {b["id"] for b in buckets}
-    named = [*(rv.get("withheld") or {}), *(rv.get("inherited") or {}), *(rv.get("buckets") or {}), *(rv.get("teaser") or [])]
+    named = [*(rv.get("withheld") or {}), *(rv.get("inherited") or {}), *(rv.get("expected") or {}),
+             *(rv.get("buckets") or {}), *(rv.get("teaser") or [])]
     for bid in named:
         if bid not in ids:
             raise SystemExit(f"review.yml names bucket {bid}, which isn't in buckets.json")
-    kept, leaks = _strip_withheld(report, buckets, confirm, rv)
+    if private:
+        kept, leaks = buckets, []
+        rv["withheld_count"] = len(rv.get("withheld") or {})
+    else:
+        kept, leaks = _strip_withheld(report, buckets, confirm, rv)
     bfile["buckets"] = kept
     downloads = json.dumps(bfile, indent=1, sort_keys=True) + "\n"  # before build_page adds its columns
     page = build_page(report, kept, confirm, rv, inherit)
@@ -355,8 +400,19 @@ def publish(src: Path, dst: Path) -> None:
                     page_issue(page, b["id"]).get("inherited_from", "")])
     files = {"page.json": json.dumps(page, indent=1, sort_keys=True) + "\n", "findings.csv": rows.getvalue(),
              "buckets.json": downloads}
+    if private:
+        _write_in_place(dst, files)  # beside the PDFs rendered from it
+        return
     scan_leaks(files, leaks)
     _replace_dir(dst, files)
+
+
+def _write_in_place(dst: Path, files: dict) -> None:
+    dst.mkdir(parents=True, exist_ok=True)
+    for name, text in files.items():
+        tmp = dst / f".{name}.tmp"
+        tmp.write_text(text)
+        tmp.replace(dst / name)
 
 
 def page_issue(page: dict, bid: str) -> dict:
@@ -370,13 +426,17 @@ def page_issue(page: dict, bid: str) -> dict:
 def main(argv) -> int:
     """oracle page SUBJECT REPORTS_DIR OUT_DIR: write a published report's
     public snapshot (page.json, findings.csv, buckets.json)."""
+    private = "--private" in argv
+    argv = [a for a in argv if a != "--private"]
     if len(argv) != 3:
-        print("usage: oracle page SUBJECT REPORTS_DIR OUT_DIR", file=sys.stderr)
+        print("usage: oracle page SUBJECT REPORTS_DIR OUT_DIR [--private]", file=sys.stderr)
         return 2
     subject, src, dst = argv[0], Path(argv[1]), Path(argv[2])
+    if private and not (dst.is_absolute() and Path(os.path.normpath(dst)).is_relative_to("/results")):
+        raise SystemExit(f"--private writes only under /results, the results checkout: not {dst}")
     got = json.loads((src / "report.json").read_text()).get("subject")
     if got != subject:
         raise SystemExit(f"{src} holds the report for {got}, not {subject}")
-    publish(src, dst)
-    print(json.dumps({"subject": subject, "snapshot": str(dst)}))
+    publish(src, dst, private)
+    print(json.dumps({"subject": subject, "snapshot": str(dst), "private": private}))
     return 0
