@@ -116,6 +116,31 @@ whose ledger index `i` satisfies `i % N == K`, and writes
 - `_culprit`'s write replays are not part of part A. They belong to cause
   finding (part B).
 
+### A pool of fresh databases
+
+Every check starts on a database nobody has used, so nothing from an earlier
+check can leak in. Today each check drops and recreates its database. That
+takes about 50 ms on PostgreSQL and 4–11 seconds on YugabyteDB (measured
+2026-12-01), which is most of a YugabyteDB check's time.
+
+Each stack keeps a pool instead (the user's design, 2026-12-01):
+
+- **2 warm databases per stack,** so 2 stacks have 4 ready in total.
+- **2 creator threads per stack** refill both slots at the same time, so a
+  new database arrives about every 1.75 seconds against about 1.5 seconds per
+  check. Refilled one at a time, the pool would empty after two checks.
+- **1 dropper thread** removes used databases in the background.
+- A check takes a warm database, uses it once, and hands it to the dropper.
+  No database is ever used twice, so results don't change.
+
+The rollout's first step measures whether YugabyteDB creates two databases
+concurrently. If it serializes them, a check costs about 3.5 seconds however
+deep the pool is, and the estimates below use that figure.
+
+Estimated confirmation of about 500 groups, 10 rounds: about 11.5 hours today,
+about 1.2–1.5 hours with the pool and 2 stacks if creates run concurrently,
+about 2.6 hours if they don't.
+
 ### Pass 2, part B: causes, in order
 
 `oracle isolate SUBJECT --merge` reads every `run-*.shard-*.jsonl`, then
@@ -240,10 +265,11 @@ requires.
 
 ## Rollout
 
-1. Build and test parts A and B, agreement, reason codes and provenance.
-2. Parallel confirmation.
-3. Bump to 1.3 and rerun the control.
-4. Raise Docker memory to 24 GB, then rerun YugabyteDB with STACKS = 4.
+1. Measure whether YugabyteDB creates two databases concurrently.
+2. Build and test the database pool, parts A and B, agreement, reason codes and provenance.
+3. Parallel confirmation.
+4. Bump to 1.3 and rerun the control.
+5. Raise Docker memory (about 12 GB for 2 stacks), then rerun YugabyteDB with STACKS = 2.
 
 ## Left to the builder
 
