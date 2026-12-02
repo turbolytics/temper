@@ -1,0 +1,51 @@
+{{define "content"}}
+<p class="eyebrow">Capabilities</p>
+<h1>A first experience in your product, not in your issue tracker</h1>
+<p class="lead">We help you break into new markets. Before new users arrive, we run what they will run first, and show you what breaks. You fix it before they find it.</p>
+<p class="contact-ways"><a class="button" data-ph="capabilities-call" href="{{.Base}}contact/">Book a call</a> <a class="button quiet" data-ph="capabilities-reports" href="{{.Base}}case-studies/">See published reports</a></p>
+
+<section class="offers">
+<h2>What we run</h2>
+<p>Three kinds of test. Each one builds on the one before it.</p>
+<div class="studies">
+<article class="study">
+<h3>Compatibility tests</h3>
+<p>Your product claims to be "Postgres-compatible" or "Kafka-compatible". We run the real system beside yours, statement by statement and feature by feature. The report shows every difference, ranked by how many users hit it.</p>
+<p>You learn which parts of the market you can enter today, and which features block the rest. See a <a href="{{.Base}}compatibility/">compatibility report</a>.</p>
+</article>
+<article class="study">
+<h3>Correctness tests</h3>
+<p>We list every operation your users rely on. We test each one against your documentation and under real failures, such as crashes, network cuts and frozen servers. The report shows what holds up and what doesn't, with one command that reproduces every bug.</p>
+<p>You learn whether the guarantees you sell survive production. See the <a href="{{.Base}}findings/">findings</a>.</p>
+</article>
+<article class="study">
+<h3>Onboarding journey tests</h3>
+<p>An onboarding journey is the path a new user follows to adopt your product, from the first connection to real traffic. We run each journey end to end and check the result after every step.</p>
+<p>You learn where a new user gets stuck. A journey also finds bugs that single queries miss, such as an index built during a migration that returns wrong rows afterwards.</p>
+</article>
+</div>
+</section>
+
+<section>
+<h2>What a journey looks like</h2>
+<p>We build each journey from public sources: your quickstart and tutorials, your documented migration path, and the sample projects of the tools your users bring. A finding then reads "this is the path your documentation sends users down."</p>
+<ul>
+<li><strong>A first dbt project.</strong> Connect with dbt's Postgres adapter, load the seed data, run the models, run them again incrementally, run the tests, take a snapshot and generate the docs.</li>
+<li><strong>A migration from PostgreSQL.</strong> Dump a PostgreSQL database, restore it into your product, run the application's schema migrations, send application traffic, restart a node during that traffic, and verify that no row is lost or duplicated.</li>
+<li><strong>A first dashboard.</strong> Connect a BI tool, let it read the catalog, and run the queries it generates.</li>
+</ul>
+<p>One journey runs on any product that makes the same claim. We rerun every journey on each release, so a regression shows up in our report and not in a new user's first hour.</p>
+</section>
+
+<section>
+<h2>What you get</h2>
+<ul>
+<li>A hosted report with every difference, ranked by how many users it affects.</li>
+<li>One command that reproduces each bug on a clean machine.</li>
+<li>A rerun on every release.</li>
+<li>The line "Independently tested by Temper by Turbolytics". Failures stay visible.</li>
+</ul>
+</section>
+
+{{template "cta" .}}
+{{end}}

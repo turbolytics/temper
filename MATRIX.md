@@ -2,9 +2,9 @@
 <!-- temper matrix format: 3 -->
 # temper matrix
 
-**29 features and 23 invariants on 2 subjects, at levels `unit` and `integration`.**
+**30 features and 23 invariants on 2 subjects, at levels `unit` and `integration`.**
 
-✅ 72 covered · ❌ 0 failing · ⬜ 0 missing · ☑️ 0 exempt · ⛔ 0 unsupported · ⏳ 0 unenforced
+✅ 73 covered · ❌ 0 failing · ⬜ 0 missing · ☑️ 0 exempt · ⛔ 0 unsupported · ⏳ 0 unenforced
 
 Each cell is one claim in `temper/` at one level. It is covered when a test that ran
 at that level passed and none failed: a skip proves nothing, and a pass never hides
@@ -43,6 +43,7 @@ What the system does. Each feature is proven at the levels it requires.
 | `site.findings_status` | Checks every finding's GitHub issue, PR or Discussion, records the fields that decide its status in findings/snapshot.json, and reports each field that changed since the last check, with a proposed status where a rule decides it. | ✅ | — |
 | `site.case_studies` | Builds the Case Studies pages, linked from the top-level nav and from each project's findings. Each card says its type. Correctness checks are audits written up with the project's approval. Every published compatibility report also gets a Compatibility card, taken from its page.json, that links to its report page. | ✅ | — |
 | `site.contact` | Builds the Contact page, three offers (compatibility report, correctness report and vendor evaluation) with a call link, an email and what to send us, and points every contact link on the site to it so no visitor leaves the site to reach us. | ✅ | — |
+| `site.capabilities` | Builds the Capabilities page, linked from the header and footer of every page. It leads with the value to a vendor (a new user's first experience is in the product, not in the issue tracker), then says what we run: compatibility tests, correctness tests and onboarding journey tests. It defines an onboarding journey, gives example journeys, says what a customer gets, and links to the Contact page. | ✅ | — |
 | `site.compatibility_reports` | Features compatibility reports on the home page and leads the Contact page with them. The home page says what a report tests and links to the Contact page, which says what a report delivers (a co-branded hosted matrix, a PDF, a badge and reruns on every release) and that it stays independent. | ✅ | — |
 | `site.home` | The home page sells results, not the tool. It leads with what a visitor gets, shows the featured findings from findings.csv with their live status, offers a call, and never shows an install command or a declaration walkthrough. | ✅ | — |
 | `site.compatibility` | Builds the Compatibility pages: the method behind Temper's compatibility matrices (at /compatibility/method/), led by what a report gives a technical leader, with the method in one paragraph, and the full PostgreSQL 17 feature inventory generated from compat/postgres with each member linked to its source. The test applications' names, versions and the weights rule come from compat/postgres/corpus/apps.json, which the pipeline writes. They name no system under test. | ✅ | — |
