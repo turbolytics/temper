@@ -32,6 +32,28 @@ ordinary tables. pg_clickhouse has none.
 - Testing ClickHouse's own SQL dialect or its native clients.
 - Any change to another subject's results.
 
+## The inventory
+
+The run measures pg_clickhouse against the same inventory as every other
+subject: 2,301 features in nine lists, each generated from PostgreSQL's own
+source and docs by
+[inventory.py](../../../compat/postgres/recipe/oracle/compat/inventory.py).
+
+| List | Features |
+|---|---|
+| [sql.command](../../../compat/postgres/temper/lattices/sql.command.yml) | 185 |
+| [sql.syntax](../../../compat/postgres/temper/lattices/sql.syntax.yml) | 95 |
+| [sql.type](../../../compat/postgres/temper/lattices/sql.type.yml) | 56 |
+| [sql.function](../../../compat/postgres/temper/lattices/sql.function.yml) | 595 |
+| [sql.operator](../../../compat/postgres/temper/lattices/sql.operator.yml) | 59 |
+| [sql.standard](../../../compat/postgres/temper/lattices/sql.standard.yml) | 458 |
+| [catalog.table](../../../compat/postgres/temper/lattices/catalog.table.yml) | 211 |
+| [server.setting](../../../compat/postgres/temper/lattices/server.setting.yml) | 381 |
+| [server.errcode](../../../compat/postgres/temper/lattices/server.errcode.yml) | 261 |
+
+The lists come from PostgreSQL 17.12. The pg_clickhouse image ships 17.11.
+The control subject shows whether that one minor version changes any answer.
+
 ## Approaches
 
 1. **Mirror the tables (chosen).** On the product side, each table the
