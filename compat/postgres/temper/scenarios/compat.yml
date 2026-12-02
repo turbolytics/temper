@@ -1022,6 +1022,8 @@
   events:
     - up: {$subject: true}
     - run: [oracle, replay, "{subject}"]
+    - down: [reference_a2, reference_b, pg_duckdb_a, pg_duckdb_a2, pg_duckdb, doltgres_ref_a, doltgres_ref_a2, doltgres, yugabyte_ref_a, yugabyte_ref_a2, yugabyte, pg_clickhouse_ch, pg_clickhouse_a, pg_clickhouse_a2, pg_clickhouse]
+    - host: [sh, compat/postgres/recipe/isolate.sh, "{subject}"]
     - check:
         results:
           run: [oracle, check, "{subject}", compat]
