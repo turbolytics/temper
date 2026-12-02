@@ -200,7 +200,11 @@ pass 2 ("Write to tablet … rejected. Node … has insufficient disk"), and
   the 2026-12-01 run its container grew about 3 GB every 30 minutes. A shard
   recreates its stack every `RECYCLE` checks (default 500), after saving its
   verdicts. That changes no result, because every check starts from a fresh
-  database.
+  database. Recycling also makes checks faster: on 2026-12-02, a check on a
+  freshly started YugabyteDB took about 2.5 seconds (confirmation round 1:
+  657 checks in 29 minutes), against about 8 seconds on the stack pass 2 had
+  used for 8 hours. YugabyteDB's `CREATE DATABASE` slows as dropped databases
+  accumulate.
 
 ### Provenance
 
