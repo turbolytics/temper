@@ -96,6 +96,14 @@ services:
       yugabyte_ref_a: {condition: service_healthy}
       yugabyte_ref_a2: {condition: service_healthy}
       yugabyte: {condition: service_healthy}
+      pg15: {condition: service_healthy}
+
+  # Stock PostgreSQL 15.12: YugabyteDB 2026.1.3.1's base release, side b of
+  # postgres15.base, which runs only inside oracle inherit.
+  pg15:
+    image: postgres:15.12@sha256:8f6fbd24a12304d2adc332a2162ee9ff9d6044045a0b07f94d6e53e73125e11c
+    environment: {POSTGRES_PASSWORD: postgres}
+    healthcheck: {test: [CMD, pg_isready, -U, postgres], interval: 2s, retries: 30}
 
   # Capturing application traffic (recipe/capture.sh APP): a reference server
   # that logs every statement, and the application's own test suite run

@@ -69,6 +69,9 @@ SUBJECTS = {
         "yugabyte_ref_a", "yugabyte_ref_a2", "yugabyte", "cmp_a", "cmp_a2", "cmp_b",
         client_timeout_s=120, port_b=5433,
     ),
+    # A product's base PostgreSQL release, stock (subjects.BASES). It runs only
+    # inside oracle inherit, never in the replay scenario.
+    "postgres15.base": Subject("reference", "reference_a2", "pg15", "cmp_a", "cmp_a2", "cmp_b"),
 }
 
 SIDES = ("a", "a2", "b")
