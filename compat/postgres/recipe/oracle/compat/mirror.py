@@ -226,6 +226,23 @@ def _error(result) -> bool:
     return result.get("sqlstate") is not None
 
 
+FOREIGN_ONLY = re.compile(r"not supported on foreign tables", re.I)
+
+
+def foreign_only(result) -> bool:
+    """PostgreSQL refused the statement because its relation is a foreign
+    table: wrong_object_type (42809: "is not a table", "cannot create index on
+    relation"), or a constraint foreign tables can't have."""
+    return result.get("sqlstate") == "42809" or (
+        result.get("sqlstate") == "0A000" and bool(FOREIGN_ONLY.search(result.get("error") or "")))
+
+
+def skipped(result) -> dict:
+    """The statement as a no-op: what a foreign table can't have is left out."""
+    return {"cols": None, "rows": None, "digest": None, "sqlstate": None, "error": None,
+            "mirror": {"as": "skipped", "why": (result.get("error") or "")[:200]}}
+
+
 class Mirror:
     """The ClickHouse database behind one side-b PostgreSQL database."""
 
@@ -270,7 +287,26 @@ class Mirror:
             return r
         if self.tables and isinstance(node, (ast.AlterTableStmt, ast.RenameStmt)):
             return self._alter(conn, sql, execute)
+        if self.tables and not isinstance(node, CLAIMED + NEVER_SKIPPED):
+            return self._tolerate(conn, sql, execute)
         return None
+
+    def _tolerate(self, conn, sql, execute):
+        """Run a schema or utility statement, and skip it when PostgreSQL
+        refuses it only because its table is a foreign table (an index, a
+        constraint, a comment, a lock). The mirror already drops those from
+        CREATE TABLE. Inside a transaction a savepoint keeps the refusal from
+        aborting it, as an application's migration would otherwise lose every
+        table it had created."""
+        inside = conn.info.transaction_status == INTRANS
+        if inside:
+            conn.execute("SAVEPOINT compat_skip")
+        r = execute(sql)
+        if inside and (not _error(r) or foreign_only(r)):
+            if _error(r):
+                conn.execute("ROLLBACK TO SAVEPOINT compat_skip")
+            conn.execute("RELEASE SAVEPOINT compat_skip")
+        return skipped(r) if foreign_only(r) else r
 
     def _create(self, conn, node, sql, execute):
         why = why_ordinary(node)
@@ -366,11 +402,18 @@ class Mirror:
         outer = conn.info.transaction_status == IDLE
         if outer:
             conn.execute("BEGIN")
+        if not outer:
+            conn.execute("SAVEPOINT compat_skip")
         r = execute(sql)
         if _error(r):
             if outer:
                 conn.execute("ROLLBACK")
-            return r
+            elif foreign_only(r):
+                conn.execute("ROLLBACK TO SAVEPOINT compat_skip")
+                conn.execute("RELEASE SAVEPOINT compat_skip")
+            return skipped(r) if foreign_only(r) else r
+        if not outer:
+            conn.execute("RELEASE SAVEPOINT compat_skip")
         try:
             self._follow(conn)
         except Refused as e:
@@ -456,6 +499,11 @@ def writes_foreign(conn, sql: str) -> bool | None:
 # to a foreign table. Every other statement is PostgreSQL's own code.
 CLAIMED = (ast.SelectStmt, ast.InsertStmt, ast.UpdateStmt, ast.DeleteStmt, ast.CopyStmt, ast.TruncateStmt,
            ast.ExplainStmt, ast.PrepareStmt, ast.ExecuteStmt, ast.DeallocateStmt)
+
+
+# Statements the mirror never skips: they end or shape the transaction, or
+# create the table itself.
+NEVER_SKIPPED = (ast.TransactionStmt, ast.CreateStmt, ast.DropStmt, ast.VariableSetStmt, ast.VariableShowStmt)
 
 
 def claimed(sql: str) -> bool:

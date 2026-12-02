@@ -319,3 +319,38 @@ def test_a_missing_integrity_error_is_documented_for_foreign_tables():
     assert documented.match(rules, "SELECT 1", {"sqlstate": None}, ok) is None
     b = {"sqlstate": "0A000", "error": 'pg_clickhouse: cannot run UPDATE on foreign table "t" entirely in ClickHouse'}
     assert documented.match(rules, "UPDATE t SET a = 1 FROM u", {"sqlstate": None}, b) == "UPDATE and DELETE pushdown"
+
+
+# -- what a foreign table can't have is skipped ------------------------------------
+
+def test_an_index_or_constraint_on_a_mirrored_table_is_skipped(sides):
+    run(sides, "CREATE TABLE t (a int, b text)")
+    for sql in ("CREATE UNIQUE INDEX t_a ON t (a)", "ALTER TABLE t ADD CONSTRAINT t_pk PRIMARY KEY (a)",
+                "ALTER TABLE t ADD CONSTRAINT t_u UNIQUE (b)", "COMMENT ON TABLE t IS 'x'"):
+        r = run(sides, sql)
+        assert r["sqlstate"] is None and r["mirror"]["as"] == "skipped", sql
+    # Any other error is kept.
+    assert run(sides, "CREATE INDEX ON nosuch (a)")["sqlstate"] == "42P01"
+    assert run(sides, "ALTER TABLE t ADD COLUMN a int")["sqlstate"] == "42701"
+
+
+def test_a_skipped_statement_does_not_abort_a_migration_transaction(sides):
+    run(sides, "BEGIN")
+    run(sides, "CREATE TABLE t (a int)")
+    assert run(sides, "ALTER TABLE t ADD CONSTRAINT t_u UNIQUE (a)")["mirror"]["as"] == "skipped"
+    assert run(sides, "CREATE INDEX t_a ON t (a)")["mirror"]["as"] == "skipped"
+    assert run(sides, "CREATE TABLE u (a int)")["sqlstate"] is None
+    assert run(sides, "COMMIT")["sqlstate"] is None
+    assert relkind(sides, "t") == "f" and relkind(sides, "u") == "f"
+
+
+def test_a_real_error_inside_a_transaction_still_aborts_it(sides):
+    run(sides, "CREATE TABLE t (a int)")
+    run(sides, "BEGIN")
+    assert run(sides, "CREATE INDEX ON nosuch (a)")["sqlstate"] == "42P01"
+    assert run(sides, "SELECT 1")["sqlstate"] == "25P02"
+    run(sides, "ROLLBACK")
+    run(sides, "BEGIN")
+    assert run(sides, "ALTER TABLE t ADD COLUMN a int")["sqlstate"] == "42701"
+    assert run(sides, "SELECT 1")["sqlstate"] == "25P02"
+    run(sides, "ROLLBACK")
