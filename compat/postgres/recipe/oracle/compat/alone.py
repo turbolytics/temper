@@ -36,8 +36,25 @@ RESET_TRIES = 3  # transient errors (YugabyteDB's "expired transaction") retried
 SAVE_EVERY = 50  # checks between ledger saves, so a failure keeps the finished ones
 
 
+INFRASTRUCTURE = ("insufficient disk", "no space left on device")
+
+
 class _Unverified(Exception):
-    pass
+    """A check that can't say knock-on or root. `code` names the reason."""
+
+    def __init__(self, code: str, message: str):
+        super().__init__(message)
+        self.code = code
+
+
+class InfrastructureError(Exception):
+    """The machine running the check failed, not the product: the run stops."""
+
+
+def infrastructure(text: str | None) -> bool:
+    """Whether an error message names a failure of the machine, such as a full disk."""
+    low = (text or "").lower()
+    return any(m in low for m in INFRASTRUCTURE)
 
 
 def _ok(line) -> bool:
@@ -181,11 +198,15 @@ def _run(sides, stmt, side, subj, sql=None):
     except psycopg.OperationalError as e:
         sides.conns.pop(side, None)
         if side != "b":
-            raise _Unverified(f"PostgreSQL's own server stopped: {str(e).splitlines()[0][:200]}")
-        raise _Unverified(f"the product's connection dropped: {str(e).splitlines()[0][:200]}")
+            raise  # PostgreSQL itself failing stops the run
+        if infrastructure(str(e)):
+            raise InfrastructureError(str(e).splitlines()[0][:200]) from e
+        raise _Unverified("product_crashed", f"the product's connection dropped: {str(e).splitlines()[0][:200]}")
     if r.get("timeout"):
         sides.conns.pop(side, None)
-        raise _Unverified(f"timed out on side {side}")
+        raise _Unverified("product_timeout" if side == "b" else "postgres_timeout", f"timed out on side {side}")
+    if infrastructure(r.get("error")):
+        raise InfrastructureError(f"side {side}: {r['error'].splitlines()[0][:200]}")
     return r
 
 
@@ -243,7 +264,7 @@ def _copy(sides, inputs: list) -> list:
         try:
             saved[side] = _as_harness(conn)
         except psycopg.Error as e:
-            raise _Unverified(f"couldn't switch side {side} back to the harness's user: {str(e).splitlines()[0][:200]}")
+            raise _Unverified("copy_failed", f"couldn't switch side {side} back to the harness's user: {str(e).splitlines()[0][:200]}")
     try:
         return _copy_inputs(sides, a, b, inputs)
     finally:
@@ -260,7 +281,9 @@ def _copy_inputs(sides, a, b, inputs: list) -> list:
         try:
             kind = a.execute("SELECT relkind FROM pg_class WHERE oid = to_regclass(%s)", (name,)).fetchone()
         except psycopg.Error as e:
-            raise _Unverified(f"couldn't look up {name} on PostgreSQL: {e}")
+            if infrastructure(str(e)):
+                raise InfrastructureError(str(e).splitlines()[0][:200]) from e
+            raise _Unverified("copy_failed", f"couldn't look up {name} on PostgreSQL: {e}")
         if not kind:
             continue
         try:
@@ -301,9 +324,13 @@ def _copy_inputs(sides, a, b, inputs: list) -> list:
                     copied.append(name)
         except psycopg.OperationalError as e:
             sides.conns.pop("b", None)
-            raise _Unverified(f"the product's connection dropped while copying {name}: {e}")
+            if infrastructure(str(e)):
+                raise InfrastructureError(str(e).splitlines()[0][:200]) from e
+            raise _Unverified("product_crashed", f"the product's connection dropped while copying {name}: {e}")
         except psycopg.Error as e:
-            raise _Unverified(f"couldn't copy PostgreSQL's {name} into the product: {str(e).splitlines()[0][:200]}")
+            if infrastructure(str(e)):
+                raise InfrastructureError(str(e).splitlines()[0][:200]) from e
+            raise _Unverified("copy_failed", f"couldn't copy PostgreSQL's {name} into the product: {str(e).splitlines()[0][:200]}")
     return copied
 
 
@@ -327,11 +354,11 @@ def _reset(sides) -> None:
                 break
             except psycopg.OperationalError as e:
                 if time.time() > deadline:
-                    raise _Unverified(f"couldn't reset the product's database: {str(e).splitlines()[0][:200]}")
+                    raise _Unverified("transient", f"couldn't reset the product's database: {str(e).splitlines()[0][:200]}")
             except psycopg.Error as e:
                 tries += 1
                 if tries >= RESET_TRIES:
-                    raise _Unverified(f"couldn't reset the product's database: {str(e).splitlines()[0][:200]}")
+                    raise _Unverified("transient", f"couldn't reset the product's database: {str(e).splitlines()[0][:200]}")
             time.sleep(1)
 
 
@@ -356,7 +383,7 @@ def run_alone(subject: str, setup: list, target, inputs: list, timeout_ms: int =
               roles: tuple = ()) -> dict:
     subj = db.SUBJECTS[subject]
     sides = replay._Sides(subject, "alone", timeout_ms)
-    out = {"a": None, "a2": None, "b": None, "error": None, "copied": [], "setup": len(setup)}
+    out = {"a": None, "a2": None, "b": None, "error": None, "code": None, "copied": [], "setup": len(setup)}
     try:
         _reset(sides)
         _drop_roles(sides, roles)
@@ -366,12 +393,12 @@ def run_alone(subject: str, setup: list, target, inputs: list, timeout_ms: int =
                 if r.get("sqlstate") and side != "b":
                     # The product may fail a setup statement: that is its own
                     # divergence, which the copy repairs. PostgreSQL may not.
-                    raise _Unverified(f"setup failed on PostgreSQL at {s.file}:{s.line}: {r['sqlstate']}")
+                    raise _Unverified("setup_failed", f"setup failed on PostgreSQL at {s.file}:{s.line}: {r['sqlstate']}")
         out["copied"] = _copy(sides, inputs)
         for side in ("a", "a2", "b"):
             out[side] = _run(sides, target, side, subj, sql=sql)
     except _Unverified as e:
-        out["error"] = str(e)
+        out["error"], out["code"] = str(e), e.code
     finally:
         sides.drop()
     return out
@@ -382,11 +409,12 @@ def decide(line: dict, alone: dict) -> dict:
     is_ordered = ordered(line["sql"])
     a, a2, b = alone.get("a"), alone.get("a2"), alone.get("b")
     if alone.get("error"):
-        rec.update(result="unverified", why=alone["error"])
+        rec.update(result="unverified", why=alone["error"], code=alone.get("code"))
     elif not replay._same(replay._masked(a), replay._masked(a2), is_ordered):
-        rec.update(result="unverified", why="PostgreSQL disagreed with itself when run alone")
+        rec.update(result="unverified", why="PostgreSQL disagreed with itself when run alone", code="postgres_changed")
     elif replay.answer_key(a, is_ordered) != line.get("akey"):
-        rec.update(result="unverified", why="PostgreSQL's answer changed when run alone, so the setup missed something")
+        rec.update(result="unverified", why="PostgreSQL's answer changed when run alone, so the setup missed something",
+                   code="postgres_changed")
     elif replay._same(replay._masked(a), replay._masked(b), is_ordered):
         rec.update(result="knock_on", why="matches PostgreSQL when run alone with PostgreSQL's inputs")
     else:
