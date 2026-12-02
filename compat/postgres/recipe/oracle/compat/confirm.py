@@ -25,15 +25,15 @@ DROPPED = "the product's connection dropped"
 
 
 def pick(bucket: dict, lines: list) -> int:
-    """The statement to rerun: the representative when the isolated check
-    found it to be a root, else the first member that is one."""
-    rep = bucket["representative"]["n"]
-    if (lines[rep].get("isolated") or {}).get("result") == "root":
-        return rep
-    for n in bucket["positions"]:
-        if (lines[n].get("isolated") or {}).get("result") == "root":
-            return n
-    return rep
+    """The statement to rerun: the bucket's representative, the example the
+    report shows."""
+    return bucket["representative"]["n"]
+
+
+def confirmable(bs: list) -> list:
+    """The buckets confirmation reruns. An unverified bucket can't reproduce
+    alone: PostgreSQL's own isolated answer already changed."""
+    return [b for b in bs if not b.get("unverified")]
 
 
 def reproduces(line: dict, bucket: dict, alone_out: dict) -> tuple:
@@ -152,7 +152,7 @@ def _check_fingerprint(subject: str, ledger: Path, reports: Path) -> None:
 
 def complete_rounds(subject: str, ledger: Path, reports: Path) -> int:
     """How many rounds cover every bucket in buckets.json."""
-    ids = {b["id"] for b in json.loads((Path(reports) / "buckets.json").read_text())["buckets"]}
+    ids = {b["id"] for b in confirmable(json.loads((Path(reports) / "buckets.json").read_text())["buckets"])}
     return sum(1 for rows in _rounds(subject, ledger).values() if ids <= set(rows))
 
 
@@ -160,6 +160,7 @@ def run_round(subject: str, ledger: Path, reports: Path, run=alone.run_alone, fi
     """Run the next round, or finish a stopped one. Returns its number."""
     lines, bs, stmts, shared = _load(subject, ledger, reports, files)
     _check_fingerprint(subject, ledger, reports)
+    bs = confirmable(bs)
     ids = {b["id"] for b in bs}
     rounds = _rounds(subject, ledger)
     n = max(rounds, default=0)

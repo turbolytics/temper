@@ -1,5 +1,6 @@
 """Every scored difference in exactly one bucket, with a type, an impact tier
 and a score; synthetic ledger lines only."""
+import hashlib
 import random
 
 import pytest
@@ -246,3 +247,16 @@ def test_buckets_record_ledger_positions():
 
 def test_positions_leave_bucket_ids_unchanged():
     assert build([L("differs")], set(), {"sql.function/abs"}, {})[0]["id"] == "36cf332882"
+
+
+def test_unverified_lines_group_apart_from_roots():
+    lines = [L("differs", line=1, isolated={"result": "root", "setup": 0}),
+             L("differs", line=2, isolated={"result": "unverified", "setup": 0})]
+    bs = build(lines, set(), {"sql.function/abs"}, {})
+    assert sorted(b["unverified"] for b in bs) == [False, True]
+
+
+def test_a_bucket_without_unverified_lines_keeps_its_id():
+    bs = build([L("differs", b=err("XX000"), isolated={"result": "root", "setup": 0})], set(), {"sql.function/abs"}, {})
+    old_key = "\x1f".join(["wrong_error", "False", "", "None / XX000: boom"])
+    assert bs[0]["id"] == hashlib.sha256(old_key.encode()).hexdigest()[:10]

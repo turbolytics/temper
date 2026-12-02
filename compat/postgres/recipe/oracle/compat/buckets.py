@@ -140,10 +140,12 @@ def build(lines: list, passed: set, failed: set, weights: dict) -> list:
         feat = feature(line, passed)
         sig = signature(line, k)
         documented = line.get("outcome") == "documented"
-        key = (k, documented, feat if k in BY_FEATURE else "", sig)
+        # A line the isolated check couldn't verify never shares a bucket with a root.
+        unverified = (line.get("isolated") or {}).get("result") == "unverified"
+        key = (k, documented, feat if k in BY_FEATURE else "", sig, unverified)
         groups.setdefault(key, []).append((feat, line, pos))
     out = []
-    for (k, documented, _, sig), pairs in groups.items():
+    for (k, documented, _, sig, unverified), pairs in groups.items():
         # Input order must not matter: members sort by location.
         pairs = sorted(pairs, key=lambda p: (str(p[1].get("file")), p[1].get("line") or 0, p[1].get("sql") or "", p[2]))
         members = [m for _, m, _ in pairs]
@@ -161,13 +163,15 @@ def build(lines: list, passed: set, failed: set, weights: dict) -> list:
             "score": SEVERITY[k] * imp, "severity": SEVERITY[k], "impact": imp, "type": k,
             "documented": documented, "feature": feat, "features": features,
             "scored": any(scored(f, failed) for f in features), "signature": sig,
-            "members": len(members),
+            "unverified": unverified, "members": len(members),
             "app_members": sum(1 for m in members if str(m.get("file", "")).startswith("app:")),
             "representative": {"file": rep.get("file"), "line": rep.get("line"), "sql": rep.get("sql"),
                                "n": positions[r], **_answers(rep, k)},
             "positions": positions,
             "locations": [f"{m.get('file')}:{m.get('line')}" for m in members],
-            "_key": "\x1f".join([k, str(documented), feat if k in BY_FEATURE else "", sig]),
+            # A bucket without unverified lines keeps the id it had before they grouped apart.
+            "_key": "\x1f".join([k, str(documented), feat if k in BY_FEATURE else "", sig])
+                    + ("\x1funverified" if unverified else ""),
         })
     out.sort(key=lambda b: (-b["score"], -b["app_members"], -b["members"], b["_key"]))
     for rank, b in enumerate(out, 1):

@@ -72,9 +72,32 @@ def test_postgres_disagreeing_with_itself_is_a_miss():
                               {"a": A, "a2": B, "b": B, "error": None}) == (False, "PostgreSQL disagreed with itself")
 
 
-def test_pick_prefers_a_root_member():
+def test_pick_is_the_representative():
+    # no fallback to another member: the example shown is the statement rerun
     lines = [line("SELECT 1", result="unverified"), line("SELECT 2", result="root")]
-    assert confirm.pick(bucket("b1", [0, 1], 0, "SELECT 1"), lines) == 1
+    assert confirm.pick(bucket("b1", [0, 1], 0, "SELECT 1"), lines) == 0
+
+
+def test_unverified_buckets_are_not_confirmed(tmp_path):
+    lines = [line("SELECT 1"), line("SELECT 2", result="unverified")]
+    bs = [bucket("b1", [0], 0, "SELECT 1"), dict(bucket("b2", [1], 1, "SELECT 2"), unverified=True)]
+    ledger, reports, files = setup(tmp_path, lines, bs)
+    ran = []
+
+    def run(subject, setup, target, inputs, timeout_ms=30000, sql=None, roles=()):
+        ran.append(target.sql)
+        return fake()(subject, setup, target, inputs)
+
+    confirm.run_round("s", ledger, reports, run=run, files=files)
+    assert ran == ["SELECT 1"]
+
+
+def test_round_completes_without_unverified_buckets(tmp_path):
+    lines = [line("SELECT 1"), line("SELECT 2", result="unverified")]
+    bs = [bucket("b1", [0], 0, "SELECT 1"), dict(bucket("b2", [1], 1, "SELECT 2"), unverified=True)]
+    ledger, reports, files = setup(tmp_path, lines, bs)
+    confirm.run_round("s", ledger, reports, run=fake(), files=files)
+    assert confirm.complete_rounds("s", ledger, reports) == 1
 
 
 def test_a_stopped_round_resumes_without_doubling(tmp_path):
@@ -162,9 +185,9 @@ def test_a_crash_confirms_only_when_postgres_still_gives_its_answer():
 
 
 def test_a_picked_member_that_no_longer_fits_its_bucket_is_refused(tmp_path):
-    # the representative isn't a root, so pick takes position 1, whose ledger line is now a match
-    lines = [line("SELECT 1", result="unverified"), dict(line("SELECT 2"), outcome="match", reason="", b=A)]
-    ledger, reports, files = setup(tmp_path, lines, [bucket("b1", [0, 1], 0, "SELECT 1")])
+    # the representative's ledger line is now a match
+    lines = [dict(line("SELECT 1"), outcome="match", reason="", b=A)]
+    ledger, reports, files = setup(tmp_path, lines, [bucket("b1", [0], 0, "SELECT 1")])
     with pytest.raises(SystemExit, match="b1"):
         confirm.run_round("s", ledger, reports, run=fake(), files=files)
 
