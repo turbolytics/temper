@@ -63,7 +63,8 @@ ROUNDS ?= 10
 CONFIRM := COMPAT_LEDGER=$(abspath $(RESULTS))/postgres/ledger docker compose -p compat-confirm -f $(COMPAT)/compose.yml
 confirm-compat-postgres:
 	@test -n "$(RESULTS)" -a -n "$(SUBJECT)" || { echo "set SUBJECT and RESULTS"; exit 2; }
-	set -e; svc=$$($(CONFIRM) run --rm --no-deps oracle subjects --services $(SUBJECT)); \
+	$(CONFIRM) build oracle
+	set -e; svc=$$($(CONFIRM) run --rm --no-deps -T oracle subjects --services $(SUBJECT) | tail -1); \
 	done_rounds() { $(CONFIRM) run --rm --no-deps -v $(abspath $(RESULTS))/postgres:/results oracle confirm $(SUBJECT) --complete; }; \
 	while [ "$$(done_rounds)" -lt $(ROUNDS) ]; do \
 		$(CONFIRM) up -d --wait --force-recreate --renew-anon-volumes $$svc; \
@@ -79,7 +80,8 @@ confirm-compat-postgres:
 INHERIT := COMPAT_LEDGER=$(abspath $(RESULTS))/postgres/ledger docker compose -p compat-inherit -f $(COMPAT)/compose.yml
 inherit-compat-postgres:
 	@test -n "$(RESULTS)" -a -n "$(SUBJECT)" || { echo "set SUBJECT and RESULTS"; exit 2; }
-	set -e; svc=$$($(INHERIT) run --rm --no-deps oracle subjects --base-services $(SUBJECT)); \
+	$(INHERIT) build oracle
+	set -e; svc=$$($(INHERIT) run --rm --no-deps -T oracle subjects --base-services $(SUBJECT) | tail -1); \
 	$(INHERIT) up -d --wait --force-recreate --renew-anon-volumes $$svc; \
 	status=0; $(INHERIT) run --rm --no-deps -v $(abspath $(RESULTS))/postgres:/results oracle inherit $(SUBJECT) /results/reports/$(SUBJECT) || status=$$?; \
 	$(INHERIT) down --volumes; exit $$status

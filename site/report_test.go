@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"html"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -301,5 +302,19 @@ func TestFindingsAreOneSearchableTable(t *testing.T) {
 	}
 	if strings.Contains(page, "aaaa000003") || strings.Contains(page, "secret") {
 		t.Error("the page names the withheld finding")
+	}
+}
+
+// An issue the product's base PostgreSQL release fails the same way says so,
+// from page.json's inherited_from, in the findings and the Inherited list.
+func TestInheritedFromTheBaseReleaseIsShown(t *testing.T) {
+	temper.Covers(t, "site.compatibility_published")
+	out := buildReports(t)
+	acme := html.UnescapeString(read(t, filepath.Join(out, acmePage)))
+	if !strings.Contains(acme, "inherited from PostgreSQL 15.12") {
+		t.Error("the findings don't say an issue is inherited from PostgreSQL 15.12")
+	}
+	if !strings.Contains(acme, "</code>: PostgreSQL 15.12</li>") {
+		t.Error("the Inherited list doesn't name the base release")
 	}
 }

@@ -41,8 +41,9 @@ def _short(text: str) -> str:
     return one if len(one) <= SHORT else one[:SHORT - 1] + "…"
 
 
-def _issue(b: dict, subject: str, names: dict, label: str, review: dict) -> dict:
+def _issue(b: dict, subject: str, names: dict, label: str, review: dict, inherit: dict | None = None) -> dict:
     note = (review.get("buckets") or {}).get(b["id"]) or {}
+    base = ((inherit or {}).get("buckets") or {}).get(b["id"]) or {}
     rep = b["representative"]
     first = b["feature"].split("|")[0]  # when blame is undecided, the first feature names the row
     group, _, feature_name = first.partition("/")
@@ -57,6 +58,8 @@ def _issue(b: dict, subject: str, names: dict, label: str, review: dict) -> dict
         "sql": rep.get("sql") or "", "postgres": rep.get("postgres") or "", "product": rep.get("product") or "",
         "confirmation": label, "repro": f"oracle confirm {subject} --bucket {b['id']}",
         "issue": note.get("issue") or "", "inherited": (review.get("inherited") or {}).get(b["id"]) or "",
+        # Computed by oracle inherit: the product's base release fails the same way.
+        "inherited_from": f"PostgreSQL {inherit['postgres']}" if base.get("status") == "inherited" else "",
         "impact": note.get("impact") or "",
     }
 
@@ -71,7 +74,7 @@ def where_label(url: str) -> str:
     return f"{WHERE_KINDS[m.group(1)]} #{m.group(2)}" if m else url
 
 
-def build_page(report: dict, buckets: list, confirm: dict, review: dict) -> dict:
+def build_page(report: dict, buckets: list, confirm: dict, review: dict, inherit: dict | None = None) -> dict:
     """The page.json for a report. `review` is validated and `buckets` hold
     no withheld bucket: publish does both before calling this."""
     subject, apps = report["subject"], report["apps"]
@@ -82,7 +85,7 @@ def build_page(report: dict, buckets: list, confirm: dict, review: dict) -> dict
     for b in buckets:
         b["columns"] = risk.columns(b["locations"], app_ids)
         label, ok = confirmation(confirm.get(b["id"]))
-        issues[b["id"]] = _issue(b, subject, names, label, review)
+        issues[b["id"]] = _issue(b, subject, names, label, review, inherit)
         state[b["id"]] = label
         if ok:
             confirmed_ids.add(b["id"])
@@ -148,7 +151,7 @@ def build_page(report: dict, buckets: list, confirm: dict, review: dict) -> dict
                      for key, label, _, _ in risk.OUTCOMES],
         "intermittent": [issues[b["id"]] for b in buckets if state[b["id"]].startswith("Intermittent")],
         "documented": [issues[b["id"]] for b in buckets if b.get("documented")],
-        "inherited": [issues[b["id"]] for b in buckets if issues[b["id"]]["inherited"]],
+        "inherited": [issues[b["id"]] for b in buckets if issues[b["id"]]["inherited"] or issues[b["id"]]["inherited_from"]],
         "not_counted": [{"label": "Knock-ons", "n": counts.get("drift", 0)},
                         {"label": "Noise", "n": counts.get("noise", 0)},
                         {"label": "Row order", "n": counts.get("order", 0)},
@@ -175,7 +178,7 @@ REVIEW_KEYS = ("name", "version", "report_id", "status", "tested", "teaser", "bu
                "held_up", "withheld", "inherited", "review", "discussion")
 NOTE_KEYS = ("issue", "impact")
 CSV_HEADER = ("rank", "id", "type", "outcome", "feature", "statements", "test_suite_statements",
-              "confirmed", "issue", "inherited")
+              "confirmed", "issue", "inherited", "inherited_from")
 
 
 def _load_review(path: Path) -> dict:
@@ -330,6 +333,8 @@ def publish(src: Path, dst: Path) -> None:
     buckets = bfile["buckets"]
     cpath = src / "confirm.json"
     confirm = json.loads(cpath.read_text()) if cpath.exists() else {}
+    ipath = src / "inherit.json"  # oracle inherit's verdicts, for a product with a base release
+    inherit = json.loads(ipath.read_text()) if ipath.exists() else None
     ids = {b["id"] for b in buckets}
     named = [*(rv.get("withheld") or {}), *(rv.get("inherited") or {}), *(rv.get("buckets") or {}), *(rv.get("teaser") or [])]
     for bid in named:
@@ -338,7 +343,7 @@ def publish(src: Path, dst: Path) -> None:
     kept, leaks = _strip_withheld(report, buckets, confirm, rv)
     bfile["buckets"] = kept
     downloads = json.dumps(bfile, indent=1, sort_keys=True) + "\n"  # before build_page adds its columns
-    page = build_page(report, kept, confirm, rv)
+    page = build_page(report, kept, confirm, rv, inherit)
     rows = io.StringIO()
     w = csv.writer(rows, lineterminator="\n")
     w.writerow(CSV_HEADER)
@@ -346,11 +351,20 @@ def publish(src: Path, dst: Path) -> None:
         note = (rv.get("buckets") or {}).get(b["id"]) or {}
         w.writerow([b["rank"], b["id"], b["type"], _OUTCOME_LABEL[risk.outcome(b["type"])], b["feature"], b["members"],
                     b["app_members"], confirmation(confirm.get(b["id"]))[0], note.get("issue") or "",
-                    (rv.get("inherited") or {}).get(b["id"]) or ""])
+                    (rv.get("inherited") or {}).get(b["id"]) or "",
+                    page_issue(page, b["id"]).get("inherited_from", "")])
     files = {"page.json": json.dumps(page, indent=1, sort_keys=True) + "\n", "findings.csv": rows.getvalue(),
              "buckets.json": downloads}
     scan_leaks(files, leaks)
     _replace_dir(dst, files)
+
+
+def page_issue(page: dict, bid: str) -> dict:
+    """A bucket's issue in page.json, wherever the page lists it."""
+    for i in [i for g in page["findings"] for i in g["issues"]] + page["intermittent"]:
+        if i["anchor"] == bid:
+            return i
+    return {}
 
 
 def main(argv) -> int:

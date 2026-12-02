@@ -41,10 +41,22 @@ def check(subject: str, base: str, ledger: Path, reports: Path, run=alone.run_al
     out = {"subject": subject, "base": base, "postgres": _release(base), "buckets": {}}
     for b in bs:
         n, _idx, _run, ok, why = confirm._once(subject, lines, stmts, shared, index, b, on_base)
-        status = "inherited" if ok else ("own" if why.startswith(OWN) else "unknown")
+        status = "inherited" if ok else _miss(b, why)
         out["buckets"][b["id"]] = {"status": status, "why": why, "statement": confirm._where(lines[n])}
     (Path(reports) / "inherit.json").write_text(json.dumps(out, indent=1) + "\n")
     return out
+
+
+def _miss(bucket: dict, why: str) -> str:
+    """own or unknown, for a group the base release didn't fail the same way."""
+    if bucket["type"] == "crash":
+        # The base's server stopping somewhere else, or before the statement,
+        # tells nothing. Any other miss means the base answered the statement
+        # without crashing: the crash is the product's own.
+        if why.startswith("the product's server stopped") or "while copying" in why:
+            return "unknown"
+        return "own"
+    return "own" if why.startswith(OWN) else "unknown"
 
 
 def _release(base: str) -> str:

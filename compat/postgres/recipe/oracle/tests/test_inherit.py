@@ -50,3 +50,28 @@ def test_a_subject_without_a_base_is_refused():
     with pytest.raises(SystemExit, match="no base"):
         inherit.base_of("pg_duckdb.release")
     assert inherit.base_of("yugabyte.release") == "postgres15.base"
+
+
+def _crash(tmp_path):
+    crash_line = dict(line("SELECT 1", outcome="crash"), b=None)
+    return setup(tmp_path, [crash_line], [bucket("c1", [0], 0, "SELECT 1", type_="crash", signature="None / None: ")])
+
+
+def test_a_crash_the_base_doesnt_repeat_is_the_products_own(tmp_path):
+    ledger, reports, files = _crash(tmp_path)
+    out = inherit.check("s", "postgres15.base", ledger, reports, run=fake(b=A), files=files)
+    assert out["buckets"]["c1"]["status"] == "own"
+
+
+def test_a_crash_the_base_repeats_is_inherited(tmp_path):
+    from compat.confirm import DROPPED
+    ledger, reports, files = _crash(tmp_path)
+    out = inherit.check("s", "postgres15.base", ledger, reports, run=fake(b=None, error=DROPPED + " during the statement"), files=files)
+    assert out["buckets"]["c1"]["status"] == "inherited"
+
+
+def test_a_crash_check_that_never_reached_the_statement_is_unknown(tmp_path):
+    from compat.confirm import DROPPED
+    ledger, reports, files = _crash(tmp_path)
+    out = inherit.check("s", "postgres15.base", ledger, reports, run=fake(a=None, b=None, error=DROPPED), files=files)
+    assert out["buckets"]["c1"]["status"] == "unknown"
