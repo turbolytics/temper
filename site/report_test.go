@@ -318,3 +318,20 @@ func TestInheritedFromTheBaseReleaseIsShown(t *testing.T) {
 		t.Error("the Inherited list doesn't name the base release")
 	}
 }
+
+// The page shows where the confirmed differences come from, and how many the
+// product's own tracker already covers, from page.json's causes and tracker.
+func TestCausesAndTrackerPanelRenders(t *testing.T) {
+	temper.Covers(t, "site.compatibility_published")
+	out := buildReports(t)
+	acme := html.UnescapeString(regexp.MustCompile(`<[^>]+>`).ReplaceAllString(read(t, filepath.Join(out, acmePage)), ""))
+	for _, want := range []string{
+		"Where the differences come from",
+		"1 acmedb's own", "2 inherited from PostgreSQL 15.12 or a dependency",
+		"1 tracked in acmedb's issue tracker, 2 not",
+	} {
+		if !strings.Contains(acme, want) {
+			t.Errorf("the causes panel lacks %q", want)
+		}
+	}
+}

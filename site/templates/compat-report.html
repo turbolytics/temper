@@ -27,6 +27,17 @@
 <p class="note">{{commas .Confirmed}} confirmed {{plural .Confirmed "issue" "issues"}}. An issue is one cause, however many statements hit it. The numbers under each bar are the issues seen in that test suite&#39;s SQL, and one issue can be seen in several.{{if .Header.Withheld}} {{.Header.Withheld}} {{plural .Header.Withheld "finding" "findings"}} withheld until the maintainers have handled {{plural .Header.Withheld "it" "them"}}.{{end}}</p>
 </section>
 
+{{if .Causes}}{{with .Causes}}<section class="panel" id="causes">
+<h2>Where the differences come from</h2>
+<ul class="causes">
+<li><b>{{commas .Own}}</b> {{$.Report.Name}}&#39;s own</li>
+<li><b>{{commas .Inherited}}</b> inherited from {{if .Base}}{{.Base}} or {{end}}a dependency</li>
+{{if .Expected}}<li><b>{{commas .Expected}}</b> from {{$.Report.Name}}&#39;s setup, not its behavior</li>{{end}}
+{{if .Documented}}<li><b>{{commas .Documented}}</b> described in {{$.Report.Name}}&#39;s own documentation</li>{{end}}
+</ul>{{end}}
+{{with .Tracker}}<p class="note">{{commas .Tracked}} tracked in {{$.Report.Name}}&#39;s issue tracker, {{commas .Untracked}} not. Of {{$.Report.Name}}&#39;s own: {{commas .OwnTracked}} tracked, {{commas .OwnUntracked}} not.</p>{{end}}
+</section>{{end}}
+
 {{if .Biggest}}
 <section class="panel" id="top-findings">
 <h2>Top findings</h2>
