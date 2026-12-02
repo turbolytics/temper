@@ -1,5 +1,9 @@
 # Compatibility method 1.3: an observed dependency graph
 
+**Status: parked (2026-12-02).** Method 1.3 ships the four deterministic fixes in
+`2026-12-02-compat-method-1-3-fixes-design.md` instead. We revisit this design
+only if unverified lines stay high after fix A there.
+
 This design is part of method 1.3, beside
 `2026-12-01-compat-deterministic-parallel-pass2-design.md`. That design makes
 pass 2 deterministic and parallel. This one changes what pass 2 knows: which
