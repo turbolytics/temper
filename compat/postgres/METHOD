@@ -1,11 +1,11 @@
 # The compatibility method's version. Bump it when a change alters what a
 # result means: an outcome, a verdict rule or the score. Results cite it.
-version: 1.2.1
+version: 1.3
 date: 2026-12-02
 # The harness against PostgreSQL itself (postgres.reference), recorded from
 # this version's run: every corpus statement, how many matched, and how many
 # the two PostgreSQL servers disagreed on (noise). Any other count is a
 # harness bug.
 control_statements: 63310
-control_matched: 63120
-control_noise: 190
+control_matched: 63116
+control_noise: 194
