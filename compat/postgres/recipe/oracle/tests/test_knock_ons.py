@@ -300,3 +300,22 @@ def test_dropping_a_database_removes_its_subscriptions():
     db.drop_db(S, "a", "cmp_a_subtest")
     with db.connect(S, "a") as c:
         assert not c.execute("SELECT 1 FROM pg_database WHERE datname = 'cmp_a_subtest'").fetchone()
+
+
+CTE = "with x as (insert into t values (1) returning a) select a from x"
+
+
+def test_dropped_cte_rows_are_proven_and_confirmed(tmp_path, monkeypatch):
+    from compat import alone, buckets, confirm
+    plant(monkeypatch, rewrites={CTE: "select 1 as a"})
+    f = parse_file("t", f"create temp table t(a int); {CTE}; select a from t;")
+    replay.run(S, [f], tmp_path)
+    lines = outcomes(tmp_path)
+    n = next(i for i, l in enumerate(lines) if l["sql"] == CTE)
+    assert lines[n]["isolated"]["stored"] == "pg_temp.t"
+    k = buckets.kind(lines[n])
+    b = {"id": "b1", "type": k, "signature": buckets.signature(lines[n], k), "positions": [n],
+         "representative": {"file": "t", "line": lines[n]["line"], "sql": CTE, "n": n}}
+    _, _, _, ok, why = confirm._once(S, lines, f.statements, [False] * len(lines), alone._index(lines), b,
+                                     alone.run_alone)
+    assert (ok, why) == (True, "")

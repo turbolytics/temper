@@ -92,7 +92,19 @@ def _load(subject: str, ledger: Path, reports: Path, files):
     return lines, bs, stmts, shared
 
 
-def _once(subject, lines, stmts, shared, index, bucket, run, timeout_ms=30000):
+def _stored_rows(before, after) -> tuple:
+    """(reproduced, why) for a write proven by its stored rows: the table
+    matches PostgreSQL's after the setup alone and differs after the write."""
+    if before is None or after is None:
+        return False, "couldn't compare the stored rows"
+    if before:
+        return False, "the table already differed before the write"
+    if not after:
+        return False, "the product stored the same rows"
+    return True, ""
+
+
+def _once(subject, lines, stmts, shared, index, bucket, run, timeout_ms=30000, stored=alone._stores_other_rows):
     n = pick(bucket, lines)
     line = lines[n]
     k = buckets.kind(line)
@@ -100,6 +112,14 @@ def _once(subject, lines, stmts, shared, index, bucket, run, timeout_ms=30000):
         raise SystemExit(f"buckets.json is older than the ledger: bucket {bucket['id']}")
     idx = alone._setup_indices(n, lines, shared, index)
     setup_lines = [lines[j] for j in idx]
+    table = (line.get("isolated") or {}).get("stored")
+    if table:
+        # Proven by replaying the writes, so confirmed the same way.
+        setup = [stmts[j] for j in idx]
+        before = stored(subject, setup, table, timeout_ms)
+        after = stored(subject, setup + [stmts[n]], table, timeout_ms)
+        ok, why = _stored_rows(before, after)
+        return n, idx, {"stored": {"before": before, "after": after}}, ok, why
     made = sorted({x[5:] for L in setup_lines for x in L.get("creates", ()) if x.startswith("role:")})
     out = run(subject, [stmts[j] for j in idx], stmts[n], alone._inputs(line, setup_lines),
               timeout_ms, sql=line.get("sent"), roles=made)
@@ -156,7 +176,8 @@ def complete_rounds(subject: str, ledger: Path, reports: Path) -> int:
     return sum(1 for rows in _rounds(subject, ledger).values() if ids <= set(rows))
 
 
-def run_round(subject: str, ledger: Path, reports: Path, run=alone.run_alone, files=None) -> int:
+def run_round(subject: str, ledger: Path, reports: Path, run=alone.run_alone, files=None,
+              stored=alone._stores_other_rows) -> int:
     """Run the next round, or finish a stopped one. Returns its number."""
     lines, bs, stmts, shared = _load(subject, ledger, reports, files)
     _check_fingerprint(subject, ledger, reports)
@@ -175,7 +196,7 @@ def run_round(subject: str, ledger: Path, reports: Path, run=alone.run_alone, fi
         for b in bs:
             if b["id"] in done:
                 continue
-            pos, _, _, ok, why = _once(subject, lines, stmts, shared, index, b, run)
+            pos, _, _, ok, why = _once(subject, lines, stmts, shared, index, b, run, stored=stored)
             f.write(json.dumps({"id": b["id"], "n": pos, "statement": _where(lines[pos]),
                                 "reproduced": ok, "why": why}) + "\n")
             f.flush()
@@ -197,20 +218,24 @@ def tally(subject: str, ledger: Path) -> dict:
     return dict(sorted(out.items()))
 
 
-def reproduce(subject: str, bid: str, ledger: Path, reports: Path, run=alone.run_alone, files=None) -> bool:
+def reproduce(subject: str, bid: str, ledger: Path, reports: Path, run=alone.run_alone, files=None,
+              stored=alone._stores_other_rows) -> bool:
     """Rerun one bucket and print its setup, statement and both answers."""
     lines, bs, stmts, shared = _load(subject, ledger, reports, files)
     b = next((x for x in bs if x["id"] == bid), None)
     if b is None:
         raise SystemExit(f"no bucket {bid} in buckets.json")
-    n, idx, out, ok, why = _once(subject, lines, stmts, shared, alone._index(lines), b, run)
+    n, idx, out, ok, why = _once(subject, lines, stmts, shared, alone._index(lines), b, run, stored=stored)
     print(f"-- setup ({len(idx)} statements)")
     for j in idx:
         print(stmts[j].sql.rstrip().rstrip(";") + ";")
     print(f"-- statement ({_where(lines[n])})")
     print(lines[n]["sql"].rstrip().rstrip(";") + ";")
-    print(f"-- PostgreSQL: {buckets.answer(out.get('a') or {})}")
-    print(f"-- {subject}: {buckets.answer(out.get('b') or {}) if not out.get('error') else out['error']}")
+    if "stored" in out:
+        print(f"-- stored rows: before {out['stored']['before']}, after {out['stored']['after']}")
+    else:
+        print(f"-- PostgreSQL: {buckets.answer(out.get('a') or {})}")
+        print(f"-- {subject}: {buckets.answer(out.get('b') or {}) if not out.get('error') else out['error']}")
     print("-- reproduces" if ok else f"-- doesn't reproduce: {why}")
     return ok
 

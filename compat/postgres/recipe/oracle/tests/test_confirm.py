@@ -226,3 +226,42 @@ def test_a_rerun_signature_matches_the_ledger_s_shortened_answers():
     fresh_b = {"sqlstate": None, "error": None, "cols": [["x", "integer"]], "rows": [["{}"]]}
     count = bucket("g1", [0], 0, "SELECT g", signature="row count differs")
     assert confirm.reproduces(rows_line, count, {"a": fresh_a, "a2": fresh_a, "b": fresh_b, "error": None}) == (True, "")
+
+
+def stored_case(before, after):
+    """_once on a write proven by its stored rows, with a fake table check
+    that answers `before` for the setup alone and `after` with the write."""
+    from compat import alone
+    lines = [dict(line("INSERT INTO t VALUES (1)"), isolated={"result": "root", "why": "", "stored": "public.t"})]
+    stmts = [SimpleNamespace(sql=lines[0]["sql"], file="f", line=1)]
+    calls = []
+
+    def stored(subject, setup, table, timeout_ms=30000):
+        calls.append(table)
+        return after if setup and setup[-1] is stmts[0] else before
+
+    def run(*a, **k):
+        raise AssertionError("a stored-row confirmation doesn't compare answers")
+
+    n, idx, out, ok, why = confirm._once("s", lines, stmts, [False], alone._index(lines),
+                                         bucket("b1", [0], 0, lines[0]["sql"]), run, stored=stored)
+    assert calls == ["public.t", "public.t"]
+    assert out == {"stored": {"before": before, "after": after}}
+    return ok, why
+
+
+def test_stored_confirmation_reproduces():
+    assert stored_case(False, True) == (True, "")
+
+
+def test_stored_confirmation_same_rows():
+    assert stored_case(False, False) == (False, "the product stored the same rows")
+
+
+def test_stored_confirmation_already_differed():
+    assert stored_case(True, True) == (False, "the table already differed before the write")
+
+
+def test_stored_confirmation_cant_tell():
+    assert stored_case(None, True) == (False, "couldn't compare the stored rows")
+    assert stored_case(False, None) == (False, "couldn't compare the stored rows")

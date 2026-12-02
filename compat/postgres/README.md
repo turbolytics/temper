@@ -109,6 +109,7 @@ make confirm-compat-postgres SUBJECT=pg_duckdb.release RESULTS=../compat-results
 
 It writes `confirm.json` beside `report.json`: for each bucket, the rounds it
 reproduced in, the rounds run, and why each miss missed.
+A write proven to store other rows is confirmed the same way: each round replays the setup and the write, and the table must match PostgreSQL's before the write and differ after it.
 
 | Rounds reproduced | Label |
 |---|---|
