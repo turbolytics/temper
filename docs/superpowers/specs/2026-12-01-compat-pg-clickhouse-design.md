@@ -1,6 +1,6 @@
 # pg_clickhouse as a compatibility subject
 
-Status: proposed, 2026-12-01. Method 1.2.
+Status: built, 2026-12-02. Method 1.2. "As built" at the end lists what changed while building.
 
 ## Why
 
@@ -143,3 +143,35 @@ table, and reruns the statement alone.
   with mirroring off. Any difference there is the harness's.
 - The run happens after the YugabyteDB replay finishes: the Docker VM has
   8 GB, and two replays would not fit.
+
+## As built
+
+- **ClickHouse 26.10.2.103.** pg_clickhouse 0.11.1's own CI tests it
+  (`.github/workflows/clickhouse.yml` at the tag), so it is the newest tested
+  release. The README's "26.9" is older than the workflow.
+- **The ClickHouse table is created from the foreign table's catalog
+  columns,** not from the statement's text. PostgreSQL resolves the types, so
+  aliases and `serial` need no special handling.
+- **Three statements need the harness's help,** because PostgreSQL treats a
+  foreign table differently from a table. `DROP TABLE` becomes `DROP FOREIGN
+  TABLE`. After `ALTER TABLE`, the ClickHouse table gets the same column
+  change. After `ROLLBACK`, a column change is undone in ClickHouse too.
+- **A column change ClickHouse cannot hold is undone,** and later differences
+  on that table are blocked. That is the harness's limit, not the product's.
+- **No table-less rewrite.** pg_duckdb's run gives `SELECT 1 + 1` a one-row
+  relation so DuckDB runs it. Here PostgreSQL would fold the expression before
+  ClickHouse saw it, so such a query stays "handed to PostgreSQL".
+- **The engine check also runs inside a transaction,** behind a savepoint.
+  Applications run nearly every statement in one.
+- **Types with no single ClickHouse type keep the table ordinary:** `numeric`
+  without a precision, `timestamp without time zone`, `interval`, `inet`,
+  and every type the table does not list.
+- **PostgreSQL 17.11 stops on one regression statement** that 17.12 fixes
+  (`array_agg(DISTINCT r ORDER BY r USING <, r USING *<)`). The harness now
+  records a statement that stops PostgreSQL's own server as noise, on every
+  side, and continues.
+- **The extension lives in its own schema,** so an application that drops the
+  `public` schema keeps the foreign server.
+- **The isolated check compares a table by fetching its rows.** Its usual
+  fingerprint casts a whole row, which pg_clickhouse refuses on a foreign
+  table.

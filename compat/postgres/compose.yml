@@ -53,6 +53,16 @@ x-yugabyte: &yugabyte
   # The cap keeps an out-of-memory kill inside this container.
   mem_limit: 4g
 
+# pg_clickhouse 0.11.1 on PostgreSQL 17.11, pinned to its linux/arm64
+# manifest. All three sides use this image, so the PostgreSQL minor version is
+# the same on each.
+x-pg_clickhouse: &pg_clickhouse
+  image: ghcr.io/clickhouse/pg_clickhouse:17-0.11.1@sha256:e49e736ecb3bb6a09b3d5733c5d17a7c5c650c1c558798223dafee220ec30691
+  platform: linux/arm64
+  environment: {POSTGRES_PASSWORD: postgres}
+  volumes: [./recipe/pg_clickhouse/init.sql:/docker-entrypoint-initdb.d/zz-compat.sql:ro]
+  healthcheck: {test: [CMD, pg_isready, -U, postgres], interval: 2s, retries: 60}
+
 services:
   reference: *reference        # postgres.reference side a; also names types for the oracle
   reference_a2: *reference
@@ -66,6 +76,19 @@ services:
   yugabyte_ref_a: *reference   # yugabyte.release sides a and a2: fresh PostgreSQL servers
   yugabyte_ref_a2: *reference
   yugabyte: *yugabyte          # yugabyte.release side b
+  pg_clickhouse_a: *pg_clickhouse   # pg_clickhouse.release sides a and a2: ordinary tables
+  pg_clickhouse_a2: *pg_clickhouse
+  pg_clickhouse: *pg_clickhouse     # pg_clickhouse.release side b: tables mirrored into ClickHouse
+  # ClickHouse 26.10.2.103: the newest release pg_clickhouse 0.11.1's own CI
+  # tests (.github/workflows/clickhouse.yml at v0.11.1). Default settings.
+  pg_clickhouse_ch:
+    image: clickhouse/clickhouse-server:26.10.2.103@sha256:b2bfa4d8399ee9973868cc5c1754cb506a6f4b86fbddc41010cc090beb55c85e
+    platform: linux/arm64
+    environment: {CLICKHOUSE_PASSWORD: compat}
+    ulimits: {nofile: {soft: 262144, hard: 262144}}
+    healthcheck: {test: [CMD, clickhouse-client, --password, compat, -q, SELECT 1], interval: 2s, retries: 60}
+    # The cap keeps an out-of-memory kill inside this container.
+    mem_limit: 3g
 
   oracle:
     build: recipe/oracle
@@ -96,6 +119,10 @@ services:
       yugabyte_ref_a: {condition: service_healthy}
       yugabyte_ref_a2: {condition: service_healthy}
       yugabyte: {condition: service_healthy}
+      pg_clickhouse_a: {condition: service_healthy}
+      pg_clickhouse_a2: {condition: service_healthy}
+      pg_clickhouse: {condition: service_healthy}
+      pg_clickhouse_ch: {condition: service_healthy}
 
   # Capturing application traffic (recipe/capture.sh APP): a reference server
   # that logs every statement, and the application's own test suite run

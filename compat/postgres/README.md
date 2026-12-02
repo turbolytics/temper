@@ -23,6 +23,7 @@ make check-compat-postgres RESULTS=../compat-results  # check the committed resu
 | Subjects | `pg_duckdb`: pg_duckdb 1.2.2 on PostgreSQL 17.12. Side b sets `duckdb.force_execution`. |
 |  | `doltgres`: Doltgres 1.5.3, its own server, against two PostgreSQL 17.12 servers. The oracle times out its statements after 30 seconds, because Doltgres ignores `statement_timeout`. |
 |  | `yugabyte`: YugabyteDB 2026.1.3.1, one yugabyted node on port 5433, against two PostgreSQL 17.12 servers. The oracle times out its statements after 120 seconds. |
+|  | `pg_clickhouse`: pg_clickhouse 0.11.1 on PostgreSQL 17.11 with ClickHouse 26.10.2.103. pg_clickhouse only runs a query that reads a foreign table, so side b mirrors each table the corpus creates into ClickHouse behind a foreign table (`recipe/oracle/compat/mirror.py`). All three sides use its image, so the PostgreSQL minor version is the same on each. `pg_clickhouse.control` runs the image against itself with mirroring off. |
 | Oracle | `recipe/oracle`: Python. `docker compose run --rm oracle pytest -q` runs its tests. |
 
 ## Outcomes

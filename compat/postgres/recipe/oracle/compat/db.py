@@ -23,6 +23,8 @@ class Subject:
     # Run on every new side-b session, and again after RESET ALL / DISCARD ALL.
     setup_b: list = field(default_factory=list)
     # "duckdb": a query only counts when EXPLAIN shows DuckDB ran it.
+    # "clickhouse": a query only counts when EXPLAIN shows a Foreign Scan, and
+    # a write only when its target is a foreign table.
     # "probe-only": run the probe and the table-less rewrite but never skip a
     # statement: the control that runs pg_duckdb's code paths against itself.
     engine_check: str | None = None
@@ -33,6 +35,9 @@ class Subject:
     client_timeout_s: float = 0
     # Side b's port. YugabyteDB's SQL port is 5433.
     port_b: int = 5432
+    # Side b's tables are mirrored into ClickHouse behind foreign tables
+    # (compat/mirror.py), for a product that only runs queries on those.
+    mirror: bool = False
 
 
 # Doltgres rejects PST8PDT, the zone pg_regress sets. America/Los_Angeles has
@@ -68,6 +73,18 @@ SUBJECTS = {
     "yugabyte.release": Subject(
         "yugabyte_ref_a", "yugabyte_ref_a2", "yugabyte", "cmp_a", "cmp_a2", "cmp_b",
         client_timeout_s=120, port_b=5433,
+    ),
+    # pg_clickhouse only runs a query that reads a foreign table, so side b
+    # mirrors each table the corpus creates into ClickHouse. Sides a and a2
+    # are the same image with ordinary tables.
+    "pg_clickhouse.release": Subject(
+        "pg_clickhouse_a", "pg_clickhouse_a2", "pg_clickhouse", "cmp_a", "cmp_a2", "cmp_b",
+        engine_check="clickhouse", mirror=True,
+    ),
+    # The image against itself with mirroring off: any difference is the
+    # harness's or the image's PostgreSQL build's, never ClickHouse's.
+    "pg_clickhouse.control": Subject(
+        "pg_clickhouse_a", "pg_clickhouse_a2", "pg_clickhouse", "cmp_a", "cmp_a2", "cmp_b",
     ),
 }
 

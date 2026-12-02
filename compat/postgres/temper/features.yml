@@ -11,3 +11,6 @@ features:
   - id: subject.doltgres
     description: Doltgres 1.5.3 (dolthub/doltgresql:1.5.3), a Postgres-compatible server built on Dolt's engine, compared with two PostgreSQL 17.12 servers.
     requires: []
+  - id: subject.pg_clickhouse
+    description: pg_clickhouse 0.11.1 on PostgreSQL 17.11 (ghcr.io/clickhouse/pg_clickhouse:17-0.11.1) with ClickHouse 26.10.2.103. Side b mirrors each table the corpus creates into ClickHouse behind a foreign table.
+    requires: []
