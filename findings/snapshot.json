@@ -18,6 +18,14 @@
       "date": "2026-12-01"
     }
   },
+  "https://github.com/ClickHouse/pg_clickhouse/issues/490": {
+    "state": "open",
+    "others_comments": 0
+  },
+  "https://github.com/ClickHouse/pg_clickhouse/issues/491": {
+    "state": "open",
+    "others_comments": 0
+  },
   "https://github.com/ThreeDotsLabs/watermill-kafka/pull/50": {
     "state": "open",
     "linked_prs": [
