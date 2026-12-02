@@ -526,3 +526,14 @@ def test_publish_strips_withheld_unverified(tmp_path):
     assert p["unverified"] == []
     for leak in ("aaaa000003", "hidden-sql"):
         assert leak not in (dst / "page.json").read_text()
+
+
+def test_findings_csv_labels_unverified_like_the_page(tmp_path):
+    def change(src):
+        path = src / "buckets.json"
+        data = json.loads(path.read_text())
+        next(b for b in data["buckets"] if b["id"] == "aaaa000001")["unverified"] = True
+        path.write_text(json.dumps(data))
+    dst = published(tmp_path, change)
+    row = next(r for r in (dst / "findings.csv").read_text().splitlines() if ",aaaa000001," in r)
+    assert "Couldn't isolate" in row
