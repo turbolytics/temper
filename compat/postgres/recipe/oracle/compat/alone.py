@@ -380,12 +380,23 @@ def _drop_roles(sides, names) -> None:
 
 
 def run_alone(subject: str, setup: list, target, inputs: list, timeout_ms: int = 30000, sql: str | None = None,
-              roles: tuple = ()) -> dict:
+              roles: tuple = (), pool=None) -> dict:
+    """Run the setup and the target on fresh databases. With a pool, the
+    databases come from it and go back to it; without one, the `alone`
+    databases are dropped and created again."""
     subj = db.SUBJECTS[subject]
-    sides = replay._Sides(subject, "alone", timeout_ms)
     out = {"a": None, "a2": None, "b": None, "error": None, "code": None, "copied": [], "setup": len(setup)}
     try:
-        _reset(sides)
+        name = pool.take() if pool else "alone"
+    except _Unverified as e:
+        out["error"], out["code"] = str(e), e.code
+        return out
+    sides = replay._Sides(subject, name, timeout_ms)
+    try:
+        if pool is None:
+            _reset(sides)
+        elif _mirror(sides):
+            _mirror(sides).reset()
         _drop_roles(sides, roles)
         for s in setup:
             for side in ("a", "a2", "b"):
@@ -400,7 +411,13 @@ def run_alone(subject: str, setup: list, target, inputs: list, timeout_ms: int =
     except _Unverified as e:
         out["error"], out["code"] = str(e), e.code
     finally:
-        sides.drop()
+        if pool is None:
+            sides.drop()
+        else:
+            sides.close()
+            if _mirror(sides):
+                _mirror(sides).reset()
+            pool.done(name)
     return out
 
 
