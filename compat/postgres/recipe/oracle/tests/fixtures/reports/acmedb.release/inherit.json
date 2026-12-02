@@ -1,0 +1,12 @@
+{
+ "subject": "acmedb.release",
+ "base": "postgres15.base",
+ "postgres": "15.12",
+ "buckets": {
+  "aaaa000002": {
+   "status": "inherited",
+   "why": "",
+   "statement": "regress:x:1"
+  }
+ }
+}

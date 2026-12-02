@@ -99,7 +99,7 @@ def test_an_issue_carries_what_the_page_shows():
         "statements": 9, "suite_statements": 1, "columns": ["Django"],
         "sql": "SELECT sum(x) FROM t", "postgres": "10", "product": "11",
         "confirmation": "Confirmed 10/10", "repro": "oracle confirm acmedb.release --bucket aaaa000002",
-        "issue": "https://github.com/example/acmedb/issues/2", "inherited": "",
+        "issue": "https://github.com/example/acmedb/issues/2", "inherited": "", "inherited_from": "",
         "impact": "Totals come out one too high.",
     }
     inherited = p["inherited"]
@@ -180,7 +180,7 @@ def test_publish_removes_withheld_findings_everywhere(tmp_path):
     assert p["header"]["withheld"] == 1
     assert "aaaa000002" in (dst / "buckets.json").read_text()
     assert (dst / "findings.csv").read_text().splitlines()[0] == \
-        "rank,id,type,outcome,feature,statements,test_suite_statements,confirmed,issue,inherited"
+        "rank,id,type,outcome,feature,statements,test_suite_statements,confirmed,issue,inherited,inherited_from"
     assert "aaaa000005" in (dst / "findings.csv").read_text()  # every bucket but the withheld one
 
 
@@ -385,3 +385,31 @@ def test_a_report_without_groups_asks_for_a_new_report(tmp_path):
     (src / "report.json").write_text(json.dumps(r))
     with pytest.raises(SystemExit, match="rerun oracle report"):
         page.publish(src, tmp_path / "out")
+
+
+INHERIT = {"subject": "acmedb.release", "base": "postgres15.base", "postgres": "15.12",
+           "buckets": {"aaaa000002": {"status": "inherited", "why": "", "statement": "f:1"},
+                       "aaaa000005": {"status": "own", "why": "the product matched PostgreSQL", "statement": "f:2"}}}
+
+
+def test_an_issue_the_base_release_reproduces_says_it_is_inherited():
+    report, buckets, confirm, review = inputs("acmedb.release")
+    p = page.build_page(report, buckets, confirm, review, inherit=INHERIT)
+    issues = {i["anchor"]: i for g in p["findings"] for i in g["issues"]}
+    assert issues["aaaa000002"]["inherited_from"] == "PostgreSQL 15.12"
+    assert issues.get("aaaa000005", {}).get("inherited_from", "") == ""
+    assert "aaaa000002" in [i["anchor"] for i in p["inherited"]]
+
+
+def test_without_an_inherit_file_no_issue_is_marked():
+    p = page_for("acmedb.release")
+    assert all(i["inherited_from"] == "" for g in p["findings"] for i in g["issues"])
+
+
+def test_publish_reads_the_inherit_file_into_page_and_csv(tmp_path):
+    src = source(tmp_path)
+    (src / "inherit.json").write_text(json.dumps(INHERIT))
+    page.publish(src, tmp_path / "out")
+    rows = (tmp_path / "out" / "findings.csv").read_text().splitlines()
+    assert rows[0].endswith(",inherited_from")
+    assert any(r.split(",")[1] == "aaaa000002" and r.endswith(",PostgreSQL 15.12") for r in rows[1:])

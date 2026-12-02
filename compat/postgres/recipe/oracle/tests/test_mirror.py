@@ -267,3 +267,16 @@ def test_the_table_fingerprint_works_on_a_foreign_table(sides):
     assert want[0] == 2 and alone._fingerprint(sides, sides.get("b"), "public.t") == want
     sides.get("b").execute("INSERT INTO t VALUES (3, 'z')")
     assert alone._fingerprint(sides, sides.get("b"), "public.t") != want
+
+
+def test_the_isolated_check_copies_rows_into_a_foreign_table_in_batches(sides):
+    from compat import alone
+    for side in ("a", "b"):
+        replay.execute(sides.get(side), _stmt("CREATE TABLE big (a int, b text)"), side,
+                       mirror=sides.mirror if side == "b" else None)
+    sides.get("a").execute("INSERT INTO big SELECT g, 'r' || g FROM generate_series(1, 2500) g")
+    assert alone._copy_inputs(sides, sides.get("a"), sides.get("b"), ["public.big"]) == ["public.big"]
+    assert alone._fingerprint(sides, sides.get("b"), "public.big") == alone._fingerprint(sides, sides.get("a"), "public.big")
+    # 2,500 rows arrive as three inserts, so ClickHouse holds three parts at most.
+    parts = mirror.http(f"SELECT count() FROM system.parts WHERE database = '{sides.mirror.database}' AND active")
+    assert int(parts) <= 3

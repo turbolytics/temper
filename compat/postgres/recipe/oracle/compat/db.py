@@ -86,6 +86,9 @@ SUBJECTS = {
     "pg_clickhouse.control": Subject(
         "pg_clickhouse_a", "pg_clickhouse_a2", "pg_clickhouse", "cmp_a", "cmp_a2", "cmp_b",
     ),
+    # A product's base PostgreSQL release, stock (subjects.BASES). It runs only
+    # inside oracle inherit, never in the replay scenario.
+    "postgres15.base": Subject("reference", "reference_a2", "pg15", "cmp_a", "cmp_a2", "cmp_b"),
 }
 
 SIDES = ("a", "a2", "b")

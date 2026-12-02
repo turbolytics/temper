@@ -282,7 +282,17 @@ def _copy_inputs(sides, a, b, inputs: list) -> list:
                 if have != want:
                     rows = a.execute(q.SQL("SELECT * FROM {}").format(_ident(name))).fetchall()
                     b.execute(q.SQL("TRUNCATE {}").format(_ident(name)))
-                    if rows:
+                    if rows and _mirror(sides):
+                        # One statement per batch: ClickHouse writes a data
+                        # part for every INSERT, so a row at a time takes
+                        # minutes for a table of ten thousand rows.
+                        one = q.SQL("({})").format(q.SQL(", ").join(q.Placeholder() * len(rows[0])))
+                        step = max(1, min(1000, 30000 // len(rows[0])))
+                        for i in range(0, len(rows), step):
+                            chunk = rows[i:i + step]
+                            b.execute(q.SQL("INSERT INTO {} VALUES {}").format(
+                                _ident(name), q.SQL(", ").join([one] * len(chunk))), [v for r in chunk for v in r])
+                    elif rows:
                         ins = q.SQL("INSERT INTO {} VALUES ({})").format(
                             _ident(name), q.SQL(", ").join(q.Placeholder() * len(rows[0])))
                         with b.cursor() as cur:

@@ -213,7 +213,7 @@ func TestMethodPageVersionRulesAndWeights(t *testing.T) {
 	out := build(t, false)
 	page := html.UnescapeString(read(t, filepath.Join(out, "compatibility", "method", "index.html")))
 	for _, want := range []string{
-		"Method version 1.2", "2026-12-01",
+		"Method version 1.2.1", "2026-12-02",
 		"we share them with the product's maintainers", "only with the vendor's approval",
 		"counts once in the feature weights, however many statements it sent",
 		"Every statement is replayed as SQL text. Each application's capture also keeps its wire recording, for a protocol replay later.",
@@ -231,7 +231,7 @@ func TestMethodPageVersionRulesAndWeights(t *testing.T) {
 		t.Error("method page still sets a 7-day review period")
 	}
 	inv := read(t, filepath.Join(out, "compatibility", "postgres-17", "index.html"))
-	if !strings.Contains(inv, "Method version 1.2") {
+	if !strings.Contains(inv, "Method version 1.2.1") {
 		t.Error("inventory page lacks the method version")
 	}
 	var doc struct {
@@ -241,7 +241,7 @@ func TestMethodPageVersionRulesAndWeights(t *testing.T) {
 	if err := json.Unmarshal([]byte(read(t, filepath.Join(out, "compatibility", "postgres-17", "inventory.json"))), &doc); err != nil {
 		t.Fatal(err)
 	}
-	if doc.MethodVersion != "1.2" || doc.MethodDate != "2026-12-01" {
+	if doc.MethodVersion != "1.2.1" || doc.MethodDate != "2026-12-02" {
 		t.Errorf("inventory.json method = %q %q", doc.MethodVersion, doc.MethodDate)
 	}
 }

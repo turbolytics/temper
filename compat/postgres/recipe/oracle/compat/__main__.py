@@ -15,6 +15,7 @@ COMMANDS = {
     "report": "report",
     "weights": "capture",
     "record": "recorder",
+    "inherit": "inherit",
 }
 
 

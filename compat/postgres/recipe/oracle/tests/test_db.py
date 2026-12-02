@@ -75,6 +75,8 @@ def test_every_subject_has_a_topology_in_the_scenario():
     for subject, s in SUBJECTS.items():
         if subject.endswith(".control"):
             continue  # the control runs on its subject's containers
+        if subject.endswith(".base"):
+            continue  # a base release runs only inside oracle inherit, on its own containers
         assert subject in topology, f"{subject} has no topology in the compat scenario"
         for host in (s.host_a, s.host_a2, s.host_b):
             assert host in topology[subject], f"{subject}: {host} is not started"

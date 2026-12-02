@@ -16,3 +16,9 @@ def test_services_cli_prints_them(capsys):
     from compat.subjects import main
     assert main(["--services", "doltgres.release"]) == 0
     assert capsys.readouterr().out.strip() == "reference doltgres_ref_a doltgres_ref_a2 doltgres"
+
+
+def test_base_services_cli_prints_the_base_releases_servers(capsys):
+    from compat.subjects import main
+    assert main(["--base-services", "yugabyte.release"]) == 0
+    assert capsys.readouterr().out.split() == ["reference", "reference_a2", "pg15"]
