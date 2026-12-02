@@ -82,3 +82,13 @@ def test_the_bar_colours_match_the_site():
         print_colour = re.search(rf"--{name}:\s*(#[0-9a-fA-F]{{6}})", css).group(1)
         site_colour = re.search(rf"\.report \.{name} {{ background: (#[0-9a-fA-F]{{6}}); }}", site).group(1)
         assert print_colour.lower() == site_colour.lower(), name
+
+
+def test_unverified_section_only_when_present(page):
+    assert "Couldn't isolate" not in text(render.render(page, "full"))
+    more = copy.deepcopy(page)
+    issue = copy.deepcopy(page["findings"][0]["issues"][0])
+    issue.update(feature_name="lonely_fn", confirmation="Couldn't isolate")
+    more["unverified"] = [issue]
+    t = text(render.render(more, "full"))
+    assert "Couldn't isolate · 1" in t and "lonely_fn" in t and "They still count in the" in t

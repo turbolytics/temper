@@ -97,6 +97,11 @@
 <p>These reproduced in some runs on fresh servers, but not in all of them.</p>
 <ul>{% for i in page.intermittent %}<li><code>{{ i.feature_name }}</code>: {{ i.what }} · {{ i.confirmation }}</li>{% endfor %}</ul>
 {% endif %}
+{% if page.unverified %}
+<h3>Couldn't isolate · {{ page.unverified | length }}</h3>
+<p>These differences couldn't be run alone with the setup they need, so they weren't confirmed. They still count in the score.</p>
+<ul>{% for i in page.unverified %}<li><code>{{ i.feature_name }}</code>: {{ i.what }} · {{ i.statements | commas }} {{ i.statements | plural("statement", "statements") }}</li>{% endfor %}</ul>
+{% endif %}
 <h3>Inherited · {{ page.inherited | length }}</h3>
 <p>Findings whose fix belongs in a dependency or in the PostgreSQL release {{ name }} is built on. They stay in the list above, because users of {{ name }} still hit them.</p>
 {% if page.inherited %}<ul>{% for i in page.inherited %}<li><code>{{ i.feature_name }}</code>: {% if i.inherited %}{{ i.inherited }}{% else %}{{ i.inherited_from }}{% endif %}</li>{% endfor %}</ul>{% else %}<p class="none">None.</p>{% endif %}

@@ -117,5 +117,7 @@ A write proven to store other rows is confirmed the same way: each round replays
 | 1 to 9 | Intermittent |
 | 0 | Didn't reproduce alone |
 
+A bucket of differences the isolated check couldn't verify isn't confirmed: PostgreSQL's own answer changed when run alone, so no rerun can reproduce it. The report lists those buckets under "Couldn't isolate", apart from the findings, and they still count in the score.
+
 `oracle confirm <subject> --bucket <id>` reruns one bucket and prints its
 setup, its statement and both answers.

@@ -61,6 +61,9 @@
 {{if .Intermittent}}<details><summary>Intermittent findings · {{len .Intermittent}}</summary>
 <p>These reproduced in some runs on fresh servers, but not in all of them.</p>
 <ul>{{range .Intermittent}}<li><code>{{.FeatureName}}</code>: {{.What}} · {{.Confirmation}}</li>{{end}}</ul></details>{{end}}
+{{if .Unverified}}<details><summary>Couldn&#39;t isolate · {{len .Unverified}}</summary>
+<p>These differences couldn&#39;t be run alone with the setup they need, so they weren&#39;t confirmed. They still count in the score.</p>
+<ul>{{range .Unverified}}<li><code>{{.FeatureName}}</code>: {{.What}} · {{commas .Statements}} {{plural .Statements "statement" "statements"}}</li>{{end}}</ul></details>{{end}}
 <details><summary>Documented · {{len .Documented}}</summary>
 <p>Differences {{.Name}}&#39;s own documentation describes.</p>
 {{if .Documented}}<ul>{{range .Documented}}<li><code>{{.FeatureName}}</code>: {{.What}}</li>{{end}}</ul>{{end}}</details>
