@@ -292,3 +292,35 @@ requires.
 2. **Method 1.3 now?** Bumping keeps the rule that results cite the method
    that made them. YugabyteDB's run tonight is on 1.2. Its next run would be
    on 1.3.
+
+## Amendments (2026-12-02, with the plan)
+
+The user answered both open questions: two full runs of pass 2, and method
+1.3. Fixes A–D (`2026-12-02-compat-method-1-3-fixes-design.md`, temper #107)
+also ship in 1.3. Writing the plan surfaced these changes:
+
+1. **Pass 2 stays inside `compat.replay`, as a host step.** The scenario's
+   verdict checks count every `differs` line as a failure, so they must run
+   after pass 2 removes the knock-ons. The scenario becomes: start the
+   subject, `oracle replay` (pass 1 only), stop the subject's servers, a
+   `host:` step that runs `recipe/isolate.sh SUBJECT` (parallel part A on
+   `STACKS` stacks, `RUNS` runs, then part B), then the checks. `make
+   compat-postgres` still does everything. `make isolate-compat-postgres`
+   reruns pass 2 alone on an existing pass-1 ledger, and the report
+   recomputes its verdicts from the ledger.
+2. **A shard line stores `decide`'s record, not the whole `run_alone`
+   output.** Part B needs only the record (result, reason, code, setup size,
+   copied tables), and the raw answers can hold 100,000 rows.
+3. **Part B keeps pass 1's ledger.** Before writing, it copies
+   `outcomes.jsonl` to `outcomes.pass1.jsonl` once. Part A and a rerun of
+   part B read that file, so a rule fix reruns part B without rerunning pass
+   1. Each shard file starts with a header naming pass 1's sha256, and part
+   B refuses shard files from another pass 1.
+4. **One more reason code, `postgres_timeout`,** for a timeout on a
+   PostgreSQL side. The table above has no code for it.
+5. **A ledger without `provenance.jsonl`** (method 1.2 or older) still
+   reports, with `provenance: null` in `report.json` and a warning. Only a
+   mismatch refuses.
+6. **`oracle confirm SUBJECT --missing ROUNDS`** prints the round numbers
+   not yet complete, so the make target knows which rounds to start.
+   `--round N` resumes an incomplete round N and refuses a complete one.
