@@ -8,6 +8,8 @@
 #   a_type / b_type:  result column type names on PostgreSQL / the subject
 #   b_rows:   regex on the subject's returned rows (as JSON)
 #   sql:      regex on the statement
+#   a_sqlstate:  regex on PostgreSQL's whole error code
+#   b_ok:     true when the subject must have answered without an error
 rules:
   - id: "Regular Expressions"
     cite: "doc/pg_clickhouse.md, Compatibility Notes, Regular Expressions: PostgreSQL supports POSIX regular expressions while ClickHouse supports RE2; regexp_match returns an empty array where PostgreSQL returns NULL"
@@ -17,7 +19,15 @@ rules:
     b_error: "(?i)cannot copy from foreign table"
   - id: "UPDATE and DELETE pushdown"
     cite: "doc/pg_clickhouse.md, UPDATE and DELETE: RETURNING, joins, row-level triggers and WITH CHECK OPTION views cannot be pushed down"
-    b_error: "(?i)cannot run (UPDATE|DELETE) on foreign table .* entirely in ClickHouse"
+    b_error: "(?i)cannot run (UPDATE|DELETE) on foreign table .* entirely in ClickHouse|does not support system (columns|attributes)"
+    sql: "(?is)^\\s*(update|delete)\\b"
+  - id: "Constraints are not enforced"
+    cite: "doc/pg_clickhouse.md, State Columns and NOT NULL: \"NOT NULL only affects PostgreSQL\"; PostgreSQL's CREATE FOREIGN TABLE reference: constraints on foreign tables are not enforced, and primary-key, unique and foreign-key constraints cannot be declared"
+    a_sqlstate: "23\\w{3}"
+    b_ok: true
+  - id: "No replica identity"
+    cite: "PostgreSQL's CREATE FOREIGN TABLE reference: a foreign table cannot have a primary key, so a published table has no replica identity"
+    b_error: "(?i)does not have a replica identity"
   - id: "AT TIME ZONE daylight saving"
     cite: "doc/pg_clickhouse.md, Pushdown Functions, AT TIME ZONE and timezone(zone, source): local times skipped or repeated during daylight saving changes produce different results"
     sql: "(?i)\\bat\\s+time\\s+zone\\b|\\btimezone\\s*\\("

@@ -280,3 +280,42 @@ def test_the_isolated_check_copies_rows_into_a_foreign_table_in_batches(sides):
     # 2,500 rows arrive as three inserts, so ClickHouse holds three parts at most.
     parts = mirror.http(f"SELECT count() FROM system.parts WHERE database = '{sides.mirror.database}' AND active")
     assert int(parts) <= 3
+
+
+# -- what the product's reference covers --------------------------------------
+
+@pytest.mark.parametrize("sql, yes", [
+    ("SELECT 1", True), ("TABLE t", True), ("VALUES (1)", True), ("WITH x AS (SELECT 1) SELECT * FROM x", True),
+    ("INSERT INTO t VALUES (1)", True), ("UPDATE t SET a = 1", True), ("DELETE FROM t", True),
+    ("COPY t FROM STDIN", True), ("TRUNCATE t", True), ("EXPLAIN SELECT 1", True),
+    ("PREPARE p AS SELECT 1", True), ("EXECUTE p", True), ("DEALLOCATE p", True),
+    ("CREATE INDEX ON t (a)", False), ("ALTER TABLE t ADD PRIMARY KEY (a)", False), ("COMMENT ON TABLE t IS 'x'", False),
+    ("LOCK TABLE t", False), ("MERGE INTO t USING s ON true WHEN MATCHED THEN DELETE", False), ("BEGIN", False),
+])
+def test_only_the_statements_the_reference_documents_are_claimed(sql, yes):
+    assert mirror.claimed(sql) is yes
+
+
+def test_a_schema_command_postgres_refuses_on_a_foreign_table_is_not_the_products_answer():
+    from compat.access import access
+    state = replay._Db()
+    line = _line("postgres_executed", "not a statement the product's reference covers")
+    line["unclaimed"] = "differs"
+    replay._record(line, access("ALTER TABLE t ADD PRIMARY KEY (a)", state.path), state)
+    assert line["outcome"] == "postgres_executed"
+    # What it wrote has diverged, so a later difference on it names this statement.
+    later = _line("differs", "only PostgreSQL errored: 23505")
+    replay._record(later, access("INSERT INTO t VALUES (1)", state.path), state)
+    assert later["candidate"]["via"] == ["public.t"]
+
+
+def test_a_missing_integrity_error_is_documented_for_foreign_tables():
+    from compat import documented
+    rules = documented.load("pg_clickhouse.release")
+    a = {"sqlstate": "23505", "error": "duplicate key"}
+    ok = {"sqlstate": None, "error": None, "rows": None, "cols": None}
+    assert documented.match(rules, "INSERT INTO t VALUES (1)", a, ok) == "Constraints are not enforced"
+    assert documented.match(rules, "INSERT INTO t VALUES (1)", a, {"sqlstate": "22003", "error": "x"}) is None
+    assert documented.match(rules, "SELECT 1", {"sqlstate": None}, ok) is None
+    b = {"sqlstate": "0A000", "error": 'pg_clickhouse: cannot run UPDATE on foreign table "t" entirely in ClickHouse'}
+    assert documented.match(rules, "UPDATE t SET a = 1 FROM u", {"sqlstate": None}, b) == "UPDATE and DELETE pushdown"

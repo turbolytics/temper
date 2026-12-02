@@ -530,7 +530,7 @@ def _record(line: dict, acc, state: _Db) -> None:
     line["reads"], line["writes"] = sorted(acc.reads), sorted(acc.writes)
     line["creates"], line["uses"] = sorted(acc.creates), sorted(acc.uses)
     line["session"], line["txn"] = acc.session, list(acc.txn) if acc.txn else None
-    follows = line["outcome"]
+    follows = line.get("unclaimed") or line["outcome"]
     unfollowed = ((line.get("b") or {}).get("mirror") or {}).get("as") == "refused"
     if unfollowed:
         # The harness couldn't make the ClickHouse table follow this schema
@@ -702,6 +702,14 @@ def _one(subject, subj, sides, stmt, rules, inv=None) -> dict:
         return line
     if not query and outcome in ("differs", "refused"):
         sides.tainted = True  # a refused state change: later knock-ons are drift
+    if subj.engine_check == "clickhouse" and outcome in ("differs", "refused") and not mirroring.claimed(stmt.sql):
+        # A schema change or utility statement: PostgreSQL's own code ran it,
+        # and its different answer for a foreign table is PostgreSQL's. What
+        # it left behind has diverged all the same (_record reads "unclaimed").
+        line["unclaimed"] = outcome
+        line.update(outcome="postgres_executed",
+                    reason=f"not a statement the product's reference covers; PostgreSQL's own answer: {reason}"[:400])
+        return line
     if outcome in ("differs", "refused"):
         rule = documented.match(rules, stmt.sql, a, b)
         if rule:

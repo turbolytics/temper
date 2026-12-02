@@ -449,3 +449,17 @@ def writes_foreign(conn, sql: str) -> bool | None:
     except psycopg.Error:
         return None
     return False
+
+
+# The statements pg_clickhouse's reference documents (doc/pg_clickhouse.md,
+# "DML SQL Reference"): queries, EXPLAIN, prepared statements and the writes
+# to a foreign table. Every other statement is PostgreSQL's own code.
+CLAIMED = (ast.SelectStmt, ast.InsertStmt, ast.UpdateStmt, ast.DeleteStmt, ast.CopyStmt, ast.TruncateStmt,
+           ast.ExplainStmt, ast.PrepareStmt, ast.ExecuteStmt, ast.DeallocateStmt)
+
+
+def claimed(sql: str) -> bool:
+    """False for a statement the product's reference doesn't cover, such as a
+    schema change. A statement that can't be parsed counts as claimed."""
+    node = parse_one(sql)
+    return node is None or isinstance(node, CLAIMED)

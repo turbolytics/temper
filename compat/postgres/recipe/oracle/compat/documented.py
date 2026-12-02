@@ -72,6 +72,10 @@ def match(rules: list, sql: str, a: dict, b: dict) -> str | None:
             continue
         if "sql" in r and not re.search(r["sql"], sql):
             continue
+        if "a_sqlstate" in r and not re.fullmatch(r["a_sqlstate"], (a or {}).get("sqlstate") or ""):
+            continue
+        if r.get("b_ok") and (b or {}).get("sqlstate"):
+            continue
         if ("a_type" in r or "b_type" in r) and not _type_change_only(r, a, b):
             continue
         return r["id"]
