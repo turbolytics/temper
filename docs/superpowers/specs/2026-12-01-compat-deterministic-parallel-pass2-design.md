@@ -137,6 +137,32 @@ The rollout's first step measures whether YugabyteDB creates two databases
 concurrently. If it serializes them, a check costs about 3.5 seconds however
 deep the pool is, and the estimates below use that figure.
 
+**Measured (2026-12-02), on a fresh YugabyteDB 2026.1.3.1 server: serialized,
+and the pool slows YugabyteDB down.**
+
+- Two creates, one after the other: 0.71, 0.79 and 0.78 seconds.
+- Two creates at once, from two connections: in 3 of 5 trials one of them
+  failed with a wrong error ("Keyspace 'q0_1' already exists", or "Restart
+  read required"), and its database didn't exist afterwards. Each failed
+  create succeeded when run again alone. When both succeeded, the pair took
+  2.43 and 1.94 seconds.
+- A plain DDL workload (240 statements) took 25.2 seconds alone and 197.7
+  seconds while another connection created and dropped databases. Nearly
+  every create in that loop failed with the same wrong error. The workload
+  had no errors.
+- 25 check-like units (a fresh database, then CREATE TABLE, INSERT, SELECT
+  and CREATE INDEX): 111.5 seconds when each drops and creates its own
+  database, as today; 363.4 seconds with the pool and 2 creators; 163.2
+  seconds with the pool and 1 creator. None had an error.
+
+On YugabyteDB, background creates and drops compete with the check's own
+DDL, so the pool is off by default for that subject (`pool: False`; `POOL=1`
+turns it on). The speedup comes from the shards and from recycling: a fresh
+server creates a database in about 0.4 seconds, against 4 to 11 seconds on
+the server pass 2 had used for 8 hours. The pool stays on for the other
+subjects, where a create takes about 50 ms and nothing measured says it
+interferes.
+
 Estimated confirmation of about 500 groups, 10 rounds: about 11.5 hours today,
 about 1.2–1.5 hours with the pool and 2 stacks if creates run concurrently,
 about 2.6 hours if they don't.
