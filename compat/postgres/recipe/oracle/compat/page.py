@@ -191,8 +191,10 @@ def build_page(report: dict, buckets: list, confirm: dict, review: dict, inherit
     scope_steps = [
         {"n": report["inventory_total"], "title": f"PostgreSQL {major} features",
          "detail": "Everything in the catalog we test against."},
-        {"n": report["coverage"]["claimed"], "title": "features in scope",
-         "detail": f"These features are covered by {name}'s documentation."},
+        # review.yml's scope_note says it in the product's terms; it differs
+        # between an extension and a database of its own.
+        {"n": report["coverage"]["claimed"], "title": f"features {name} is responsible for",
+         "detail": str(review.get("scope_note") or f"These features are covered by {name}'s documentation.")},
         {"n": report["coverage"]["tested"], "title": "features we could compare",
          "detail": f"A query using the feature ran on {name}, so there was an answer to check."},
         {"n": matching, "title": "give PostgreSQL's answer",
@@ -254,7 +256,7 @@ def build_page(report: dict, buckets: list, confirm: dict, review: dict, inherit
 
 SNAPSHOT = ("page.json", "findings.csv", "buckets.json")
 REVIEW_KEYS = ("name", "version", "report_id", "status", "tested", "teaser", "buckets", "corrections",
-               "held_up", "withheld", "inherited", "expected", "review", "discussion")
+               "held_up", "withheld", "inherited", "expected", "review", "discussion", "scope_note")
 NOTE_KEYS = ("issue", "impact")
 CSV_HEADER = ("rank", "id", "type", "outcome", "feature", "statements", "test_suite_statements",
               "confirmed", "issue", "inherited", "inherited_from")

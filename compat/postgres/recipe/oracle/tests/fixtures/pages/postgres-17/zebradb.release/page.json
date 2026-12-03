@@ -387,7 +387,7 @@
   {
    "detail": "These features are covered by zebradb's documentation.",
    "n": 800,
-   "title": "features in scope"
+   "title": "features zebradb is responsible for"
   },
   {
    "detail": "A query using the feature ran on zebradb, so there was an answer to check.",

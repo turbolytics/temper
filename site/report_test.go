@@ -290,7 +290,7 @@ func TestEachDifferenceShowsAnExampleFromTheResults(t *testing.T) {
 	if n := strings.Count(panel, `class="example"`); n != 3 {
 		t.Errorf("difference panel shows %d examples, want 3: the row with no confirmed finding shows none", n)
 	}
-	if !strings.Contains(page, "<b>800</b><strong>features in scope</strong><span>These features are covered by acmedb&#39;s documentation.</span>") {
+	if !strings.Contains(page, "<b>800</b><strong>features acmedb is responsible for</strong><span>These features are covered by acmedb&#39;s documentation.</span>") {
 		t.Error("scope step lacks its new title")
 	}
 }

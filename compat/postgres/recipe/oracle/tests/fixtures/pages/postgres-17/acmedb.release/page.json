@@ -568,7 +568,7 @@
   {
    "detail": "These features are covered by acmedb's documentation.",
    "n": 800,
-   "title": "features in scope"
+   "title": "features acmedb is responsible for"
   },
   {
    "detail": "A query using the feature ran on acmedb, so there was an answer to check.",

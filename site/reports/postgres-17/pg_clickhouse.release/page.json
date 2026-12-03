@@ -7993,9 +7993,9 @@
    "title": "PostgreSQL 17 features"
   },
   {
-   "detail": "These features are covered by pg_clickhouse's documentation.",
+   "detail": "pg_clickhouse runs inside PostgreSQL and takes over queries and data changes. Everything else, such as creating tables or managing users, is plain PostgreSQL, so we don't count it against pg_clickhouse.",
    "n": 812,
-   "title": "features in scope"
+   "title": "features pg_clickhouse is responsible for"
   },
   {
    "detail": "A query using the feature ran on pg_clickhouse, so there was an answer to check.",

@@ -316,7 +316,7 @@ def test_scope_steps_come_from_the_report():
     assert p["page_version"] == 2
     assert p["scope_steps"] == [
         {"n": 2301, "title": "PostgreSQL 17 features", "detail": "Everything in the catalog we test against."},
-        {"n": 800, "title": "features in scope",
+        {"n": 800, "title": "features acmedb is responsible for",
          "detail": "These features are covered by acmedb's documentation."},
         {"n": 300, "title": "features we could compare",
          "detail": "A query using the feature ran on acmedb, so there was an answer to check."},
@@ -360,6 +360,14 @@ def test_a_difference_from_the_setup_is_never_the_example():
     def setup(report, buckets, confirm, review):
         review["expected"] = {"aaaa000001": "the image runs without a ClickHouse server"}
     assert example_of(page_for("acmedb.release", setup), "outage") is None
+
+
+def test_the_review_says_what_the_product_is_responsible_for():
+    def note(report, buckets, confirm, review):
+        review["scope_note"] = "acmedb runs inside PostgreSQL and takes over queries."
+    assert page_for("acmedb.release", note)["scope_steps"][1] == {
+        "n": 800, "title": "features acmedb is responsible for",
+        "detail": "acmedb runs inside PostgreSQL and takes over queries."}
 
 
 def test_surface_rows_are_to_scale():
