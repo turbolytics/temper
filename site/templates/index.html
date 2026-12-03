@@ -8,7 +8,7 @@
 
 <section>
 <h2>Results so far</h2>
-<p>We have tested {{.Home.Projects}} open-source {{plural .Home.Projects "project" "projects"}} with {{.Home.Stars}} GitHub stars. We reported every bug to the project's maintainers.</p>
+<p>We have tested {{.Home.Projects}} open-source {{plural .Home.Projects "project" "projects"}} with {{.Home.Stars}} GitHub stars. We report critical bugs to project maintainers.</p>
 <ul class="counts">
 <li>{{.Home.Issues}} {{plural .Home.Issues "bug report" "bug reports"}}:{{range $i, $c := .Home.IssueStatus}}{{if $i}},{{end}} {{$c.N}} {{$c.Status}}{{end}}</li>
 <li>{{.Home.PRs}} pull requests:{{range $i, $c := .Home.PRStatus}}{{if $i}},{{end}} {{$c.N}} {{$c.Status}}{{end}}</li>
