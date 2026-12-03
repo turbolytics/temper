@@ -8,13 +8,6 @@
  "biggest": [],
  "buckets": [
   {
-   "example": {
-    "anchor": "zzzz000001",
-    "postgres_answer": "1.5",
-    "product_answer": "1",
-    "sql": "SELECT avg(x) FROM t",
-    "what": "Silent wrong answer"
-   },
    "issues": 1,
    "key": "data",
    "label": "Wrong data, silently",
@@ -29,13 +22,6 @@
    "tone": "bad"
   },
   {
-   "example": {
-    "anchor": "zzzz000002",
-    "postgres_answer": "A",
-    "product_answer": "error: boom",
-    "sql": "SELECT upper(1)",
-    "what": "Wrong error"
-   },
    "issues": 1,
    "key": "app",
    "label": "Errors your app sees",
@@ -50,7 +36,6 @@
    "tone": "warn"
   },
   {
-   "example": null,
    "issues": 0,
    "key": "blocker",
    "label": "SQL that won't run",
@@ -60,7 +45,6 @@
    "tone": "warn"
   },
   {
-   "example": null,
    "issues": 0,
    "key": "outage",
    "label": "Outages",
@@ -96,6 +80,28 @@
  "confirmed": 2,
  "discussion": "https://github.com/example/zebradb/issues/9",
  "documented": [],
+ "examples": [
+  {
+   "anchor": "zzzz000001",
+   "key": "data",
+   "label": "Wrong data, silently",
+   "postgres_answer": "1.5",
+   "product_answer": "1",
+   "sql": "SELECT avg(x) FROM t",
+   "tone": "bad",
+   "what": "Silent wrong answer"
+  },
+  {
+   "anchor": "zzzz000002",
+   "key": "app",
+   "label": "Errors your app sees",
+   "postgres_answer": "A",
+   "product_answer": "error: boom",
+   "sql": "SELECT upper(1)",
+   "tone": "warn",
+   "what": "Wrong error"
+  }
+ ],
  "expected": [],
  "findings": [
   {

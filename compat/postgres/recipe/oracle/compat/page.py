@@ -181,7 +181,7 @@ def build_page(report: dict, buckets: list, confirm: dict, review: dict, inherit
                                               "postgres_answer": answer(x["postgres"]),
                                               "product_answer": answer(x["product"], crashed=x["type"] == "crash")})
     bucket_rows = [{"key": key, "label": label, "meaning": meaning, "tone": tone, "issues": by_key[key]["issues"],
-                    "share": (by_key[key]["issues"] / most) if most else 0, "example": example.get(key),
+                    "share": (by_key[key]["issues"] / most) if most else 0,
                     "seen": [{"name": n, "issues": c["issues"]}
                              for n, c in zip(names.values(), by_key[key]["cells"]) if c["issues"]]}
                    for key, (label, meaning, tone) in risk.PLAIN.items()]
@@ -217,6 +217,9 @@ def build_page(report: dict, buckets: list, confirm: dict, review: dict, inherit
         "apps": [{"name": a["name"], "share": a["share"]} for a in apps],
         "columns": [{"id": c, "name": n} for c, n in names.items()],
         "scope_steps": scope_steps, "surface": surface, "buckets": bucket_rows,
+        # shown after the chart, in its order, so the bars stay together
+        "examples": [{"key": r["key"], "label": r["label"], "tone": r["tone"]} | example[r["key"]]
+                     for r in bucket_rows if r["key"] in example],
         "risks": risks, "causes": causes, "tracker": tracker,
         "confirmed": len(confirmed),
         "mostly_type_note": any(c["mostly_type"] for r in risks for c in r["cells"]),

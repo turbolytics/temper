@@ -29,21 +29,13 @@
 
 <section class="panel" id="buckets">
 <h2>What a difference means for your app</h2>
-{{range .Buckets}}<div class="bucket"><div class="bl"><b>{{.Label}}</b><span class="muted">{{.Meaning}}</span></div><div class="bb"><span class="{{.Tone}}" style="width:{{pct .Share}}"></span><b class="bn">{{commas .Issues}}</b></div><div class="seen muted">{{range $i, $s := .Seen}}{{if $i}} · {{end}}{{$s.Name}} <b>{{commas $s.Issues}}</b>{{else}}none{{end}}</div>{{with .Example}}<div class="example"><p><a href="#{{.Anchor}}">Example</a>: {{.What}}</p><pre class="ex-sql"><code>{{.SQL}}</code></pre><div class="ex-answers"><div class="ex-side"><p class="ex-who">PostgreSQL</p><pre>{{.PostgresAnswer}}</pre></div><div class="ex-side"><p class="ex-who">{{$.Report.Name}}</p><pre>{{.ProductAnswer}}</pre></div></div></div>{{end}}</div>
+{{range .Buckets}}<div class="bucket"><div class="bl"><b>{{.Label}}</b><span class="muted">{{.Meaning}}</span></div><div class="bb"><span class="{{.Tone}}" style="width:{{pct .Share}}"></span><b class="bn">{{commas .Issues}}</b></div><div class="seen muted">{{range $i, $s := .Seen}}{{if $i}} · {{end}}{{$s.Name}} <b>{{commas $s.Issues}}</b>{{else}}none{{end}}</div></div>
 {{end}}
 <p class="note">{{commas .Confirmed}} confirmed {{plural .Confirmed "issue" "issues"}}. An issue is one cause, however many statements hit it. The numbers under each bar are the issues seen in that test suite&#39;s SQL, and one issue can be seen in several.{{if .Header.Withheld}} {{.Header.Withheld}} {{plural .Header.Withheld "finding" "findings"}} withheld until the maintainers have handled {{plural .Header.Withheld "it" "them"}}.{{end}}</p>
-</section>
+{{if .Examples}}<h3 class="ex-head">What each looks like</h3>
+{{range .Examples}}<div class="example"><p class="ex-kind"><span class="swatch {{.Tone}}"></span>{{.Label}}</p><p><a href="#{{.Anchor}}">Example</a>: {{.What}}</p><pre class="ex-sql"><code>{{.SQL}}</code></pre><div class="ex-answers"><div class="ex-side"><p class="ex-who">PostgreSQL</p><pre>{{.PostgresAnswer}}</pre></div><div class="ex-side"><p class="ex-who">{{$.Report.Name}}</p><pre>{{.ProductAnswer}}</pre></div></div></div>
+{{end}}{{end}}</section>
 
-{{if .Causes}}{{with .Causes}}<section class="panel" id="causes">
-<h2>Where the differences come from</h2>
-<ul class="causes">
-<li><b>{{commas .Own}}</b> {{$.Report.Name}}&#39;s own</li>
-<li><b>{{commas .Inherited}}</b> inherited from {{if .Base}}{{.Base}} or {{end}}a dependency</li>
-{{if .Expected}}<li><b>{{commas .Expected}}</b> from {{$.Report.Name}}&#39;s setup, not its behavior</li>{{end}}
-{{if .Documented}}<li><b>{{commas .Documented}}</b> described in {{$.Report.Name}}&#39;s own documentation</li>{{end}}
-</ul>{{end}}
-{{with .Tracker}}{{if .Tracked}}<p class="note">{{commas .Tracked}} {{plural .Tracked "is" "are"}} already tracked in {{$.Report.Name}}&#39;s issue tracker.</p>{{end}}{{end}}
-</section>{{end}}
 
 <section class="panel" id="findings">
 <h2>All findings · {{commas .Confirmed}}</h2>

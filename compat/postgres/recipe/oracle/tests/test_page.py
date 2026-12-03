@@ -324,8 +324,7 @@ def test_scope_steps_come_from_the_report():
 
 
 def example_of(p, key):
-    row = next(r for r in p["buckets"] if r["key"] == key)
-    return (row["example"] or {}).get("anchor")
+    return next((e["anchor"] for e in p["examples"] if e["key"] == key), None)
 
 
 def test_each_outcome_row_shows_an_example_from_the_results():
@@ -333,10 +332,14 @@ def test_each_outcome_row_shows_an_example_from_the_results():
     # data: the review's top pick; outage and app: the highest-ranked confirmed
     # finding; blocker: its only finding (LISTEN) didn't reproduce alone
     assert [example_of(p, k) for k in ("data", "outage", "app", "blocker")] == ["aaaa000002", "aaaa000001", "aaaa000004", None]
-    ex = next(r for r in p["buckets"] if r["key"] == "data")["example"]
-    assert set(ex) == {"anchor", "what", "sql", "postgres_answer", "product_answer"}
+    # after the chart, in the chart's order, each with its row's label and color
+    assert [(e["key"], e["label"], e["tone"]) for e in p["examples"]] == [
+        ("data", "Wrong data, silently", "bad"), ("app", "Errors your app sees", "warn"), ("outage", "Outages", "bad")]
+    assert all("example" not in r for r in p["buckets"])
+    ex = p["examples"][0]
+    assert set(ex) == {"key", "label", "tone", "anchor", "what", "sql", "postgres_answer", "product_answer"}
     assert (ex["sql"], ex["postgres_answer"], ex["product_answer"]) == ("SELECT sum(x) FROM t", "10", "11")
-    crash = next(r for r in p["buckets"] if r["key"] == "outage")["example"]
+    crash = p["examples"][-1]
     assert crash["product_answer"] == "The server crashed."
 
 

@@ -118,13 +118,6 @@
  ],
  "buckets": [
   {
-   "example": {
-    "anchor": "1712191bd7",
-    "postgres_answer": "0\n-34.84\n1.2345679e-20",
-    "product_answer": "-34.84\n1.2345679e-20\n1004.3\n0",
-    "sql": "SELECT f.* FROM FLOAT4_TBL f WHERE '1004.3' > f.f1",
-    "what": "Comparing a real column with a constant returns wrong rows. WHERE f1 = '1004.3' finds no row holding 1004.3, and <> returns the row it should exclude."
-   },
    "issues": 31,
    "key": "data",
    "label": "Wrong data, silently",
@@ -151,13 +144,6 @@
    "tone": "bad"
   },
   {
-   "example": {
-    "anchor": "9498e846d4",
-    "postgres_answer": "ERROR 23503: update or delete on table \"delete_avatar\" violates foreign key constraint \"delete_user_avatar_id_ab9c44cc_fk_delete_avatar_id\" on table \"delete_user\"",
-    "product_answer": "No error",
-    "sql": "DELETE FROM \"delete_avatar\" WHERE \"delete_avatar\".\"id\" IN (1)",
-    "what": "Wrong error"
-   },
    "issues": 133,
    "key": "app",
    "label": "Errors your app sees",
@@ -184,13 +170,6 @@
    "tone": "warn"
   },
   {
-   "example": {
-    "anchor": "b93e1fa0e5",
-    "postgres_answer": "Example Inc.",
-    "product_answer": "ERROR 0A000: pg_clickhouse: cannot run UPDATE on foreign table \"expressions_text\" entirely in ClickHouse",
-    "sql": "UPDATE \"expressions_text\" SET \"name\" = SUBSTRING(\"expressions_text\".\"name\", 1) WHERE \"expressions_text\".\"id\" = 1 RETURNING \"expressions_text\".\"name\"",
-    "what": "Refused"
-   },
    "issues": 10,
    "key": "blocker",
    "label": "SQL that won't run",
@@ -217,13 +196,6 @@
    "tone": "warn"
   },
   {
-   "example": {
-    "anchor": "02fc13b849",
-    "postgres_answer": "0",
-    "product_answer": "The server crashed.",
-    "sql": "SELECT SUM(COUNT(f1)) OVER () FROM int4_tbl WHERE f1=42",
-    "what": "A window function over an aggregate with no GROUP BY, such as SUM(COUNT(f1)) OVER (), crashes the server. Every connection is dropped. EXPLAIN of the query crashes too."
-   },
    "issues": 1,
    "key": "outage",
    "label": "Outages",
@@ -1255,6 +1227,48 @@
    "what": "Refused",
    "withheld": false,
    "withheld_why": ""
+  }
+ ],
+ "examples": [
+  {
+   "anchor": "1712191bd7",
+   "key": "data",
+   "label": "Wrong data, silently",
+   "postgres_answer": "0\n-34.84\n1.2345679e-20",
+   "product_answer": "-34.84\n1.2345679e-20\n1004.3\n0",
+   "sql": "SELECT f.* FROM FLOAT4_TBL f WHERE '1004.3' > f.f1",
+   "tone": "bad",
+   "what": "Comparing a real column with a constant returns wrong rows. WHERE f1 = '1004.3' finds no row holding 1004.3, and <> returns the row it should exclude."
+  },
+  {
+   "anchor": "9498e846d4",
+   "key": "app",
+   "label": "Errors your app sees",
+   "postgres_answer": "ERROR 23503: update or delete on table \"delete_avatar\" violates foreign key constraint \"delete_user_avatar_id_ab9c44cc_fk_delete_avatar_id\" on table \"delete_user\"",
+   "product_answer": "No error",
+   "sql": "DELETE FROM \"delete_avatar\" WHERE \"delete_avatar\".\"id\" IN (1)",
+   "tone": "warn",
+   "what": "Wrong error"
+  },
+  {
+   "anchor": "b93e1fa0e5",
+   "key": "blocker",
+   "label": "SQL that won't run",
+   "postgres_answer": "Example Inc.",
+   "product_answer": "ERROR 0A000: pg_clickhouse: cannot run UPDATE on foreign table \"expressions_text\" entirely in ClickHouse",
+   "sql": "UPDATE \"expressions_text\" SET \"name\" = SUBSTRING(\"expressions_text\".\"name\", 1) WHERE \"expressions_text\".\"id\" = 1 RETURNING \"expressions_text\".\"name\"",
+   "tone": "warn",
+   "what": "Refused"
+  },
+  {
+   "anchor": "02fc13b849",
+   "key": "outage",
+   "label": "Outages",
+   "postgres_answer": "0",
+   "product_answer": "The server crashed.",
+   "sql": "SELECT SUM(COUNT(f1)) OVER () FROM int4_tbl WHERE f1=42",
+   "tone": "bad",
+   "what": "A window function over an aggregate with no GROUP BY, such as SUM(COUNT(f1)) OVER (), crashes the server. Every connection is dropped. EXPLAIN of the query crashes too."
   }
  ],
  "expected": [

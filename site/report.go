@@ -71,29 +71,19 @@ type pageData struct {
 			Name   string `json:"name"`
 			Issues int    `json:"issues"`
 		} `json:"seen"`
-		// Example is one finding of this kind, picked by the pipeline; nil when none is confirmed.
-		Example *struct {
-			Anchor        string `json:"anchor"`
-			What          string `json:"what"`
-			SQL           string `json:"sql"`
-			PostgresAnswer string `json:"postgres_answer"`
-			ProductAnswer  string `json:"product_answer"`
-		} `json:"example"`
 	} `json:"buckets"`
-	Risks []riskRow `json:"risks"`
-	// Causes and Tracker count the confirmed issues: by where they come from,
-	// and by whether the product's issue tracker has them. An older snapshot
-	// has neither, and the page hides the panel.
-	Causes *struct {
-		Own        int    `json:"own"`
-		Inherited  int    `json:"inherited"`
-		Expected   int    `json:"expected"`
-		Documented int    `json:"documented"`
-		Base       string `json:"base"`
-	} `json:"causes"`
-	Tracker *struct {
-		Tracked int `json:"tracked"`
-	} `json:"tracker"`
+	// Examples are one finding per kind of difference, in the chart's order,
+	// picked by the pipeline. A kind with no confirmed finding has none.
+	Examples []struct {
+		Label          string `json:"label"`
+		Tone           string `json:"tone"`
+		Anchor         string `json:"anchor"`
+		What           string `json:"what"`
+		SQL            string `json:"sql"`
+		PostgresAnswer string `json:"postgres_answer"`
+		ProductAnswer  string `json:"product_answer"`
+	} `json:"examples"`
+	Risks          []riskRow   `json:"risks"`
 	Confirmed      int         `json:"confirmed"`
 	MostlyTypeNote bool        `json:"mostly_type_note"`
 	Biggest        []pageIssue `json:"biggest"`

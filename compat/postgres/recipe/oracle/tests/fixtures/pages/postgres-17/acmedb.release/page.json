@@ -40,13 +40,6 @@
  ],
  "buckets": [
   {
-   "example": {
-    "anchor": "aaaa000002",
-    "postgres_answer": "10",
-    "product_answer": "11",
-    "sql": "SELECT sum(x) FROM t",
-    "what": "Totals come out one too high."
-   },
    "issues": 1,
    "key": "data",
    "label": "Wrong data, silently",
@@ -61,13 +54,6 @@
    "tone": "bad"
   },
   {
-   "example": {
-    "anchor": "aaaa000004",
-    "postgres_answer": "error: division by zero",
-    "product_answer": "Infinity",
-    "sql": "SELECT 1/0",
-    "what": "Wrong error"
-   },
    "issues": 1,
    "key": "app",
    "label": "Errors your app sees",
@@ -82,7 +68,6 @@
    "tone": "warn"
   },
   {
-   "example": null,
    "issues": 0,
    "key": "blocker",
    "label": "SQL that won't run",
@@ -92,13 +77,6 @@
    "tone": "warn"
   },
   {
-   "example": {
-    "anchor": "aaaa000001",
-    "postgres_answer": "1",
-    "product_answer": "The server crashed.",
-    "sql": "SELECT boom()",
-    "what": "Crash"
-   },
    "issues": 1,
    "key": "outage",
    "label": "Outages",
@@ -139,6 +117,38 @@
  "confirmed": 3,
  "discussion": "https://github.com/example/acmedb/discussions/1",
  "documented": [],
+ "examples": [
+  {
+   "anchor": "aaaa000002",
+   "key": "data",
+   "label": "Wrong data, silently",
+   "postgres_answer": "10",
+   "product_answer": "11",
+   "sql": "SELECT sum(x) FROM t",
+   "tone": "bad",
+   "what": "Totals come out one too high."
+  },
+  {
+   "anchor": "aaaa000004",
+   "key": "app",
+   "label": "Errors your app sees",
+   "postgres_answer": "error: division by zero",
+   "product_answer": "Infinity",
+   "sql": "SELECT 1/0",
+   "tone": "warn",
+   "what": "Wrong error"
+  },
+  {
+   "anchor": "aaaa000001",
+   "key": "outage",
+   "label": "Outages",
+   "postgres_answer": "1",
+   "product_answer": "The server crashed.",
+   "sql": "SELECT boom()",
+   "tone": "bad",
+   "what": "Crash"
+  }
+ ],
  "expected": [],
  "findings": [
   {
