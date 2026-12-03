@@ -76,8 +76,8 @@ type pageData struct {
 			Anchor        string `json:"anchor"`
 			What          string `json:"what"`
 			SQL           string `json:"sql"`
-			PostgresShort string `json:"postgres_short"`
-			ProductShort  string `json:"product_short"`
+			PostgresAnswer string `json:"postgres_answer"`
+			ProductAnswer  string `json:"product_answer"`
 		} `json:"example"`
 	} `json:"buckets"`
 	Risks []riskRow `json:"risks"`
@@ -92,10 +92,7 @@ type pageData struct {
 		Base       string `json:"base"`
 	} `json:"causes"`
 	Tracker *struct {
-		Tracked      int `json:"tracked"`
-		Untracked    int `json:"untracked"`
-		OwnTracked   int `json:"own_tracked"`
-		OwnUntracked int `json:"own_untracked"`
+		Tracked int `json:"tracked"`
 	} `json:"tracker"`
 	Confirmed      int         `json:"confirmed"`
 	MostlyTypeNote bool        `json:"mostly_type_note"`

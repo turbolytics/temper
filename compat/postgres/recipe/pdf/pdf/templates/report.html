@@ -49,7 +49,7 @@
   {% if page.causes.documented %}<div><b>{{ page.causes.documented | commas }}</b>described in {{ name }}'s own documentation</div>{% endif %}
   {% if page.causes.withheld %}<div><b>{{ page.causes.withheld | commas }}</b>withheld from public pages</div>{% endif %}
 </div>
-{% if page.tracker %}<p class="note">{{ page.tracker.tracked | commas }} tracked in {{ name }}'s issue tracker, {{ page.tracker.untracked | commas }} not. Of {{ name }}'s own: {{ page.tracker.own_tracked | commas }} tracked, {{ page.tracker.own_untracked | commas }} not.</p>{% endif %}
+{% if page.tracker and page.tracker.tracked %}<p class="note">{{ page.tracker.tracked | commas }} {{ "is" if page.tracker.tracked == 1 else "are" }} already tracked in {{ name }}'s issue tracker.</p>{% endif %}
 {% else %}<p class="none">None.</p>{% endif %}
 </section>
 

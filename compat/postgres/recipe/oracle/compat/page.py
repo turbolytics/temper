@@ -43,10 +43,35 @@ def label_of(b: dict, confirm: dict) -> tuple:
     return (UNVERIFIED, False) if b.get("unverified") else confirmation(confirm.get(b["id"]))
 
 
-def _short(text: str) -> str:
-    """An answer on one line, cut to SHORT characters."""
+def _short(text: str, limit: int = SHORT) -> str:
+    """An answer on one line, cut to `limit` characters."""
     one = " ".join((text or "").split())
-    return one if len(one) <= SHORT else one[:SHORT - 1] + "…"
+    return one if len(one) <= limit else one[:limit - 1] + "…"
+
+
+ROWS = 6  # the most rows an example shows
+SQL_SHORT = 400  # the longest statement an example shows
+
+
+def answer(text: str, crashed: bool = False) -> str:
+    """One side's answer in plain words: rows one per line, else the error
+    text. A crashed product has no answer, only the crash."""
+    if crashed:
+        return "The server crashed."
+    try:
+        rows = json.loads(text or "")
+    except ValueError:
+        return text or ""
+    if rows is None:
+        return "No error"
+    if not isinstance(rows, list) or not all(isinstance(r, list) for r in rows):
+        return text
+    if not rows:
+        return "No rows"
+    lines = [_short(", ".join("NULL" if v is None else str(v) for v in r)) for r in rows[:ROWS]]
+    if len(rows) > ROWS:
+        lines.append(f"… and {len(rows) - ROWS} more rows")
+    return "\n".join(lines)
 
 
 def _issue(b: dict, subject: str, names: dict, label: str, review: dict, inherit: dict | None = None) -> dict:
@@ -122,16 +147,16 @@ def build_page(report: dict, buckets: list, confirm: dict, review: dict, inherit
     present = {b["type"] for b in confirmed}
     causes = {"own": 0, "inherited": 0, "expected": 0, "documented": 0, "withheld": 0,
               "base": f"PostgreSQL {inherit['postgres']}" if inherit else ""}
-    tracker = {"tracked": 0, "untracked": 0, "own_tracked": 0, "own_untracked": 0}
+    # Only what is tracked: nobody checked the tracker for the rest, so the
+    # page never says an issue isn't there.
+    tracker = {"tracked": 0}
     for b in confirmed:
         cause = _cause(b, issues[b["id"]])
         causes[cause] += 1
         if cause == "withheld":
             continue
-        linked = "tracked" if issues[b["id"]]["issue"] else "untracked"
-        tracker[linked] += 1
-        if cause == "own":
-            tracker["own_" + linked] += 1
+        if issues[b["id"]]["issue"]:
+            tracker["tracked"] += 1
     counts = report.get("counts") or {}
     risks = risk.rollup(confirmed, apps)
     if "groups" not in report or not report.get("inventory_total"):
@@ -152,8 +177,9 @@ def build_page(report: dict, buckets: list, confirm: dict, review: dict, inherit
     for i in shown:
         x = issues[i]
         if not x["expected"]:
-            example.setdefault(x["outcome"], {"anchor": x["anchor"], "what": x["what"], "sql": _short(x["sql"]),
-                                              "postgres_short": x["postgres_short"], "product_short": x["product_short"]})
+            example.setdefault(x["outcome"], {"anchor": x["anchor"], "what": x["what"], "sql": _short(x["sql"], SQL_SHORT),
+                                              "postgres_answer": answer(x["postgres"]),
+                                              "product_answer": answer(x["product"], crashed=x["type"] == "crash")})
     bucket_rows = [{"key": key, "label": label, "meaning": meaning, "tone": tone, "issues": by_key[key]["issues"],
                     "share": (by_key[key]["issues"] / most) if most else 0, "example": example.get(key),
                     "seen": [{"name": n, "issues": c["issues"]}
@@ -165,9 +191,8 @@ def build_page(report: dict, buckets: list, confirm: dict, review: dict, inherit
     scope_steps = [
         {"n": report["inventory_total"], "title": f"PostgreSQL {major} features",
          "detail": "Everything in the catalog we test against."},
-        {"n": report["coverage"]["claimed"], "title": f"in {name}'s scope",
-         "detail": f"The features {name}'s documentation says it handles. The rest are out of scope, "
-                   "and the fine print lists them with the reason."},
+        {"n": report["coverage"]["claimed"], "title": "features in scope",
+         "detail": f"These features are covered by {name}'s documentation."},
         {"n": report["coverage"]["tested"], "title": "features we could compare",
          "detail": f"A query using the feature ran on {name}, so there was an answer to check."},
         {"n": matching, "title": "give PostgreSQL's answer",

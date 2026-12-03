@@ -280,9 +280,9 @@ func TestEachDifferenceShowsAnExampleFromTheResults(t *testing.T) {
 	}
 	panel := page[start:end]
 	for _, want := range []string{
-		`<a href="#aaaa000002">Example</a>: Totals come out one too high.`, "<code>SELECT sum(x) FROM t</code>",
-		"PostgreSQL returns <code>10</code>", "acmedb returns <code>11</code>",
-		`<a href="#aaaa000001">Example</a>: Crash`, `<a href="#aaaa000004">Example</a>`} {
+		`<a href="#aaaa000002">Example</a>: Totals come out one too high.`, `<pre class="ex-sql"><code>SELECT sum(x) FROM t</code></pre>`,
+		`<div class="ex-side"><p class="ex-who">PostgreSQL</p><pre>10</pre></div><div class="ex-side"><p class="ex-who">acmedb</p><pre>11</pre></div>`,
+		`<a href="#aaaa000001">Example</a>: Crash`, "<pre>The server crashed.</pre>", `<a href="#aaaa000004">Example</a>`} {
 		if !strings.Contains(panel, want) {
 			t.Errorf("difference panel lacks %q", want)
 		}
@@ -290,7 +290,7 @@ func TestEachDifferenceShowsAnExampleFromTheResults(t *testing.T) {
 	if n := strings.Count(panel, `class="example"`); n != 3 {
 		t.Errorf("difference panel shows %d examples, want 3: the row with no confirmed finding shows none", n)
 	}
-	if !strings.Contains(page, "<b>800</b><strong>in acmedb&#39;s scope</strong>") {
+	if !strings.Contains(page, "<b>800</b><strong>features in scope</strong><span>These features are covered by acmedb&#39;s documentation.</span>") {
 		t.Error("scope step lacks its new title")
 	}
 }
@@ -365,11 +365,14 @@ func TestCausesAndTrackerPanelRenders(t *testing.T) {
 	for _, want := range []string{
 		"Where the differences come from",
 		"1 acmedb's own", "2 inherited from PostgreSQL 15.12 or a dependency",
-		"1 tracked in acmedb's issue tracker, 2 not",
+		"1 is already tracked in acmedb's issue tracker.",
 	} {
 		if !strings.Contains(acme, want) {
 			t.Errorf("the causes panel lacks %q", want)
 		}
+	}
+	if strings.Contains(acme, " not.") {
+		t.Error("the causes panel says what isn't tracked")
 	}
 }
 

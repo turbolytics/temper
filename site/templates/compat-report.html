@@ -29,7 +29,7 @@
 
 <section class="panel" id="buckets">
 <h2>What a difference means for your app</h2>
-{{range .Buckets}}<div class="bucket"><div class="bl"><b>{{.Label}}</b><span class="muted">{{.Meaning}}</span></div><div class="bb"><span class="{{.Tone}}" style="width:{{pct .Share}}"></span><b class="bn">{{commas .Issues}}</b></div><div class="seen muted">{{range $i, $s := .Seen}}{{if $i}} · {{end}}{{$s.Name}} <b>{{commas $s.Issues}}</b>{{else}}none{{end}}</div>{{with .Example}}<div class="example"><p><a href="#{{.Anchor}}">Example</a>: {{.What}}</p><p><code>{{.SQL}}</code></p><p class="muted">PostgreSQL returns <code>{{.PostgresShort}}</code> · {{$.Report.Name}} returns <code>{{.ProductShort}}</code></p></div>{{end}}</div>
+{{range .Buckets}}<div class="bucket"><div class="bl"><b>{{.Label}}</b><span class="muted">{{.Meaning}}</span></div><div class="bb"><span class="{{.Tone}}" style="width:{{pct .Share}}"></span><b class="bn">{{commas .Issues}}</b></div><div class="seen muted">{{range $i, $s := .Seen}}{{if $i}} · {{end}}{{$s.Name}} <b>{{commas $s.Issues}}</b>{{else}}none{{end}}</div>{{with .Example}}<div class="example"><p><a href="#{{.Anchor}}">Example</a>: {{.What}}</p><pre class="ex-sql"><code>{{.SQL}}</code></pre><div class="ex-answers"><div class="ex-side"><p class="ex-who">PostgreSQL</p><pre>{{.PostgresAnswer}}</pre></div><div class="ex-side"><p class="ex-who">{{$.Report.Name}}</p><pre>{{.ProductAnswer}}</pre></div></div></div>{{end}}</div>
 {{end}}
 <p class="note">{{commas .Confirmed}} confirmed {{plural .Confirmed "issue" "issues"}}. An issue is one cause, however many statements hit it. The numbers under each bar are the issues seen in that test suite&#39;s SQL, and one issue can be seen in several.{{if .Header.Withheld}} {{.Header.Withheld}} {{plural .Header.Withheld "finding" "findings"}} withheld until the maintainers have handled {{plural .Header.Withheld "it" "them"}}.{{end}}</p>
 </section>
@@ -42,7 +42,7 @@
 {{if .Expected}}<li><b>{{commas .Expected}}</b> from {{$.Report.Name}}&#39;s setup, not its behavior</li>{{end}}
 {{if .Documented}}<li><b>{{commas .Documented}}</b> described in {{$.Report.Name}}&#39;s own documentation</li>{{end}}
 </ul>{{end}}
-{{with .Tracker}}<p class="note">{{commas .Tracked}} tracked in {{$.Report.Name}}&#39;s issue tracker, {{commas .Untracked}} not. Of {{$.Report.Name}}&#39;s own: {{commas .OwnTracked}} tracked, {{commas .OwnUntracked}} not.</p>{{end}}
+{{with .Tracker}}{{if .Tracked}}<p class="note">{{commas .Tracked}} {{plural .Tracked "is" "are"}} already tracked in {{$.Report.Name}}&#39;s issue tracker.</p>{{end}}{{end}}
 </section>{{end}}
 
 <section class="panel" id="findings">

@@ -120,8 +120,8 @@
   {
    "example": {
     "anchor": "1712191bd7",
-    "postgres_short": "[[\"0\"], [\"-34.84\"], [\"1.2345679e-20\"]]",
-    "product_short": "[[\"-34.84\"], [\"1.2345679e-20\"], [\"1004.3\"], [\"0\"]]",
+    "postgres_answer": "0\n-34.84\n1.2345679e-20",
+    "product_answer": "-34.84\n1.2345679e-20\n1004.3\n0",
     "sql": "SELECT f.* FROM FLOAT4_TBL f WHERE '1004.3' > f.f1",
     "what": "Comparing a real column with a constant returns wrong rows. WHERE f1 = '1004.3' finds no row holding 1004.3, and <> returns the row it should exclude."
    },
@@ -153,8 +153,8 @@
   {
    "example": {
     "anchor": "9498e846d4",
-    "postgres_short": "ERROR 23503: update or delete on table \"delete_avatar\" violates foreign key constraint \"delete_user_avatar_id_ab9c44cc_\u2026",
-    "product_short": "null",
+    "postgres_answer": "ERROR 23503: update or delete on table \"delete_avatar\" violates foreign key constraint \"delete_user_avatar_id_ab9c44cc_fk_delete_avatar_id\" on table \"delete_user\"",
+    "product_answer": "No error",
     "sql": "DELETE FROM \"delete_avatar\" WHERE \"delete_avatar\".\"id\" IN (1)",
     "what": "Wrong error"
    },
@@ -186,9 +186,9 @@
   {
    "example": {
     "anchor": "b93e1fa0e5",
-    "postgres_short": "[[\"Example Inc.\"]]",
-    "product_short": "ERROR 0A000: pg_clickhouse: cannot run UPDATE on foreign table \"expressions_text\" entirely in ClickHouse",
-    "sql": "UPDATE \"expressions_text\" SET \"name\" = SUBSTRING(\"expressions_text\".\"name\", 1) WHERE \"expressions_text\".\"id\" = 1 RETURN\u2026",
+    "postgres_answer": "Example Inc.",
+    "product_answer": "ERROR 0A000: pg_clickhouse: cannot run UPDATE on foreign table \"expressions_text\" entirely in ClickHouse",
+    "sql": "UPDATE \"expressions_text\" SET \"name\" = SUBSTRING(\"expressions_text\".\"name\", 1) WHERE \"expressions_text\".\"id\" = 1 RETURNING \"expressions_text\".\"name\"",
     "what": "Refused"
    },
    "issues": 10,
@@ -219,8 +219,8 @@
   {
    "example": {
     "anchor": "02fc13b849",
-    "postgres_short": "[[\"0\"]]",
-    "product_short": "(none)",
+    "postgres_answer": "0",
+    "product_answer": "The server crashed.",
     "sql": "SELECT SUM(COUNT(f1)) OVER () FROM int4_tbl WHERE f1=42",
     "what": "A window function over an aggregate with no GROUP BY, such as SUM(COUNT(f1)) OVER (), crashes the server. Every connection is dropped. EXPLAIN of the query crashes too."
    },
@@ -7993,9 +7993,9 @@
    "title": "PostgreSQL 17 features"
   },
   {
-   "detail": "The features pg_clickhouse's documentation says it handles. The rest are out of scope, and the fine print lists them with the reason.",
+   "detail": "These features are covered by pg_clickhouse's documentation.",
    "n": 812,
-   "title": "in pg_clickhouse's scope"
+   "title": "features in scope"
   },
   {
    "detail": "A query using the feature ran on pg_clickhouse, so there was an answer to check.",
@@ -8213,10 +8213,7 @@
  ],
  "tested": "2026-12-02",
  "tracker": {
-  "own_tracked": 2,
-  "own_untracked": 143,
-  "tracked": 2,
-  "untracked": 173
+  "tracked": 2
  },
  "types": [
   {
