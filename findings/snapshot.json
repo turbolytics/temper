@@ -254,6 +254,10 @@
       {
         "ref": "fsspec/filesystem_spec#2486",
         "state": "open"
+      },
+      {
+        "ref": "fsspec/filesystem_spec#2563",
+        "state": "open"
       }
     ],
     "others_comments": 0
@@ -375,6 +379,10 @@
     "closed": "2026-11-15",
     "closed_by": "turbolytics",
     "merged": "2026-11-15",
+    "others_comments": 0
+  },
+  "https://github.com/yugabyte/yugabyte-db/issues/40122": {
+    "state": "open",
     "others_comments": 0
   },
   "https://github.com/zarr-developers/zarr-python/issues/4645": {
