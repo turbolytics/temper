@@ -212,7 +212,7 @@ func Build(opts Options) error {
 		{"capabilities/index.html", "capabilities.html", "Capabilities · Temper by Turbolytics", "../", "capabilities/",
 			"Compatibility tests, correctness tests and onboarding journey tests for data systems. We find what breaks for a new user before the user does."},
 		{"contact/index.html", "contact.html", "Contact · Temper by Turbolytics", "../", "contact/",
-			"Compatibility reports, correctness reports and vendor evaluations from Turbolytics. Book a call or email us."},
+			"Book a call or email Turbolytics about compatibility, correctness and onboarding journey tests for your data system."},
 		{"compatibility/index.html", "compatibility.html", "Postgres compatibility reports · Temper by Turbolytics", "../", "compatibility/",
 			"Is your database really Postgres-compatible? We run real Postgres statements against your product and plain Postgres 17, and show you exactly where the answers differ."},
 		{"compatibility/method/index.html", "compat-method.html", "Compatibility method · Temper by Turbolytics", "../../", "compatibility/method/",

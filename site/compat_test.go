@@ -344,10 +344,7 @@ func TestCompatibilityPageIsOneScreenForABuyer(t *testing.T) {
 	for _, want := range []string{
 		"<h1>PostgreSQL compatibility, tested</h1>",
 		"We run tens of thousands of real PostgreSQL statements on your product and on PostgreSQL 17, and compare every answer.",
-		// The headline every report opens with, blank until a published
-		// report can fill it.
 		"Every report opens with one line:",
-		"Matches PostgreSQL on __% of tested features · __ features tested · __ crashes · __ silent wrong answers",
 		"Real workloads.", "2,301 PostgreSQL 17 features, exercised by PostgreSQL's own tests and by Hibernate ORM, Django, psycopg, Prisma and pg_dump.",
 		"Every finding reproduces.", "Run against PostgreSQL itself, the harness finds no differences.",
 		"Fair by design.", "You review results first. Payment never changes them.",

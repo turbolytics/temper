@@ -1,7 +1,7 @@
 {{define "content"}}
 <p class="eyebrow">Case Studies</p>
 <h1>Audits, written up</h1>
-<p class="lead">We test open-source systems: correctness checks against their own documented guarantees, and compatibility reports against PostgreSQL. Each one says what held up and what didn't. Correctness checks are published with the project's approval. Compatibility reports are shared with the maintainers before they go public.</p>
+<p class="lead">Each write-up says what held up and what didn't.</p>
 
 <section class="studies">
 {{range .StudyCards}}<article class="study">
@@ -11,6 +11,8 @@
 <p><a href="{{.Href}}">{{.LinkText}}</a></p>
 </article>
 {{end}}</section>
+
+<p class="note">We test open-source systems. A correctness check tests a system against its own documented guarantees, and we publish it with the project's approval. A compatibility report compares a product with PostgreSQL, and we share it with the maintainers before it goes public.</p>
 
 {{template "cta" .}}
 {{end}}
