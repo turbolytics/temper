@@ -117,6 +117,38 @@
  "confirmed": 3,
  "discussion": "https://github.com/example/acmedb/discussions/1",
  "documented": [],
+ "examples": [
+  {
+   "anchor": "aaaa000002",
+   "key": "data",
+   "label": "Wrong data, silently",
+   "postgres_answer": "10",
+   "product_answer": "11",
+   "sql": "SELECT sum(x) FROM t",
+   "tone": "bad",
+   "what": "Totals come out one too high."
+  },
+  {
+   "anchor": "aaaa000004",
+   "key": "app",
+   "label": "Errors your app sees",
+   "postgres_answer": "error: division by zero",
+   "product_answer": "Infinity",
+   "sql": "SELECT 1/0",
+   "tone": "warn",
+   "what": "Wrong error"
+  },
+  {
+   "anchor": "aaaa000001",
+   "key": "outage",
+   "label": "Outages",
+   "postgres_answer": "1",
+   "product_answer": "The server crashed.",
+   "sql": "SELECT boom()",
+   "tone": "bad",
+   "what": "Crash"
+  }
+ ],
  "expected": [],
  "findings": [
   {
@@ -544,9 +576,9 @@
    "title": "PostgreSQL 17 features"
   },
   {
-   "detail": "The functions, operators, types and query syntax a query uses. PostgreSQL runs the rest itself.",
+   "detail": "These features are covered by acmedb's documentation.",
    "n": 800,
-   "title": "acmedb's part"
+   "title": "features acmedb is responsible for"
   },
   {
    "detail": "A query using the feature ran on acmedb, so there was an answer to check.",
@@ -609,10 +641,7 @@
  ],
  "tested": "2026-11-30",
  "tracker": {
-  "own_tracked": 0,
-  "own_untracked": 1,
-  "tracked": 1,
-  "untracked": 2
+  "tracked": 1
  },
  "types": [
   {

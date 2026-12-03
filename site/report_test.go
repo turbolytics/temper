@@ -249,7 +249,7 @@ func TestDataPagePanelsComeInOrder(t *testing.T) {
 	temper.Covers(t, "site.compatibility_published")
 	page := read(t, filepath.Join(buildReports(t), acmePage))
 	last := -1
-	for _, h := range []string{"The scope", "How acmedb sits in that surface", "What a difference means for your app", "Top findings", "All findings", "The fine print"} {
+	for _, h := range []string{"The scope", "Top findings", "How acmedb sits in that surface", "What a difference means for your app", "All findings", "The fine print"} {
 		i := strings.Index(page, ">"+h)
 		if i < 0 {
 			t.Fatalf("page lacks the panel %q", h)
@@ -268,6 +268,37 @@ func TestDataPagePanelsComeInOrder(t *testing.T) {
 		if !strings.Contains(page, want) {
 			t.Errorf("page lacks %q", want)
 		}
+	}
+}
+
+func TestEachDifferenceShowsAnExampleFromTheResults(t *testing.T) {
+	temper.Covers(t, "site.compatibility_published")
+	page := read(t, filepath.Join(buildReports(t), acmePage))
+	start, end := strings.Index(page, ">What a difference means for your app"), strings.Index(page, ">All findings")
+	if start < 0 || end < start {
+		t.Fatal("page lacks the difference panel or the findings table")
+	}
+	panel := page[start:end]
+	for _, want := range []string{
+		`<a href="#aaaa000002">Example</a>: Totals come out one too high.`, `<pre class="ex-sql"><code>SELECT sum(x) FROM t</code></pre>`,
+		`<div class="ex-side"><p class="ex-who">PostgreSQL</p><pre>10</pre></div><div class="ex-side"><p class="ex-who">acmedb</p><pre>11</pre></div>`,
+		`<a href="#aaaa000001">Example</a>: Crash`, "<pre>The server crashed.</pre>", `<a href="#aaaa000004">Example</a>`} {
+		if !strings.Contains(panel, want) {
+			t.Errorf("difference panel lacks %q", want)
+		}
+	}
+	if n := strings.Count(panel, `class="example"`); n != 3 {
+		t.Errorf("difference panel shows %d examples, want 3: the row with no confirmed finding shows none", n)
+	}
+	// The bars stay together: every example comes after the last bar.
+	if strings.LastIndex(panel, `class="bucket"`) > strings.Index(panel, ">What each looks like") {
+		t.Error("an example sits between the bars, or the examples lack their heading")
+	}
+	if !strings.Contains(panel, `<span class="swatch bad"></span>Wrong data, silently`) {
+		t.Error("an example lacks its row's label and color")
+	}
+	if !strings.Contains(page, "<b>800</b><strong>features acmedb is responsible for</strong><span>These features are covered by acmedb&#39;s documentation.</span>") {
+		t.Error("scope step lacks its new title")
 	}
 }
 
@@ -332,19 +363,14 @@ func TestInheritedFromTheBaseReleaseIsShown(t *testing.T) {
 	}
 }
 
-// The page shows where the confirmed differences come from, and how many the
-// product's own tracker already covers, from page.json's causes and tracker.
-func TestCausesAndTrackerPanelRenders(t *testing.T) {
+// The page leaves out where the differences come from and the tracker count:
+// readers found the panel hard to follow. The PDF still has it.
+func TestPageLeavesOutTheCausesPanel(t *testing.T) {
 	temper.Covers(t, "site.compatibility_published")
-	out := buildReports(t)
-	acme := html.UnescapeString(regexp.MustCompile(`<[^>]+>`).ReplaceAllString(read(t, filepath.Join(out, acmePage)), ""))
-	for _, want := range []string{
-		"Where the differences come from",
-		"1 acmedb's own", "2 inherited from PostgreSQL 15.12 or a dependency",
-		"1 tracked in acmedb's issue tracker, 2 not",
-	} {
-		if !strings.Contains(acme, want) {
-			t.Errorf("the causes panel lacks %q", want)
+	acme := html.UnescapeString(regexp.MustCompile(`<[^>]+>`).ReplaceAllString(read(t, filepath.Join(buildReports(t), acmePage)), ""))
+	for _, gone := range []string{"Where the differences come from", "acmedb's issue tracker"} {
+		if strings.Contains(acme, gone) {
+			t.Errorf("the page still shows %q", gone)
 		}
 	}
 }

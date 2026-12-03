@@ -80,6 +80,28 @@
  "confirmed": 2,
  "discussion": "https://github.com/example/zebradb/issues/9",
  "documented": [],
+ "examples": [
+  {
+   "anchor": "zzzz000001",
+   "key": "data",
+   "label": "Wrong data, silently",
+   "postgres_answer": "1.5",
+   "product_answer": "1",
+   "sql": "SELECT avg(x) FROM t",
+   "tone": "bad",
+   "what": "Silent wrong answer"
+  },
+  {
+   "anchor": "zzzz000002",
+   "key": "app",
+   "label": "Errors your app sees",
+   "postgres_answer": "A",
+   "product_answer": "error: boom",
+   "sql": "SELECT upper(1)",
+   "tone": "warn",
+   "what": "Wrong error"
+  }
+ ],
  "expected": [],
  "findings": [
   {
@@ -369,9 +391,9 @@
    "title": "PostgreSQL 17 features"
   },
   {
-   "detail": "The functions, operators, types and query syntax a query uses. PostgreSQL runs the rest itself.",
+   "detail": "These features are covered by zebradb's documentation.",
    "n": 800,
-   "title": "zebradb's part"
+   "title": "features zebradb is responsible for"
   },
   {
    "detail": "A query using the feature ran on zebradb, so there was an answer to check.",
@@ -448,10 +470,7 @@
  ],
  "tested": "2026-11-29",
  "tracker": {
-  "own_tracked": 0,
-  "own_untracked": 2,
-  "tracked": 0,
-  "untracked": 2
+  "tracked": 0
  },
  "types": [
   {

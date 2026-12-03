@@ -349,6 +349,15 @@ main > section.studies { border-top: 0; padding-top: 0; }
 .report .bb span { height: 26px; border-radius: 4px; display: block; min-width: 2px; }
 .report .bn { font-size: 22px; color: var(--text); }
 .report .seen { grid-column: 2; font-size: 13px; }
+.report .ex-head { margin: 32px 0 4px; }
+.report .example { font-size: 14px; border-left: 2px solid var(--border); padding: 4px 0 4px 12px; margin: 20px 0; overflow-wrap: anywhere; }
+.report .ex-kind { font-weight: 600; color: var(--text); }
+.report .ex-kind .swatch { margin-left: 0; }
+.report .example p { margin: 2px 0; }
+.report .example pre { margin: 8px 0 0; padding: 10px 12px; background: var(--bg-raised); border: 1px solid var(--border); border-radius: 6px; font: 13px/1.5 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.report .ex-answers { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 4px; }
+.report .ex-who { margin: 8px 0 0; font: 500 12px var(--font-mono); text-transform: uppercase; letter-spacing: 0.1em; color: var(--text-muted); }
+@media (max-width: 760px) { .report .ex-answers { grid-template-columns: 1fr; } }
 .report .muted { color: var(--text-muted); }
 .report .small { font-size: 13px; }
 .report .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }

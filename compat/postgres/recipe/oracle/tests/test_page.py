@@ -316,11 +316,61 @@ def test_scope_steps_come_from_the_report():
     assert p["page_version"] == 2
     assert p["scope_steps"] == [
         {"n": 2301, "title": "PostgreSQL 17 features", "detail": "Everything in the catalog we test against."},
-        {"n": 800, "title": "acmedb's part",
-         "detail": "The functions, operators, types and query syntax a query uses. PostgreSQL runs the rest itself."},
+        {"n": 800, "title": "features acmedb is responsible for",
+         "detail": "These features are covered by acmedb's documentation."},
         {"n": 300, "title": "features we could compare",
          "detail": "A query using the feature ran on acmedb, so there was an answer to check."},
         {"n": 278, "title": "give PostgreSQL's answer", "detail": "22 differ. Those are the red in the bars below."}]
+
+
+def example_of(p, key):
+    return next((e["anchor"] for e in p["examples"] if e["key"] == key), None)
+
+
+def test_each_outcome_row_shows_an_example_from_the_results():
+    p = page_for("acmedb.release")
+    # data: the review's top pick; outage and app: the highest-ranked confirmed
+    # finding; blocker: its only finding (LISTEN) didn't reproduce alone
+    assert [example_of(p, k) for k in ("data", "outage", "app", "blocker")] == ["aaaa000002", "aaaa000001", "aaaa000004", None]
+    # after the chart, in the chart's order, each with its row's label and color
+    assert [(e["key"], e["label"], e["tone"]) for e in p["examples"]] == [
+        ("data", "Wrong data, silently", "bad"), ("app", "Errors your app sees", "warn"), ("outage", "Outages", "bad")]
+    assert all("example" not in r for r in p["buckets"])
+    ex = p["examples"][0]
+    assert set(ex) == {"key", "label", "tone", "anchor", "what", "sql", "postgres_answer", "product_answer"}
+    assert (ex["sql"], ex["postgres_answer"], ex["product_answer"]) == ("SELECT sum(x) FROM t", "10", "11")
+    crash = p["examples"][-1]
+    assert crash["product_answer"] == "The server crashed."
+
+
+def test_an_answer_reads_as_rows_one_per_line():
+    assert page.answer('[["0"], ["-34.84"], [null, "a"]]') == "0\n-34.84\nNULL, a"
+    assert page.answer("[]") == "No rows"
+    assert page.answer("null") == "No error"
+    assert page.answer("(none)", crashed=True) == "The server crashed."
+    assert page.answer("ERROR 0A000: not supported") == "ERROR 0A000: not supported"
+    assert page.answer(json.dumps([[str(i)] for i in range(9)])) == "0\n1\n2\n3\n4\n5\n… and 3 more rows"
+
+
+def test_a_reviewed_top_pick_is_the_example_before_a_higher_ranked_finding():
+    def pick(report, buckets, confirm, review):
+        next(b for b in buckets if b["id"] == "aaaa000004")["type"] = "silent"
+        review["teaser"] = ["aaaa000004"]
+    assert example_of(page_for("acmedb.release", pick), "data") == "aaaa000004"
+
+
+def test_a_difference_from_the_setup_is_never_the_example():
+    def setup(report, buckets, confirm, review):
+        review["expected"] = {"aaaa000001": "the image runs without a ClickHouse server"}
+    assert example_of(page_for("acmedb.release", setup), "outage") is None
+
+
+def test_the_review_says_what_the_product_is_responsible_for():
+    def note(report, buckets, confirm, review):
+        review["scope_note"] = "acmedb runs inside PostgreSQL and takes over queries."
+    assert page_for("acmedb.release", note)["scope_steps"][1] == {
+        "n": 800, "title": "features acmedb is responsible for",
+        "detail": "acmedb runs inside PostgreSQL and takes over queries."}
 
 
 def test_surface_rows_are_to_scale():
@@ -472,8 +522,9 @@ def test_causes_count_confirmed_issues_by_cause():
                                          "withheld": 0, "base": "PostgreSQL 15.12"}
 
 
-def test_tracker_counts_links_overall_and_for_own():
-    assert _with_inherit()["tracker"] == {"tracked": 1, "untracked": 2, "own_tracked": 0, "own_untracked": 1}
+def test_tracker_counts_only_the_linked_issues():
+    # the page says what is tracked, never what isn't: nobody checked the rest
+    assert _with_inherit()["tracker"] == {"tracked": 1}
 
 
 def test_a_bucket_counts_under_one_cause():
