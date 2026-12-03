@@ -186,10 +186,23 @@ func TestSiteHasNoPublishingCode(t *testing.T) {
 func TestCompatibilityIndexListsPublishedReports(t *testing.T) {
 	temper.Covers(t, "site.compatibility_published")
 	page := read(t, filepath.Join(buildReports(t), "compatibility/index.html"))
-	for _, want := range []string{`href="postgres-17/acmedb-2.0.1/"`, `href="postgres-17/zebradb-0.9/"`} {
+	// Each published report fills the one line every report opens with.
+	for _, want := range []string{`href="postgres-17/zebradb-0.9/"`,
+		`<a href="postgres-17/acmedb-2.0.1/">acmedb 2.0.1</a>: matches PostgreSQL on 90.0% of tested features · 300 features tested · `} {
 		if !strings.Contains(page, want) {
 			t.Errorf("index lacks %q", want)
 		}
+	}
+	if strings.Contains(page, "__%") {
+		t.Error("the index shows the blank line beside published reports")
+	}
+	// With no published report, the line is blank.
+	out := t.TempDir()
+	if err := Build(Options{Root: "..", Out: out, Reports: t.TempDir()}); err != nil {
+		t.Fatal(err)
+	}
+	if blank := read(t, filepath.Join(out, "compatibility/index.html")); !strings.Contains(blank, "Matches PostgreSQL on __% of tested features · __ features tested · __ crashes<") {
+		t.Error("with no published report, the index lacks the blank line")
 	}
 	if strings.Contains(page, "<h2") {
 		t.Error("the published reports add a section to the one-screen Compatibility page")

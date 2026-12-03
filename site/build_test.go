@@ -504,7 +504,7 @@ func TestCapabilitiesPage(t *testing.T) {
 	out := build(t, false)
 	page := read(t, filepath.Join(out, "capabilities", "index.html"))
 	for _, want := range []string{
-		"not in your issue tracker", "break into new markets",
+		"not your issue tracker", "break into new markets", "We have not published a journey report yet.",
 		"<h3>Compatibility tests</h3>", "<h3>Correctness tests</h3>", "<h3>Onboarding journey tests</h3>",
 		"An onboarding journey is", "What a journey looks like", "What you get",
 		`data-ph="capabilities-call" href="../contact/"`, `href="../compatibility/"`, `href="../findings/"`,
@@ -516,7 +516,7 @@ func TestCapabilitiesPage(t *testing.T) {
 	if n := strings.Count(page, `<article class="study">`); n != 3 {
 		t.Errorf("capabilities page lists %d kinds of test, want 3", n)
 	}
-	if lead, first := strings.Index(page, "not in your issue tracker"), strings.Index(page, "<h3>"); lead < 0 || lead > first {
+	if lead, first := strings.Index(page, "not your issue tracker"), strings.Index(page, "<h3>"); lead < 0 || lead > first {
 		t.Errorf("the capabilities page does not lead with the value before the kinds of test")
 	}
 	for _, p := range []string{"index.html", "findings/index.html", "contact/index.html", "compatibility/method/index.html"} {
@@ -530,43 +530,46 @@ func TestCapabilitiesPage(t *testing.T) {
 	}
 }
 
-// The Contact page lists three offers, says what to send us, and gives the
-// two ways to reach us: a booked call and email.
-func TestContactPageListsOffers(t *testing.T) {
+// The Contact page gives the two ways to reach us (a booked call and email),
+// says what to send us, and leaves the offers to the Capabilities page.
+func TestContactPagePointsToCapabilities(t *testing.T) {
 	temper.Covers(t, "site.contact")
 	page := read(t, filepath.Join(build(t, false), "contact", "index.html"))
 	for _, want := range []string{
 		`href="https://calendly.com/turbolytics/turbolytics-io-intro"`, `href="mailto:danny@turbolytics.io"`,
-		"Compatibility report", "Correctness report", "Vendor evaluation", "What to send us",
+		"What to send us", `data-ph="contact-capabilities" href="../capabilities/"`, ">Book a call</a>",
 	} {
 		if !strings.Contains(page, want) {
 			t.Errorf("contact page lacks %q", want)
 		}
 	}
-	if n := strings.Count(page, `<article class="study">`); n != 3 {
-		t.Errorf("contact page lists %d offers, want 3", n)
+	for _, gone := range []string{`<article class="study">`, "Vendor evaluation", "PDF", "badge", "matrix"} {
+		if strings.Contains(page, gone) {
+			t.Errorf("contact page still has %q", gone)
+		}
 	}
 }
 
-// Compatibility reports are featured on the home page, which links to the
-// Contact page, and the Contact page leads its vendor offers with them. The
-// Contact page says what a report delivers and that it stays independent.
+// Compatibility tests are featured on the home page, first among the three
+// kinds of test the Capabilities page describes. The home page links to a
+// report, to Capabilities and to Contact. The Capabilities page says what a
+// customer gets and that the report stays independent.
 func TestCompatibilityReportsAreFeatured(t *testing.T) {
 	temper.Covers(t, "site.compatibility_reports")
 	out := build(t, false)
 	home := read(t, filepath.Join(out, "index.html"))
-	contact := read(t, filepath.Join(out, "contact", "index.html"))
-	for _, want := range []string{"<h3>Compatibility report</h3>", `href="./contact/"`, `href="./compatibility/"`, "Postgres-compatible", "every release"} {
+	capabilities := read(t, filepath.Join(out, "capabilities", "index.html"))
+	for _, want := range []string{`href="./contact/"`, `href="./compatibility/"`, `data-ph="home-capabilities" href="./capabilities/"`, "Postgres-compatible", "each release"} {
 		if !strings.Contains(home, want) {
 			t.Errorf("home page lacks %q", want)
 		}
 	}
-	if first := strings.Index(contact, "<h3>"); first < 0 || !strings.HasPrefix(contact[first:], "<h3>Compatibility report</h3>") {
-		t.Errorf("the Contact page does not lead its offers with the compatibility report")
+	if a, b := strings.Index(home, "<h3>Compatibility tests</h3>"), strings.Index(home, "<h3>Correctness tests</h3>"); a < 0 || a > b {
+		t.Errorf("the home page does not lead its kinds of test with compatibility tests")
 	}
-	for _, want := range []string{"PDF", "badge", "every release", "Independently tested by Temper by Turbolytics"} {
-		if !strings.Contains(contact, want) {
-			t.Errorf("contact page lacks %q", want)
+	for _, want := range []string{"A hosted report", "every release", "Independently tested by Temper by Turbolytics"} {
+		if !strings.Contains(capabilities, want) {
+			t.Errorf("capabilities page lacks %q", want)
 		}
 	}
 }
@@ -762,7 +765,7 @@ func TestHomeLeadsWithResults(t *testing.T) {
 		t.Fatal(err)
 	}
 	home := read(t, filepath.Join(out, "index.html"))
-	for _, want := range []string{"before your customers do", "<h3>Correctness report</h3>", "<h3>Compatibility report</h3>",
+	for _, want := range []string{"<h1>Break into new markets and ecosystems.</h1>", "not hunting down issues in your bug tracker", "before your customers do", "what works well and what breaks", "<h3>Compatibility tests</h3>", "<h3>Correctness tests</h3>", "<h3>Onboarding journey tests</h3>",
 		`data-ph="home-call" href="./contact/"`, `data-ph="home-findings" href="./findings/"`,
 		`href="https://github.com/ClickHouse/ClickHouse/issues/135840">ClickHouse/ClickHouse</a> <span class="status status-reported">reported</span>`,
 		`<span class="status status-fixed">fixed</span>`, "A stale read.", "Lost writes."} {
