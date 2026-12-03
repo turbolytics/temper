@@ -3,7 +3,7 @@
 TEMPER  := go run ./cmd/temper
 EXAMPLE := examples/inventory
 
-.PHONY: test evidence matrix check-matrix example example-matrix compat-postgres check-compat-postgres confirm-compat-postgres inherit-compat-postgres pdf-compat-report publish-compat-report correctness-clickhouse check-correctness-clickhouse site serve-site refresh-projects findings-check og-image
+.PHONY: test evidence matrix check-matrix example example-matrix compat-postgres check-compat-postgres isolate-compat-postgres confirm-compat-postgres inherit-compat-postgres pdf-compat-report publish-compat-report correctness-clickhouse check-correctness-clickhouse site serve-site refresh-projects findings-check og-image
 
 test:
 	go vet ./...
@@ -42,6 +42,17 @@ example-matrix:
 #   make compat-postgres RESULTS=../compat-results
 COMPAT        := compat/postgres
 COMPAT_SUBJECTS := postgres.reference pg_duckdb.release doltgres.release yugabyte.release pg_clickhouse.release
+# Pass 2 and the confirmation rounds run on STACKS server stacks at once.
+# Pass 2 runs RUNS times and the runs must agree; each stack's servers are
+# recreated every RECYCLE checks. Every stage refuses to start below
+# DISK_MIN_GB of free Docker disk. The ledger records TEMPER_COMMIT.
+STACKS      ?= 1
+RUNS        ?= 2
+RECYCLE     ?= 500
+DISK_MIN_GB ?= 20
+ROUNDS      ?= 10
+TEMPER_COMMIT ?= $(shell git rev-parse HEAD 2>/dev/null)
+export STACKS RUNS RECYCLE DISK_MIN_GB ROUNDS TEMPER_COMMIT
 
 compat-postgres:
 	@test -n "$(RESULTS)" || { echo "set RESULTS to a checkout of the private results repository"; exit 2; }
@@ -56,22 +67,20 @@ compat-postgres:
 		COMPAT_LEDGER=$(abspath $(RESULTS))/postgres/ledger docker compose -f $(COMPAT)/compose.yml run --rm -v $(abspath $(RESULTS))/postgres:/results oracle report $$s /results/reports/$$s; \
 	done
 
-# Confirm every bucket: ROUNDS rounds, each on freshly created servers, then
-# confirm.json beside report.json. Run make compat-postgres first.
-#   make confirm-compat-postgres SUBJECT=pg_duckdb.release RESULTS=../compat-results
-ROUNDS ?= 10
-CONFIRM := COMPAT_LEDGER=$(abspath $(RESULTS))/postgres/ledger docker compose -p compat-confirm -f $(COMPAT)/compose.yml
+# Rerun pass 2 alone on a ledger whose pass 1 already ran, then the report.
+#   make isolate-compat-postgres SUBJECT=yugabyte.release RESULTS=../compat-results STACKS=2
+isolate-compat-postgres:
+	@test -n "$(RESULTS)" -a -n "$(SUBJECT)" || { echo "set SUBJECT and RESULTS"; exit 2; }
+	COMPAT_LEDGER=$(abspath $(RESULTS))/postgres/ledger sh $(COMPAT)/recipe/isolate.sh $(SUBJECT)
+	COMPAT_LEDGER=$(abspath $(RESULTS))/postgres/ledger docker compose -f $(COMPAT)/compose.yml run --rm --no-deps -v $(abspath $(RESULTS))/postgres:/results oracle report $(SUBJECT) /results/reports/$(SUBJECT)
+
+# Confirm every bucket: ROUNDS rounds, up to STACKS at once, each on freshly
+# created servers, then confirm.json beside report.json. Run make
+# compat-postgres first.
+#   make confirm-compat-postgres SUBJECT=pg_duckdb.release RESULTS=../compat-results STACKS=2
 confirm-compat-postgres:
 	@test -n "$(RESULTS)" -a -n "$(SUBJECT)" || { echo "set SUBJECT and RESULTS"; exit 2; }
-	$(CONFIRM) build oracle
-	set -e; svc=$$($(CONFIRM) run --rm --no-deps -T oracle subjects --services $(SUBJECT) | tail -1); \
-	done_rounds() { $(CONFIRM) run --rm --no-deps -v $(abspath $(RESULTS))/postgres:/results oracle confirm $(SUBJECT) --complete; }; \
-	while [ "$$(done_rounds)" -lt $(ROUNDS) ]; do \
-		$(CONFIRM) up -d --wait --force-recreate --renew-anon-volumes $$svc; \
-		$(CONFIRM) run --rm --no-deps -v $(abspath $(RESULTS))/postgres:/results oracle confirm $(SUBJECT) --round; \
-		$(CONFIRM) down --volumes; \
-	done; \
-	$(CONFIRM) run --rm --no-deps -v $(abspath $(RESULTS))/postgres:/results oracle confirm $(SUBJECT) --tally /results/reports/$(SUBJECT)
+	RESULTS=$(abspath $(RESULTS)) sh $(COMPAT)/recipe/confirm.sh $(SUBJECT)
 
 # Which of a product's issue groups it inherits from its base PostgreSQL
 # release: each group's statement, alone, on the stock release. Writes

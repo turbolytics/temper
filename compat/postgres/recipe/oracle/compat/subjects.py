@@ -121,10 +121,18 @@ def scenario(inv: dict) -> str:
     for lattice in DECIDED:
         for m in inv[lattice]:
             lines.append("    - " + json.dumps(f"{lattice}/{m.key}"))
+    # Pass 2 runs on its own server stacks (recipe/isolate.sh), so the
+    # subject's servers stop first. The checks name types on reference.
+    down = []
+    for subject in SUBJECTS:
+        down += [x for x in services(subject) if x != "reference" and x not in down]
     lines += [
         "  events:",
         "    - up: {$subject: true}",
         '    - run: [oracle, replay, "{subject}"]',
+        f"    - down: [{', '.join(down)}]",
+        # A host step runs in the directory temper started in: make starts it at the repository root.
+        '    - host: [sh, compat/postgres/recipe/isolate.sh, "{subject}"]',
         "    - check:",
         "        results:",
         '          run: [oracle, check, "{subject}", compat]',

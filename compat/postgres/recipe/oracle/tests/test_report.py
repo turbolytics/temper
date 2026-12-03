@@ -349,3 +349,52 @@ def test_report_json_counts_each_group():
     assert d["groups"] == [{"key": "sql.function", "members": 2, "match": 1, "differ": 1},
                            {"key": "sql.type", "members": 1, "match": 0, "differ": 1}]
     assert sum(g["match"] + g["differ"] for g in d["groups"]) == d["coverage"]["tested"]
+
+
+def _iso(result, code=None, runs=None):
+    x = o(["sql.function/abs"], "drift" if result == "knock_on" else "differs")
+    x["isolated"] = {"result": result, "why": "w", "setup": 0, "copied": []}
+    if code:
+        x["isolated"]["code"] = code
+    if runs:
+        x["isolated"]["runs"] = [{"result": r} for r in runs]
+    return x
+
+
+def test_report_counts_isolated_results_by_code():
+    from compat.report import report_data
+    outs = [_iso("knock_on", runs=["knock_on", "knock_on"]), _iso("knock_on", runs=["knock_on", "knock_on"]),
+            _iso("root", runs=["root", "root"]),
+            _iso("unverified", "setup_failed", runs=["unverified", "unverified"]),
+            _iso("unverified", "setup_failed", runs=["unverified", "unverified"]),
+            _iso("unverified", "runs_disagree", runs=["root", "knock_on"]),
+            o(["sql.function/abs"], "match")]
+    data = report_data("s", decide(outs), outs, {}, set(), {}, pins=[])
+    assert data["isolated"] == {"knock_on": 2, "root": 1, "unverified": 3,
+                                "unverified_by": {"runs_disagree": 1, "setup_failed": 2},
+                                "agreement": {"same": 5, "candidates": 6}}
+    assert data["provenance"] is None
+    text = render_report("s", decide(outs), outs, {}, set())
+    assert "Checked alone: 2 knock-ons, 1 root, 3 unverified." in text
+    assert "| runs_disagree | 1 |" in text and "| setup_failed | 2 |" in text
+
+
+def test_report_refuses_an_edited_ledger(tmp_path):
+    import pytest
+    from compat import provenance, report
+    d = tmp_path / "s"
+    d.mkdir()
+    (d / "outcomes.jsonl").write_text("{}\n")
+    provenance.record(tmp_path, "s", "isolate")
+    (d / "outcomes.jsonl").write_text("{} \n")
+    with pytest.raises(SystemExit, match="isolate"):
+        report.main(["s", str(tmp_path / "out"), str(tmp_path)])
+
+
+def test_report_without_provenance_warns(tmp_path, capsys):
+    from compat import report
+    d = tmp_path / "s"
+    d.mkdir()
+    (d / "outcomes.jsonl").write_text("{}\n")
+    assert report.checked_provenance(tmp_path, "s") is None
+    assert "no provenance" in capsys.readouterr().err

@@ -265,3 +265,80 @@ def test_stored_confirmation_already_differed():
 def test_stored_confirmation_cant_tell():
     assert stored_case(None, True) == (False, "couldn't compare the stored rows")
     assert stored_case(False, None) == (False, "couldn't compare the stored rows")
+
+
+# --- Rounds by number, for rounds that run in parallel ---
+
+def _two(tmp_path):
+    lines = [line("SELECT 1"), line("SELECT 2")]
+    bs = [bucket("b1", [0], 0, "SELECT 1"), bucket("b2", [1], 1, "SELECT 2")]
+    return setup(tmp_path, lines, bs)
+
+
+def _ids(ledger, n):
+    return sorted(json.loads(x)["id"] for x in (ledger / "s" / "confirm" / f"round-{n}.jsonl").read_text().splitlines())
+
+
+def test_round_n_runs_that_round(tmp_path):
+    ledger, reports, files = _two(tmp_path)
+    assert confirm.run_round("s", ledger, reports, run=fake(), files=files, number=3) == 3
+    assert sorted(p.name for p in (ledger / "s" / "confirm").glob("round-*")) == ["round-3.jsonl"]
+
+
+def test_round_n_refuses_a_complete_round(tmp_path):
+    ledger, reports, files = _two(tmp_path)
+    confirm.run_round("s", ledger, reports, run=fake(), files=files, number=3)
+    with pytest.raises(SystemExit, match="round 3 is complete"):
+        confirm.run_round("s", ledger, reports, run=fake(), files=files, number=3)
+
+
+def test_round_n_resumes_an_incomplete_round(tmp_path):
+    ledger, reports, files = _two(tmp_path)
+    d = ledger / "s" / "confirm"
+    confirm._check_fingerprint("s", ledger, reports)
+    (d / "round-3.jsonl").write_text(json.dumps({"id": "b1", "n": 0, "statement": "f:1", "reproduced": True,
+                                                 "why": ""}) + "\n")
+    ran = []
+
+    def run(subject, setup, target, *a, **k):
+        ran.append(target.sql)
+        return fake()(subject, setup, target, *a, **k)
+    confirm.run_round("s", ledger, reports, run=run, files=files, number=3)
+    assert ran == ["SELECT 2"]
+    assert _ids(ledger, 3) == ["b1", "b2"]
+
+
+def test_round_n_takes_a_lock(tmp_path):
+    ledger, reports, files = _two(tmp_path)
+    d = ledger / "s" / "confirm"
+    d.mkdir(parents=True)
+    (d / "round-3.lock").write_text("")
+    with pytest.raises(SystemExit, match="round 3 is running"):
+        confirm.run_round("s", ledger, reports, run=fake(), files=files, number=3)
+    assert not (d / "round-3.jsonl").exists()
+
+
+def test_round_n_removes_its_lock(tmp_path):
+    ledger, reports, files = _two(tmp_path)
+    confirm.run_round("s", ledger, reports, run=fake(), files=files, number=2)
+    assert not (ledger / "s" / "confirm" / "round-2.lock").exists()
+
+
+def test_missing_lists_incomplete_rounds(tmp_path):
+    ledger, reports, files = _two(tmp_path)
+    for n in (1, 3):
+        confirm.run_round("s", ledger, reports, run=fake(), files=files, number=n)
+    (ledger / "s" / "confirm" / "round-4.jsonl").write_text(
+        json.dumps({"id": "b1", "n": 0, "statement": "f:1", "reproduced": True, "why": ""}) + "\n")
+    assert confirm.missing("s", ledger, reports, 4) == [2, 4]
+
+
+def test_the_pool_reaches_run_alone(tmp_path):
+    ledger, reports, files = _two(tmp_path)
+    pool, seen = object(), []
+
+    def run(subject, setup, target, inputs, timeout_ms=30000, sql=None, roles=(), pool=None):
+        seen.append(pool)
+        return fake()(subject, setup, target, inputs)
+    confirm.run_round("s", ledger, reports, run=run, files=files, number=1, pool=pool)
+    assert seen == [pool, pool]

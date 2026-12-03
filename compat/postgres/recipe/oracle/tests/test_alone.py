@@ -1,6 +1,8 @@
 """The isolated check's pure parts: which earlier statements a difference
 needs, and how its isolated answers decide knock-on, root or unverified."""
-from compat.alone import decide, setup_for
+import pytest
+
+from compat.alone import decide, infrastructure, setup_for
 from compat.corpus import Stmt
 from compat.replay import answer_key
 
@@ -75,6 +77,33 @@ def test_decide_table():
     assert decide(IN_ORDER, {"a": R1, "a2": R1, "b": R2, "error": None, "copied": []})["result"] == "root"
 
 
+def test_infrastructure_messages():
+    assert infrastructure("Write to tablet abc rejected. Node xyz has insufficient disk space")
+    assert infrastructure("could not extend file: No space left on device")
+    assert not infrastructure("relation \"t\" does not exist")
+    assert not infrastructure(None)
+
+
+@pytest.mark.parametrize("alone_out, code", [
+    ({"error": "x", "code": "setup_failed"}, "setup_failed"),
+    ({"error": "x", "code": "copy_failed"}, "copy_failed"),
+    ({"error": "x", "code": "product_crashed"}, "product_crashed"),
+    ({"error": "x", "code": "product_timeout"}, "product_timeout"),
+    ({"error": "x", "code": "postgres_timeout"}, "postgres_timeout"),
+    ({"error": "x", "code": "transient"}, "transient"),
+])
+def test_decide_carries_the_code(alone_out, code):
+    assert decide(IN_ORDER, dict(alone_out, a=R1, a2=R1, b=R1))["code"] == code
+
+
+def test_postgres_changing_its_answer_is_postgres_changed():
+    disagrees = decide(IN_ORDER, {"a": R1, "a2": R2, "b": R1, "error": None, "copied": []})
+    changed = decide(IN_ORDER, {"a": R2, "a2": R2, "b": R2, "error": None, "copied": []})
+    assert (disagrees["result"], disagrees["code"]) == ("unverified", "postgres_changed")
+    assert (changed["result"], changed["code"]) == ("unverified", "postgres_changed")
+    assert "code" not in decide(IN_ORDER, {"a": R1, "a2": R1, "b": R2, "error": None, "copied": []})
+
+
 def test_setup_follows_foreign_keys_to_the_parents_rows():
     L = [line(1, "CREATE parent", creates=["public.p"]),
          line(2, "CREATE child", creates=["public.c"], reads=["public.p"]),
@@ -106,7 +135,6 @@ import json
 from types import SimpleNamespace
 
 import psycopg
-import pytest
 
 from compat import alone, db
 
@@ -197,10 +225,13 @@ def test_check_keeps_finished_checks_when_one_raises(tmp_path, monkeypatch):
         return ROOT
 
     monkeypatch.setattr(alone, "run_alone", run)
+    before = path.read_bytes()
     with pytest.raises(RuntimeError):
         alone.check("s", files, tmp_path)
-    saved = [json.loads(l) for l in path.read_text().splitlines()]
-    assert "isolated" in saved[0] and "isolated" not in saved[1]
+    # Part A keeps finished checks in its shard file; the ledger waits for part B.
+    header, done = alone.read_shard(alone.shard_path(tmp_path, "s", 1, 0))
+    assert list(done) == [0]
+    assert path.read_bytes() == before
 
 
 # --- A knock-on needs a cause: something it depends on diverged earlier ---
@@ -410,3 +441,17 @@ def test_a_proven_write_records_why_and_is_not_checked_again(tmp_path, monkeypat
     ran.clear()
     alone.check("s", files, tmp_path)  # a resumed run
     assert ran == []
+
+
+def test_a_full_disk_while_resetting_is_infrastructure(monkeypatch):
+    # YugabyteDB out of disk fails the reset's CREATE DATABASE: the run stops instead of
+    # recording the check as transient.
+    _no_sleep(monkeypatch)
+
+    def drop(subject, side, name):
+        if side == "b":
+            raise psycopg.errors.InternalError_("Write to tablet t rejected. Node n has insufficient disk space")
+
+    monkeypatch.setattr(db, "drop_db", drop)
+    with pytest.raises(alone.InfrastructureError):
+        alone.run_alone("yugabyte.release", [], Stmt("f", 1, "SELECT 1"), [])

@@ -120,5 +120,23 @@ A write proven to store other rows is confirmed the same way: each round replays
 
 A bucket of differences the isolated check couldn't verify isn't confirmed: PostgreSQL's own answer changed when run alone, so no rerun can reproduce it. The report lists those buckets under "Couldn't isolate", apart from the findings, and they still count in the score.
 
+## Isolated checks
+
+Pass 2 runs each different answer alone on fresh databases, with
+PostgreSQL's rows copied in, and runs the whole pass twice. Each run deals
+the statements to the server stacks one stack further on, so no statement
+meets the same stack twice. A statement whose two runs decide differently is
+unverified, and both verdicts stay in the ledger. Every unverified result
+carries a reason code: `setup_failed`, `postgres_changed`, `copy_failed`,
+`product_crashed`, `product_timeout`, `postgres_timeout`, `transient` or
+`runs_disagree`. The report counts the knock-ons, the roots and the
+unverified results by code.
+
+A full disk or a PostgreSQL server that fails stops the run instead of
+recording a result. Each stage that writes the ledger appends a line to
+`provenance.jsonl` with the temper commit, the method version and the
+ledger's sha256. The report refuses a ledger edited after its last stage and
+names the stage to rerun.
+
 `oracle confirm <subject> --bucket <id>` reruns one bucket and prints its
 setup, its statement and both answers.

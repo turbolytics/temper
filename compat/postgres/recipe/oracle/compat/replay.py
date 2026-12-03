@@ -585,6 +585,8 @@ def run(subject: str, files: list, ledger: Path, timeout_ms: int = 30000, invent
     rules = documented.load(subject)
     out_dir = Path(ledger) / subject
     out_dir.mkdir(parents=True, exist_ok=True)
+    from compat import alone, provenance
+    alone.clear(ledger, subject)
     shared = None
     shared_state = _Db()
     with open(out_dir / "outcomes.jsonl", "w") as out:
@@ -619,8 +621,8 @@ def run(subject: str, files: list, ledger: Path, timeout_ms: int = 30000, invent
                     sides.drop()
         if shared is not None:
             shared.drop()
+    provenance.record(ledger, subject, "replay")
     if isolate:
-        from compat import alone
         alone.check(subject, files, ledger, timeout_ms)
 
 
@@ -786,7 +788,7 @@ def main(argv) -> int:
     subject = argv[0]
     ledger = Path(argv[1] if len(argv) > 1 else "/ledger")
     files = load(Path("/pg"), Path("/corpus"))
-    run(subject, files, ledger)
+    run(subject, files, ledger, isolate=False)  # pass 2 runs in parallel shards: oracle isolate
     counts = {}
     for l in (ledger / subject / "outcomes.jsonl").read_text().splitlines():
         o = json.loads(l)["outcome"]

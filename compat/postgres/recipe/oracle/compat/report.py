@@ -94,6 +94,30 @@ def _cols(r):
     return ", ".join(f"{n} {t}" for n, t in ((r or {}).get("cols") or []))
 
 
+def isolated_counts(outcomes: list) -> dict:
+    """Pass 2's results: knock-ons, roots and unverified, the unverified ones
+    by reason code, and how many candidates got the same verdict in every run.
+    A knock-on counts by its isolated result, though its outcome became Blocked."""
+    results, by_code = Counter(), Counter()
+    same = runs = 0
+    for o in outcomes:
+        iso = o.get("isolated")
+        if not iso:
+            continue
+        results[iso["result"]] += 1
+        if iso["result"] == "unverified":
+            by_code[iso.get("code") or "unknown"] += 1
+        if iso.get("runs"):
+            runs += 1
+            same += len({r["result"] for r in iso["runs"]}) == 1
+    return {"knock_on": results["knock_on"], "root": results["root"], "unverified": results["unverified"],
+            "unverified_by": dict(sorted(by_code.items())), "agreement": {"same": same, "candidates": runs}}
+
+
+def _plural(n: int, one: str, many: str) -> str:
+    return f"{n} {one if n == 1 else many}"
+
+
 def _root_causes(outcomes: list) -> list:
     """The statements that knock-ons point back to, most knock-ons first,
     then the differences the isolated check couldn't verify."""
@@ -121,6 +145,15 @@ def _root_causes(outcomes: list) -> list:
             o = stmt[key]
             L.append(f"| {f}:{n} | `{_cell(_shown(o), 80) if o else ''}` | {o.get('outcome', '')} | {count} | "
                      f"{', '.join(f'`{x}`' for x in sorted(objects[key]))} |")
+        L.append("")
+    iso = isolated_counts(outcomes)
+    L += [f"Checked alone: {_plural(iso['knock_on'], 'knock-on', 'knock-ons')}, "
+          f"{_plural(iso['root'], 'root', 'roots')}, {iso['unverified']} unverified.", ""]
+    if iso["agreement"]["candidates"]:
+        L += [f"{iso['agreement']['same']} of {iso['agreement']['candidates']} got the same verdict in every run.", ""]
+    if iso["unverified_by"]:
+        L += ["| Why unverified | Count |", "|---|---|"]
+        L += [f"| {code} | {n} |" for code, n in iso["unverified_by"].items()]
         L.append("")
     unverified = [o for o in outcomes if (o.get("isolated") or {}).get("result") == "unverified"]
     L += [f"{len(unverified)} differences were checked alone and could not be verified; they still count.", ""]
@@ -231,7 +264,7 @@ def _groups(v, all_refs: set) -> list:
 
 
 def report_data(subject: str, v, outcomes: list, weights: dict, all_refs: set, method: dict, pins: list,
-                inventory_total: int | None = None) -> dict:
+                inventory_total: int | None = None, provenance: dict | None = None) -> dict:
     """The report's numbers as data, for the report PDFs (report.json)."""
     from compat import scope
     from compat.subjects import SUBJECTS as META
@@ -256,6 +289,8 @@ def report_data(subject: str, v, outcomes: list, weights: dict, all_refs: set, m
         "control": {"statements": num("control_statements"), "matched": num("control_matched"),
                     "noise": num("control_noise")},
         "summary": summary(v, outcomes, weights, all_refs, bs),
+        "isolated": isolated_counts(outcomes),
+        "provenance": provenance,
     }
 
 
@@ -466,10 +501,22 @@ def render_report(subject: str, v, outcomes: list, weights: dict, all_refs: set)
     return "\n".join(L)
 
 
+def checked_provenance(ledger: Path, subject: str) -> dict | None:
+    """The ledger's last provenance line. Exits when the ledger changed after
+    the stage that wrote it; warns when the ledger has no provenance."""
+    from compat import provenance
+    line = provenance.verify(ledger, subject)
+    if line is None:
+        print(f"warning: {Path(ledger) / subject} has no provenance: a stage older than method 1.3 wrote it",
+              file=sys.stderr)
+    return line
+
+
 def main(argv) -> int:
     from compat.inventory import keys, load
     subject, out = argv[0], Path(argv[1])
     ledger = Path(argv[2] if len(argv) > 2 else "/ledger")
+    prov = checked_provenance(ledger, subject)
     inv = keys(load(Path("/lattices")))
     all_refs = scored_refs(subject, inv)
     outcomes = load_outcomes(ledger, subject, inv)
@@ -482,7 +529,8 @@ def main(argv) -> int:
                   method_version())
     (out / "report.json").write_text(json.dumps(
         report_data(subject, v, outcomes, weights, all_refs, method_info(), pins_from_compose(subject),
-                    inventory_total=sum(len(members) for members in inv.values())), indent=1) + "\n")
+                    inventory_total=sum(len(members) for members in inv.values()), provenance=prov),
+        indent=1) + "\n")
     print(f"wrote {out / 'REPORT.md'}, buckets.json and report.json")
     return 0
 

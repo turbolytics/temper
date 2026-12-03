@@ -38,6 +38,9 @@ class Subject:
     # Side b's tables are mirrored into ClickHouse behind foreign tables
     # (compat/mirror.py), for a product that only runs queries on those.
     mirror: bool = False
+    # Isolated checks take databases from a warm pool (compat/pool.py). Off
+    # for a server whose background creates slow the checks down.
+    pool: bool = True
 
 
 # Doltgres rejects PST8PDT, the zone pg_regress sets. America/Los_Angeles has
@@ -73,6 +76,10 @@ SUBJECTS = {
     "yugabyte.release": Subject(
         "yugabyte_ref_a", "yugabyte_ref_a2", "yugabyte", "cmp_a", "cmp_a2", "cmp_b",
         client_timeout_s=120, port_b=5433,
+        # Measured 2026-12-02: creating databases while a check runs DDL made
+        # 25 checks take 163-363 s instead of 112 s, and concurrent creates
+        # fail with "Keyspace ... already exists".
+        pool=False,
     ),
     # pg_clickhouse only runs a query that reads a foreign table, so side b
     # mirrors each table the corpus creates into ClickHouse. Sides a and a2
@@ -112,12 +119,32 @@ def setup(subject: str, side: str) -> list:
     return list(SUBJECTS[subject].setup_b) if side == "b" else []
 
 
+_FILE_COPY = {}  # (host, port) -> whether the server takes CREATE DATABASE ... STRATEGY FILE_COPY
+
+
 def ensure_db(subject: str, side: str, dbname: str) -> None:
-    """Create dbname on that side's server when it doesn't exist."""
-    with psycopg.connect(host=host(subject, side), port=port(subject, side), user=USER, password=PASSWORD,
+    """Create dbname on that side's server when it doesn't exist. Since
+    PostgreSQL 15, CREATE DATABASE copies the template into the WAL; the
+    checks create databases faster than checkpoints recycle it, which filled
+    the Docker disk. STRATEGY FILE_COPY copies the files instead, and gives
+    the same database. A server that doesn't take it gets a plain CREATE."""
+    server = (host(subject, side), port(subject, side))
+    with psycopg.connect(host=server[0], port=server[1], user=USER, password=PASSWORD,
                          dbname="postgres", autocommit=True) as c:
-        if not c.execute("SELECT 1 FROM pg_database WHERE datname = %s", (dbname,)).fetchone():
-            c.execute(f'CREATE DATABASE "{dbname}"')
+        if c.execute("SELECT 1 FROM pg_database WHERE datname = %s", (dbname,)).fetchone():
+            return
+        if _FILE_COPY.get(server, True):
+            try:
+                c.execute(f'CREATE DATABASE "{dbname}" STRATEGY FILE_COPY')
+                _FILE_COPY[server] = True
+                return
+            except psycopg.Error as e:
+                # Doltgres: "STRATEGY clause is not yet supported"; others refuse the syntax.
+                if not (isinstance(e, (psycopg.errors.SyntaxError, psycopg.errors.FeatureNotSupported))
+                        or "strategy" in str(e).lower()):
+                    raise
+                _FILE_COPY[server] = False
+        c.execute(f'CREATE DATABASE "{dbname}"')
 
 
 def _drop_subscriptions(subject: str, side: str, dbname: str) -> None:

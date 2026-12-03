@@ -1,6 +1,7 @@
 """Confirm each bucket: its isolated check, once per round, on fresh servers.
 
-    oracle confirm SUBJECT --round [LEDGER] [REPORTS]
+    oracle confirm SUBJECT --round [N] [LEDGER] [REPORTS]
+    oracle confirm SUBJECT --missing ROUNDS [LEDGER] [REPORTS]
     oracle confirm SUBJECT --tally REPORTS [LEDGER]
     oracle confirm SUBJECT --bucket ID [LEDGER] [REPORTS]
     oracle confirm SUBJECT --complete [LEDGER] [REPORTS]
@@ -9,12 +10,17 @@ A round reruns every bucket in REPORTS/buckets.json once, the way the
 isolated check runs a statement: a fresh database, its setup, PostgreSQL's
 rows copied in, then the statement on PostgreSQL twice and on the product.
 It writes LEDGER/SUBJECT/confirm/round-<n>.jsonl, one line per bucket, and a
-stopped round resumes. `make confirm-compat-postgres` gives each round fresh
+stopped round resumes. With N, it runs round N: it resumes an incomplete
+round N, refuses a complete one, and holds round-N.lock while it runs, so
+rounds can run in parallel. --missing prints the round numbers up to ROUNDS
+that aren't complete. `make confirm-compat-postgres` gives each round fresh
 servers. --tally counts the rounds into REPORTS/confirm.json. --bucket
 reproduces one bucket and prints it: exit 1 when it reproduces, 0 when not.
 """
+import functools
 import hashlib
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -177,30 +183,55 @@ def complete_rounds(subject: str, ledger: Path, reports: Path) -> int:
 
 
 def run_round(subject: str, ledger: Path, reports: Path, run=alone.run_alone, files=None,
-              stored=alone._stores_other_rows) -> int:
-    """Run the next round, or finish a stopped one. Returns its number."""
+              stored=alone._stores_other_rows, number: int | None = None, pool=None) -> int:
+    """Run the next round, or finish a stopped one. With a number, run that
+    round under its lock file. Returns the round's number."""
     lines, bs, stmts, shared = _load(subject, ledger, reports, files)
     _check_fingerprint(subject, ledger, reports)
     bs = confirmable(bs)
     ids = {b["id"] for b in bs}
     rounds = _rounds(subject, ledger)
-    n = max(rounds, default=0)
-    if n == 0 or ids <= set(rounds[n]):
-        n, done = n + 1, set()
+    if pool is not None:
+        run = functools.partial(run, pool=pool)
+    if number is None:
+        n = max(rounds, default=0)
+        if n == 0 or ids <= set(rounds[n]):
+            n, done = n + 1, set()
+        else:
+            done = set(rounds[n])
     else:
-        done = set(rounds[n])
+        n, done = number, set(rounds.get(number, {}))
+        if ids <= done:
+            raise SystemExit(f"round {n} is complete")
     path = Path(ledger) / subject / "confirm" / f"round-{n}.jsonl"
     path.parent.mkdir(parents=True, exist_ok=True)
-    index = alone._index(lines)
-    with path.open("a") as f:
-        for b in bs:
-            if b["id"] in done:
-                continue
-            pos, _, _, ok, why = _once(subject, lines, stmts, shared, index, b, run, stored=stored)
-            f.write(json.dumps({"id": b["id"], "n": pos, "statement": _where(lines[pos]),
-                                "reproduced": ok, "why": why}) + "\n")
-            f.flush()
+    lock = path.with_suffix(".lock")
+    if number is not None:
+        try:
+            os.close(os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+        except FileExistsError:
+            raise SystemExit(f"round {n} is running: {lock} exists. Remove it if no round {n} is running.")
+    try:
+        index = alone._index(lines)
+        with path.open("a") as f:
+            for b in bs:
+                if b["id"] in done:
+                    continue
+                pos, _, _, ok, why = _once(subject, lines, stmts, shared, index, b, run, stored=stored)
+                f.write(json.dumps({"id": b["id"], "n": pos, "statement": _where(lines[pos]),
+                                    "reproduced": ok, "why": why}) + "\n")
+                f.flush()
+    finally:
+        if number is not None:
+            lock.unlink(missing_ok=True)
     return n
+
+
+def missing(subject: str, ledger: Path, reports: Path, rounds: int) -> list:
+    """The round numbers from 1 to `rounds` that don't cover every bucket."""
+    ids = {b["id"] for b in confirmable(json.loads((Path(reports) / "buckets.json").read_text())["buckets"])}
+    have = _rounds(subject, ledger)
+    return [n for n in range(1, rounds + 1) if not ids <= set(have.get(n, {}))]
 
 
 def tally(subject: str, ledger: Path) -> dict:
@@ -241,14 +272,30 @@ def reproduce(subject: str, bid: str, ledger: Path, reports: Path, run=alone.run
 
 
 def main(argv) -> int:
-    if len(argv) < 2 or argv[1] not in ("--round", "--tally", "--bucket", "--complete"):
+    if len(argv) < 2 or argv[1] not in ("--round", "--tally", "--bucket", "--complete", "--missing"):
         print(__doc__, file=sys.stderr)
         return 2
     subject, mode, rest = argv[0], argv[1], argv[2:]
     if mode == "--round":
+        number = int(rest.pop(0)) if rest and rest[0].isdigit() else None
         ledger = Path(rest[0] if rest else "/ledger")
         reports = Path(rest[1] if len(rest) > 1 else f"/results/reports/{subject}")
-        print(json.dumps({"subject": subject, "round": run_round(subject, ledger, reports)}))
+        from compat.pool import Pool, wanted
+        if not wanted(subject):
+            n = run_round(subject, ledger, reports, number=number)
+        else:
+            with Pool(subject) as pool:
+                n = run_round(subject, ledger, reports, number=number, pool=pool)
+        print(json.dumps({"subject": subject, "round": n}))
+        return 0
+    if mode == "--missing":
+        if not rest or not rest[0].isdigit():
+            print(__doc__, file=sys.stderr)
+            return 2
+        rounds = int(rest[0])
+        ledger = Path(rest[1] if len(rest) > 1 else "/ledger")
+        reports = Path(rest[2] if len(rest) > 2 else f"/results/reports/{subject}")
+        print(" ".join(str(n) for n in missing(subject, ledger, reports, rounds)))
         return 0
     if mode == "--complete":
         ledger = Path(rest[0] if rest else "/ledger")

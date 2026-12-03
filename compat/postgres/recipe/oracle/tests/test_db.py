@@ -59,6 +59,7 @@ def test_doltgres_has_a_client_side_timeout():
 def test_drop_db_works_without_with_force():
     from compat.db import connect, drop_db, host, USER, PASSWORD
     import psycopg
+    from compat import db
     with connect("doltgres.release", "b", "cmp_b_dropme") as c:
         c.execute("SELECT 1")
     drop_db("doltgres.release", "b", "cmp_b_dropme")
@@ -112,3 +113,28 @@ def test_yugabyte_has_a_client_side_timeout():
     # The harness sets no statement_timeout. A statement a distributed server
     # never answers would otherwise stop the run.
     assert SUBJECTS["yugabyte.release"].client_timeout_s == 120
+
+
+def test_a_new_database_writes_almost_no_wal():
+    # CREATE DATABASE's default strategy since PostgreSQL 15 copies the template
+    # into the WAL; on parallel stacks the WAL filled the Docker disk (2026-12-02).
+    import psycopg
+    from compat import db
+    S = "postgres.reference"
+    with psycopg.connect(host=db.host(S, "a"), port=db.port(S, "a"), user=db.USER, password=db.PASSWORD,
+                         dbname="postgres", autocommit=True) as c:
+        db.drop_db(S, "a", "wal_probe")
+        before = c.execute("SELECT pg_current_wal_lsn()").fetchone()[0]
+        db.ensure_db(S, "a", "wal_probe")
+        grew = c.execute("SELECT pg_current_wal_lsn() - %s::pg_lsn", (before,)).fetchone()[0]
+        db.drop_db(S, "a", "wal_probe")
+    assert grew < 1024 * 1024
+
+
+def test_a_server_without_strategy_gets_a_plain_create():
+    from compat import db
+    S = "doltgres.release"
+    db.drop_db(S, "b", "strategy_probe")
+    db.ensure_db(S, "b", "strategy_probe")
+    db.drop_db(S, "b", "strategy_probe")
+    assert db._FILE_COPY[(db.host(S, "b"), db.port(S, "b"))] is False

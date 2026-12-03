@@ -319,3 +319,20 @@ def test_dropped_cte_rows_are_proven_and_confirmed(tmp_path, monkeypatch):
     _, _, _, ok, why = confirm._once(S, lines, f.statements, [False] * len(lines), alone._index(lines), b,
                                      alone.run_alone)
     assert (ok, why) == (True, "")
+
+
+def test_insufficient_disk_on_the_product_is_infrastructure(monkeypatch):
+    import pytest
+    from compat import alone
+    from compat.corpus import Stmt
+    real = replay.execute
+
+    def full(conn, stmt, side, **kw):
+        r = real(conn, stmt, side, **kw)
+        if side == "b" and stmt.sql == "SELECT 1":
+            r.update(rows=None, sqlstate="XX000", error="Write to tablet t1 rejected. Node n has insufficient disk space")
+        return r
+
+    monkeypatch.setattr(replay, "execute", full)
+    with pytest.raises(alone.InfrastructureError):
+        alone.run_alone(S, [], Stmt("t", 1, "SELECT 1"), [])
