@@ -316,11 +316,39 @@ def test_scope_steps_come_from_the_report():
     assert p["page_version"] == 2
     assert p["scope_steps"] == [
         {"n": 2301, "title": "PostgreSQL 17 features", "detail": "Everything in the catalog we test against."},
-        {"n": 800, "title": "acmedb's part",
-         "detail": "The functions, operators, types and query syntax a query uses. PostgreSQL runs the rest itself."},
+        {"n": 800, "title": "in acmedb's scope",
+         "detail": "The features acmedb's documentation says it handles. The rest are out of scope, and the fine print lists them with the reason."},
         {"n": 300, "title": "features we could compare",
          "detail": "A query using the feature ran on acmedb, so there was an answer to check."},
         {"n": 278, "title": "give PostgreSQL's answer", "detail": "22 differ. Those are the red in the bars below."}]
+
+
+def example_of(p, key):
+    row = next(r for r in p["buckets"] if r["key"] == key)
+    return (row["example"] or {}).get("anchor")
+
+
+def test_each_outcome_row_shows_an_example_from_the_results():
+    p = page_for("acmedb.release")
+    # data: the review's top pick; outage and app: the highest-ranked confirmed
+    # finding; blocker: its only finding (LISTEN) didn't reproduce alone
+    assert [example_of(p, k) for k in ("data", "outage", "app", "blocker")] == ["aaaa000002", "aaaa000001", "aaaa000004", None]
+    ex = next(r for r in p["buckets"] if r["key"] == "data")["example"]
+    assert set(ex) == {"anchor", "what", "sql", "postgres_short", "product_short"}
+    assert (ex["postgres_short"], ex["product_short"]) == ("10", "11")
+
+
+def test_a_reviewed_top_pick_is_the_example_before_a_higher_ranked_finding():
+    def pick(report, buckets, confirm, review):
+        next(b for b in buckets if b["id"] == "aaaa000004")["type"] = "silent"
+        review["teaser"] = ["aaaa000004"]
+    assert example_of(page_for("acmedb.release", pick), "data") == "aaaa000004"
+
+
+def test_a_difference_from_the_setup_is_never_the_example():
+    def setup(report, buckets, confirm, review):
+        review["expected"] = {"aaaa000001": "the image runs without a ClickHouse server"}
+    assert example_of(page_for("acmedb.release", setup), "outage") is None
 
 
 def test_surface_rows_are_to_scale():

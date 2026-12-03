@@ -8,6 +8,13 @@
  "biggest": [],
  "buckets": [
   {
+   "example": {
+    "anchor": "zzzz000001",
+    "postgres_short": "1.5",
+    "product_short": "1",
+    "sql": "SELECT avg(x) FROM t",
+    "what": "Silent wrong answer"
+   },
    "issues": 1,
    "key": "data",
    "label": "Wrong data, silently",
@@ -22,6 +29,13 @@
    "tone": "bad"
   },
   {
+   "example": {
+    "anchor": "zzzz000002",
+    "postgres_short": "A",
+    "product_short": "error: boom",
+    "sql": "SELECT upper(1)",
+    "what": "Wrong error"
+   },
    "issues": 1,
    "key": "app",
    "label": "Errors your app sees",
@@ -36,6 +50,7 @@
    "tone": "warn"
   },
   {
+   "example": null,
    "issues": 0,
    "key": "blocker",
    "label": "SQL that won't run",
@@ -45,6 +60,7 @@
    "tone": "warn"
   },
   {
+   "example": null,
    "issues": 0,
    "key": "outage",
    "label": "Outages",
@@ -369,9 +385,9 @@
    "title": "PostgreSQL 17 features"
   },
   {
-   "detail": "The functions, operators, types and query syntax a query uses. PostgreSQL runs the rest itself.",
+   "detail": "The features zebradb's documentation says it handles. The rest are out of scope, and the fine print lists them with the reason.",
    "n": 800,
-   "title": "zebradb's part"
+   "title": "in zebradb's scope"
   },
   {
    "detail": "A query using the feature ran on zebradb, so there was an answer to check.",

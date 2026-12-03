@@ -249,7 +249,7 @@ func TestDataPagePanelsComeInOrder(t *testing.T) {
 	temper.Covers(t, "site.compatibility_published")
 	page := read(t, filepath.Join(buildReports(t), acmePage))
 	last := -1
-	for _, h := range []string{"The scope", "How acmedb sits in that surface", "What a difference means for your app", "Top findings", "All findings", "The fine print"} {
+	for _, h := range []string{"The scope", "Top findings", "How acmedb sits in that surface", "What a difference means for your app", "All findings", "The fine print"} {
 		i := strings.Index(page, ">"+h)
 		if i < 0 {
 			t.Fatalf("page lacks the panel %q", h)
@@ -268,6 +268,30 @@ func TestDataPagePanelsComeInOrder(t *testing.T) {
 		if !strings.Contains(page, want) {
 			t.Errorf("page lacks %q", want)
 		}
+	}
+}
+
+func TestEachDifferenceShowsAnExampleFromTheResults(t *testing.T) {
+	temper.Covers(t, "site.compatibility_published")
+	page := read(t, filepath.Join(buildReports(t), acmePage))
+	start, end := strings.Index(page, ">What a difference means for your app"), strings.Index(page, ">All findings")
+	if start < 0 || end < start {
+		t.Fatal("page lacks the difference panel or the findings table")
+	}
+	panel := page[start:end]
+	for _, want := range []string{
+		`<a href="#aaaa000002">Example</a>: Totals come out one too high.`, "<code>SELECT sum(x) FROM t</code>",
+		"PostgreSQL returns <code>10</code>", "acmedb returns <code>11</code>",
+		`<a href="#aaaa000001">Example</a>: Crash`, `<a href="#aaaa000004">Example</a>`} {
+		if !strings.Contains(panel, want) {
+			t.Errorf("difference panel lacks %q", want)
+		}
+	}
+	if n := strings.Count(panel, `class="example"`); n != 3 {
+		t.Errorf("difference panel shows %d examples, want 3: the row with no confirmed finding shows none", n)
+	}
+	if !strings.Contains(page, "<b>800</b><strong>in acmedb&#39;s scope</strong>") {
+		t.Error("scope step lacks its new title")
 	}
 }
 

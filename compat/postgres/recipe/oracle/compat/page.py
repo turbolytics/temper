@@ -145,8 +145,17 @@ def build_page(report: dict, buckets: list, confirm: dict, review: dict, inherit
                for g in sorted(groups, key=lambda g: -(g["match"] + g["differ"]))]
     by_key = {r["key"]: r for r in risks}
     most = max((r["issues"] for r in risks), default=0)
+    # Each row's example: the review's first top pick of that outcome, else its
+    # highest-ranked confirmed finding. A difference from the setup never is.
+    shown = [i for i in review.get("teaser") or [] if i in confirmed_ids] + [b["id"] for b in confirmed]
+    example = {}
+    for i in shown:
+        x = issues[i]
+        if not x["expected"]:
+            example.setdefault(x["outcome"], {"anchor": x["anchor"], "what": x["what"], "sql": _short(x["sql"]),
+                                              "postgres_short": x["postgres_short"], "product_short": x["product_short"]})
     bucket_rows = [{"key": key, "label": label, "meaning": meaning, "tone": tone, "issues": by_key[key]["issues"],
-                    "share": (by_key[key]["issues"] / most) if most else 0,
+                    "share": (by_key[key]["issues"] / most) if most else 0, "example": example.get(key),
                     "seen": [{"name": n, "issues": c["issues"]}
                              for n, c in zip(names.values(), by_key[key]["cells"]) if c["issues"]]}
                    for key, (label, meaning, tone) in risk.PLAIN.items()]
@@ -156,8 +165,9 @@ def build_page(report: dict, buckets: list, confirm: dict, review: dict, inherit
     scope_steps = [
         {"n": report["inventory_total"], "title": f"PostgreSQL {major} features",
          "detail": "Everything in the catalog we test against."},
-        {"n": report["coverage"]["claimed"], "title": f"{name}'s part",
-         "detail": "The functions, operators, types and query syntax a query uses. PostgreSQL runs the rest itself."},
+        {"n": report["coverage"]["claimed"], "title": f"in {name}'s scope",
+         "detail": f"The features {name}'s documentation says it handles. The rest are out of scope, "
+                   "and the fine print lists them with the reason."},
         {"n": report["coverage"]["tested"], "title": "features we could compare",
          "detail": f"A query using the feature ran on {name}, so there was an answer to check."},
         {"n": matching, "title": "give PostgreSQL's answer",

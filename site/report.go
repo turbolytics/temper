@@ -71,6 +71,14 @@ type pageData struct {
 			Name   string `json:"name"`
 			Issues int    `json:"issues"`
 		} `json:"seen"`
+		// Example is one finding of this kind, picked by the pipeline; nil when none is confirmed.
+		Example *struct {
+			Anchor        string `json:"anchor"`
+			What          string `json:"what"`
+			SQL           string `json:"sql"`
+			PostgresShort string `json:"postgres_short"`
+			ProductShort  string `json:"product_short"`
+		} `json:"example"`
 	} `json:"buckets"`
 	Risks []riskRow `json:"risks"`
 	// Causes and Tracker count the confirmed issues: by where they come from,

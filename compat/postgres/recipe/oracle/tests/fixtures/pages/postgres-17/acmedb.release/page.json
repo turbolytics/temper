@@ -40,6 +40,13 @@
  ],
  "buckets": [
   {
+   "example": {
+    "anchor": "aaaa000002",
+    "postgres_short": "10",
+    "product_short": "11",
+    "sql": "SELECT sum(x) FROM t",
+    "what": "Totals come out one too high."
+   },
    "issues": 1,
    "key": "data",
    "label": "Wrong data, silently",
@@ -54,6 +61,13 @@
    "tone": "bad"
   },
   {
+   "example": {
+    "anchor": "aaaa000004",
+    "postgres_short": "error: division by zero",
+    "product_short": "Infinity",
+    "sql": "SELECT 1/0",
+    "what": "Wrong error"
+   },
    "issues": 1,
    "key": "app",
    "label": "Errors your app sees",
@@ -68,6 +82,7 @@
    "tone": "warn"
   },
   {
+   "example": null,
    "issues": 0,
    "key": "blocker",
    "label": "SQL that won't run",
@@ -77,6 +92,13 @@
    "tone": "warn"
   },
   {
+   "example": {
+    "anchor": "aaaa000001",
+    "postgres_short": "1",
+    "product_short": "server closed the connection",
+    "sql": "SELECT boom()",
+    "what": "Crash"
+   },
    "issues": 1,
    "key": "outage",
    "label": "Outages",
@@ -544,9 +566,9 @@
    "title": "PostgreSQL 17 features"
   },
   {
-   "detail": "The functions, operators, types and query syntax a query uses. PostgreSQL runs the rest itself.",
+   "detail": "The features acmedb's documentation says it handles. The rest are out of scope, and the fine print lists them with the reason.",
    "n": 800,
-   "title": "acmedb's part"
+   "title": "in acmedb's scope"
   },
   {
    "detail": "A query using the feature ran on acmedb, so there was an answer to check.",
