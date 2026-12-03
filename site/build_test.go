@@ -765,7 +765,7 @@ func TestHomeLeadsWithResults(t *testing.T) {
 		t.Fatal(err)
 	}
 	home := read(t, filepath.Join(out, "index.html"))
-	for _, want := range []string{"before your customers do", "what works well and what breaks", "<h3>Compatibility tests</h3>", "<h3>Correctness tests</h3>", "<h3>Onboarding journey tests</h3>",
+	for _, want := range []string{"<h1>Break into new markets and ecosystems.</h1>", "not hunting down issues in your bug tracker", "before your customers do", "what works well and what breaks", "<h3>Compatibility tests</h3>", "<h3>Correctness tests</h3>", "<h3>Onboarding journey tests</h3>",
 		`data-ph="home-call" href="./contact/"`, `data-ph="home-findings" href="./findings/"`,
 		`href="https://github.com/ClickHouse/ClickHouse/issues/135840">ClickHouse/ClickHouse</a> <span class="status status-reported">reported</span>`,
 		`<span class="status status-fixed">fixed</span>`, "A stale read.", "Lost writes."} {

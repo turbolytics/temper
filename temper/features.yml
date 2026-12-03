@@ -63,7 +63,7 @@ features:
     description: Features compatibility tests on the home page, first among the three kinds of test. The home page says what a compatibility test checks, that every test reruns on each release, and links to a compatibility report, the Capabilities page and the Contact page. The Capabilities page says what a customer gets and that the report stays independent.
     requires: [unit]
   - id: site.home
-    description: The home page sells results, not the tool. It leads with what a visitor gets, names the same three kinds of test as the Capabilities page, shows the featured findings from findings.csv with their live status, offers a call, and never shows an install command or a declaration walkthrough.
+    description: The home page sells results, not the tool. It leads with the value to a vendor (breaking into new markets and ecosystems, with customers getting value from the tool and not hunting down issues) and what a visitor gets, names the same three kinds of test as the Capabilities page, shows the featured findings from findings.csv with their live status, offers a call, and never shows an install command or a declaration walkthrough.
     requires: [unit]
   - id: site.compatibility
     description: "Builds the Compatibility pages: the method behind Temper's compatibility matrices (at /compatibility/method/), led by what a report gives a technical leader, with the method in one paragraph, and the full PostgreSQL 17 feature inventory generated from compat/postgres with each member linked to its source. The test applications' names, versions and the weights rule come from compat/postgres/corpus/apps.json, which the pipeline writes. They name no system under test."
