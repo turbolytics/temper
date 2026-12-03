@@ -152,10 +152,13 @@ journeys/dbt/
     incremental.yml              dbt incremental-models tutorial (to mine)
     snapshots.yml                dbt snapshots / SCD2 tutorial (to mine)
   subjects/
-    reference.yml                PostgreSQL 17 (answer key)
+    postgres.local.yml           Docker PostgreSQL 17 (baseline / answer key)
+    postgres.remote.yml          a managed PostgreSQL (RDS, Cloud SQL)
     pg_duckdb.yml                force_execution on
     pg_clickhouse.yml            tutorial setup phase loads data into ClickHouse
     yugabyte.yml
+    motherduck.yml               a credentialed target
+    snowflake.yml                ... any engine x deployment, one file each
   recipe/
     runner/Dockerfile            dbt-core + adapter + the project at a pinned commit
     oracle/                      Python: run a journey K times, compare, write the ledger
@@ -200,6 +203,44 @@ phases:
   are stored, because our host, port and threads differ from the tutorial text.
 - A step with `answer_key` compares the named finished tables to PostgreSQL's.
 - A loader test fails if any step lacks `quote`, `source` or `read`.
+
+### Subjects: engine x deployment, self-describing
+
+A subject is an engine in a particular deployment, and the same engine can be
+several subjects. The id is a compound key, matching the repo's convention
+(`clickhouse.v26_11.single` vs `.replicated`, `pg_clickhouse.release` vs
+`.control`): `postgres.local`, `postgres.remote`, `snowflake`, `bigquery`. The
+`subjects/` directory is flat; the deployment lives in the id, never in a
+folder taxonomy.
+
+Each subject declares how to reach that deployment and how a clean run is
+isolated. Nothing else in the pipeline looks at these fields.
+
+```yaml
+# subjects/postgres.local.yml
+id: postgres.local
+adapter: dbt-postgres
+connect: {via: compose, service: reference}
+fresh: {new_database: true}
+
+# subjects/snowflake.yml
+id: snowflake
+adapter: dbt-snowflake
+connect: {via: env, secret: snowflake-creds}   # git-ignored, mode 600, never logged
+fresh: {new_schema: true}
+teardown: {drop_schema: true}
+```
+
+- `connect.via: compose` brings up a service in `compose.yml`; `via: env`
+  injects credentials from a git-ignored secret, reusing the MotherDuck token
+  pattern already in this repo (never committed, redacted from logs).
+- `fresh`/`teardown` say how a clean run is isolated: a new container, or a new
+  schema or dataset dropped afterward. The runner reads them; the oracle, the
+  verdict and the report do not. A subject is a subject.
+- The report column is the subject's human label ("Local PostgreSQL", "Remote
+  PostgreSQL", "Snowflake"). So "the same five journeys on local Postgres vs a
+  managed Postgres vs a warehouse" is an ordinary set of columns, and a
+  difference between them is itself a finding.
 
 ### Step outcomes
 
@@ -293,8 +334,19 @@ to `site/journeys/<product>/`. The site reads only `page.json`.
 | 4 | Incremental models | dbt official incremental-models docs | to mine |
 | 5 | Snapshots (SCD type 2) | dbt official snapshots docs | to mine |
 
-All five run across PostgreSQL 17 (answer key), pg_duckdb, pg_clickhouse and
-YugabyteDB: 5 journeys x 4 products = 20 cells, each run K times.
+The subject column set is open. The validated start is PostgreSQL 17 (answer
+key), pg_duckdb, pg_clickhouse and YugabyteDB. Any engine x deployment is one
+more subject file: a managed PostgreSQL, MotherDuck, Snowflake, BigQuery,
+Redshift, Databricks. Credentialed subjects run fewer repeats (K = 1-2) because
+each run costs money, and "fresh state" is a new schema or dataset, not a new
+container. With the four validated subjects, 5 journeys x 4 = 20 cells, each
+run K times.
+
+A note on the answer key as subjects widen: PostgreSQL cannot be a row-level
+answer key across SQL dialects. For a non-PostgreSQL warehouse the primary
+verdict is step success plus the project's own dbt tests passing (jaffle_shop
+and Elementary ship their own). Row comparison stays as a secondary,
+cross-warehouse differential where the dialect allows it.
 
 ## Rollout
 
