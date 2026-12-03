@@ -385,6 +385,10 @@
     "state": "open",
     "others_comments": 0
   },
+  "https://github.com/yugabyte/yugabyte-db/issues/40123": {
+    "state": "open",
+    "others_comments": 0
+  },
   "https://github.com/zarr-developers/zarr-python/issues/4645": {
     "state": "open",
     "linked_prs": [
