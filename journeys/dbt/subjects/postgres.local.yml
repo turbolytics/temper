@@ -1,0 +1,7 @@
+id: postgres.local
+label: Local PostgreSQL
+# PostgreSQL 17.12, the baseline and the Postgres-compatible report's answer key.
+adapter: dbt-postgres          # pins dbt-core 1.x: dbt 2 refuses this adapter
+image: postgres:17.12@sha256:87c8b42f423b45d5247e6aa8fdb2e7762fec164c68a50fe3eb07e7bfcaf4dbcf
+connect: {via: compose, service: postgres_local}
+fresh: {new_database: true}

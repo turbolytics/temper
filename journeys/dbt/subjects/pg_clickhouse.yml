@@ -1,0 +1,9 @@
+id: pg_clickhouse
+label: pg_clickhouse
+# pg_clickhouse 0.11.1 on PostgreSQL 17.11, with ClickHouse 26.10.2.103 behind
+# foreign tables. The journey's setup phase loads data into ClickHouse.
+adapter: dbt-postgres
+image: ghcr.io/clickhouse/pg_clickhouse:17-0.11.1@sha256:e49e736ecb3bb6a09b3d5733c5d17a7c5c650c1c558798223dafee220ec30691
+clickhouse_image: clickhouse/clickhouse-server:26.10.2.103@sha256:b2bfa4d8399ee9973868cc5c1754cb506a6f4b86fbddc41010cc090beb55c85e
+connect: {via: compose, service: pg_clickhouse}
+fresh: {new_database: true}

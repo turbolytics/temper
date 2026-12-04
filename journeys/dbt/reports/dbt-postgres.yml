@@ -1,0 +1,11 @@
+id: dbt-postgres
+title: dbt onboarding on Postgres-compatible databases
+# Every subject speaks PostgreSQL's dialect, so PostgreSQL is the row-level
+# answer key. The claim: is this a faithful drop-in for Postgres under a real
+# dbt project?
+answer_key: postgres.local
+subjects:
+  - postgres.local
+  - pg_duckdb
+  - pg_clickhouse
+  - yugabyte
