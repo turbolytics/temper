@@ -80,6 +80,8 @@ def _one_run(journey, subject, reference, io) -> RunResult:
     outputs = {}
     if jr.ending.startswith("completed") and hasattr(io, "compare_outputs"):
         outputs = io.compare_outputs(subject)
+    if hasattr(io, "end_run"):
+        io.end_run(subject)
     return RunResult(
         step_outcomes=jr.steps, ending=jr.ending, crash_count=crash_count, evidence=evidence,
         outputs=outputs,

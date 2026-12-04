@@ -1,0 +1,12 @@
+id: dbt-motherduck
+title: dbt onboarding on MotherDuck
+# Same engine on both sides: local DuckDB, pinned to MotherDuck's version, is the
+# row-level answer key for MotherDuck through dbt-duckdb.
+answer_key: duckdb.local
+subjects:
+  - duckdb.local
+  - motherduck
+journeys:
+  - first-project
+  - incremental
+  - snapshots

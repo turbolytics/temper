@@ -71,11 +71,13 @@ def main(argv, io=None) -> int:
 
     ledger_dir = os.path.join(args.out, "ledger", f"{journey.id}.{subject.id}")
     os.makedirs(ledger_dir, exist_ok=True)
-    secret = subject.connect.get("secret_value")
+    # Never write a credential into the ledger: redact a subject's secret value,
+    # and the value of the environment variable it reads its token from.
+    secrets = [subject.connect.get("secret_value"), os.environ.get(subject.connect.get("secret_env", ""), "")]
     write_ledger(
         cell,
         os.path.join(ledger_dir, "runs.jsonl"),
-        redact=[secret] if secret else None,
+        redact=[x for x in secrets if x] or None,
     )
     if hasattr(io, "teardown"):
         io.teardown()

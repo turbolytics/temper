@@ -135,3 +135,15 @@ def test_secret_not_in_ledger(tmp_path):
     write_ledger(cell, path, redact=[secret])
     text = open(path).read()
     assert secret not in text
+
+
+def test_end_run_called_after_every_run():
+    class EndIO(FakeIO):
+        ended = 0
+
+        def end_run(self, subj):
+            self.ended += 1
+
+    io = EndIO([StepExec(exit_code=0)])
+    run_cell(journey([step(["dbt", "seed"])]), subject(), REF, k=3, io=io)
+    assert io.ended == 3

@@ -55,3 +55,47 @@ def test_dbt_cmd_targets_the_project_profile():
     assert cmd[:2] == ["dbt", "run"]
     assert "--profiles-dir" in cmd and "/p" in cmd
     assert "--project-dir" in cmd and "/j" in cmd
+
+
+def test_canonical_key_names_a_model_independent_of_its_run_schema():
+    from journeys.runner_io import canonical_key
+
+    assert canonical_key("j_ab12.customers", "j_ab12") == "public.customers"
+    assert canonical_key("j_ab12_elementary.dbt_models", "j_ab12") == "public_elementary.dbt_models"
+    assert canonical_key("public.customers", "public") == "public.customers"
+    assert canonical_key("other.t", "j_ab12") == "other.t"
+
+
+def test_duckdb_profile_for_a_local_file_and_for_motherduck():
+    import yaml
+    from journeys.runner_io import profile_yaml
+
+    local = yaml.safe_load(profile_yaml("jaffle_shop", "dbt-duckdb", path="/work/j_1.duckdb", schema="j_1", threads=4))
+    out = local["jaffle_shop"]["outputs"]["subject"]
+    assert (out["type"], out["path"], out["schema"], out["threads"]) == ("duckdb", "/work/j_1.duckdb", "j_1", 4)
+    md = yaml.safe_load(profile_yaml("jaffle_shop", "dbt-duckdb", path="md:pg_test1", schema="j_2", threads=4))
+    assert md["jaffle_shop"]["outputs"]["subject"]["path"] == "md:pg_test1"
+    assert "token" not in profile_yaml("p", "dbt-duckdb", path="md:pg_test1", schema="s", threads=1)
+
+
+def test_postgres_profile_is_unchanged():
+    import yaml
+    from journeys.runner_io import profile_yaml
+
+    pg = yaml.safe_load(profile_yaml("jaffle_shop", "dbt-postgres", host="h", port=5433, user="u",
+                                     password="", dbname="d", schema="public", threads=4))
+    out = pg["jaffle_shop"]["outputs"]["subject"]
+    assert (out["type"], out["host"], out["port"], out["dbname"]) == ("postgres", "h", 5433, "d")
+
+
+def test_duckdb_types_map_to_the_comparison_types():
+    from journeys.runner_io import duck_type
+
+    assert duck_type("DECIMAL(16,2)") == "numeric"
+    assert duck_type("DOUBLE") == "double precision"
+    assert duck_type("INTEGER") == "int"
+    assert duck_type("BIGINT") == "bigint"
+    assert duck_type("VARCHAR") == "text"
+    assert duck_type("TIMESTAMP") == "timestamp"
+    assert duck_type("TIMESTAMP WITH TIME ZONE") == "timestamptz"
+    assert duck_type("DATE") == "date"
