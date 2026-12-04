@@ -442,6 +442,11 @@ class LocalRunnerIO:
     def _drop_schemas(self, subj, run: str) -> None:
         loc = self._loc(subj, run)
         if not loc["shared"]:
+            # A database per run on a hosted service (teardown: drop_database) must not
+            # outlive the run. Local services are discarded with their container.
+            if loc["kind"] == "pg" and (subj.teardown or {}).get("drop_database"):
+                with _conn(loc["cp"], loc["cp"]["maintdb"]) as c:
+                    c.execute(f'DROP DATABASE "{run}"')
             return
         if loc["kind"] == "duck":
             con = self._duck(loc)

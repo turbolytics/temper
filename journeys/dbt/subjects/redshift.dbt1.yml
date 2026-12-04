@@ -4,8 +4,9 @@ label: Redshift · dbt v1 (1.12.8)
 # path dbt's Redshift quickstart takes. The answer key of the dbt-redshift report.
 # The host is read from REDSHIFT_HOST (it carries an AWS account id, so it stays
 # out of the repository) and the password from REDSHIFT_PASSWORD via dbt's
-# env_var(); neither is written to a profile, log or ledger. Only database
-# temper_dbt; a fresh schema per run, dropped when the run ends.
+# env_var(); neither is written to a profile, log or ledger. Each run gets its
+# own database (projects like jaffle-shop write to a fixed schema), dropped when
+# the run ends; temper_dbt is the database the runner connects to.
 adapter: dbt-redshift
 connect:
   via: hosted
@@ -13,8 +14,7 @@ connect:
   port: 5439
   user: admin
   dbname: temper_dbt
-  shared: true
   secret_env: REDSHIFT_PASSWORD
   sslmode: require
-fresh: {new_schema: true}
-teardown: {drop_schema: true}
+fresh: {new_database: true}
+teardown: {drop_database: true}

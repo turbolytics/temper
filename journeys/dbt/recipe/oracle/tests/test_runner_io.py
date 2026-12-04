@@ -235,7 +235,7 @@ def test_teardown_sql_avoids_functions_redshift_lacks():
     import inspect
     from journeys.runner_io import LocalRunnerIO
     src = inspect.getsource(LocalRunnerIO._drop_schemas)
-    pg_part = src[src.index("with _conn("):]
+    pg_part = src[src.rindex("with _conn("):]  # the Postgres-protocol query (Redshift), not DuckDB's
     assert "starts_with(schema_name" not in pg_part  # Redshift has no starts_with(); left() works on both
     assert "left(schema_name" in pg_part
 
@@ -285,3 +285,26 @@ def test_every_run_starts_from_a_pristine_copy_of_the_project(tmp_path):
     assert io.project_dir != first
     assert "edited" not in open(os.path.join(io.project_dir, "dbt_project.yml")).read()
     assert "edited" not in (src / "dbt_project.yml").read_text()
+
+
+def test_a_hosted_database_per_run_is_dropped_after_the_run_and_the_cell(monkeypatch, tmp_path):
+    """A project that writes to a fixed schema (jaffle-shop's raw) needs its own database
+    per run; on a hosted service that database must not outlive the run."""
+    import contextlib
+    from journeys import runner_io
+    from journeys.runner_io import LocalRunnerIO
+    from journeys.subjects import Subject
+    sql = []
+
+    class Conn:
+        def execute(self, q, *a):
+            sql.append(q)
+
+    monkeypatch.setattr(runner_io, "_conn", lambda cp, db: contextlib.nullcontext(Conn()))
+    rs = Subject(id="rs", adapter="dbt-redshift", label="rs", teardown={"drop_database": True},
+                 connect={"via": "hosted", "host": "h", "port": 5439, "user": "admin", "dbname": "temper_dbt"})
+    io = LocalRunnerIO(rs, rs, project_dir=str(tmp_path), profiles_dir=str(tmp_path), log_dir=str(tmp_path))
+    io._db, io._ref_db = "j_1", "ref_1"
+    io.end_run(rs)
+    io.teardown()
+    assert sql == ['DROP DATABASE "j_1"', 'DROP DATABASE "ref_1"']
