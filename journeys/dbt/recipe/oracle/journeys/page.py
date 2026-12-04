@@ -69,23 +69,23 @@ def _cell_view(cell, comparable=(), is_control=False) -> dict:
         label, headline, sub = "not run", "not run", ""
     elif aggregate == "stopped":
         k = dist["stopped"]
-        label, headline, sub = f"stopped {k}/{total}", "stopped", f"{k} of {total} runs"
+        label, headline, sub = f"stopped {k}/{total}", "stopped", _keep(f"{k} of {total} runs")
     elif aggregate == "wrong result" and differences:
         k = dist["wrong result"]
         label = f"completed · {len(differences)} of {len(comparable)} models differ"
-        headline, sub = "differs", f"{len(differences)} of {len(comparable)} models"
+        headline, sub = "differs", _keep(f"{len(differences)} of {len(comparable)} models")
         if k < total:
             label += f" ({k}/{total} runs)"
-            sub += f" · {k} of {total} runs"
+            sub += " " + _keep(f"({k} of {total} runs)")
     elif aggregate == "wrong result":
         k = dist["wrong result"]
-        label, headline, sub = f"wrong result {k}/{total}", "wrong result", f"{k} of {total} runs"
+        label, headline, sub = f"wrong result {k}/{total}", "wrong result", _keep(f"{k} of {total} runs")
     elif is_control:
         label = f"control · {_n(len(comparable), 'model')}" if comparable else "control"
-        headline, sub = "control", _n(len(comparable), "model") if comparable else ""
+        headline, sub = "control", _keep(_n(len(comparable), "model")) if comparable else ""
     elif type_flags:
         label = f"completed · same values · types differ ({len(type_flags)} of {len(comparable)})"
-        headline, sub = "same values", f"types differ · {len(type_flags)} of {len(comparable)}"
+        headline, sub = "same values", _keep("types differ") + " " + _keep(f"({len(type_flags)} of {len(comparable)})")
     else:
         label = "completed · same output" if comparable else "completed"
         headline, sub = ("same output", "") if comparable else ("completed", "")
@@ -124,6 +124,11 @@ def _cell_view(cell, comparable=(), is_control=False) -> dict:
             for r in cell.runs
         ],
     }
+
+
+def _keep(phrase: str) -> str:
+    """Hold a phrase together (no-break spaces), so a narrow cell wraps only between phrases."""
+    return phrase.replace(" ", "\u00a0")
 
 
 def _n(n: int, word: str) -> str:

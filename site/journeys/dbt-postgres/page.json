@@ -959,7 +959,7 @@
           ]
         }
       ],
-      "sub": "8 models",
+      "sub": "8\u00a0models",
       "subject": "postgres.local",
       "tone": "pass",
       "total_runs": 5,
@@ -1792,7 +1792,7 @@
           ]
         }
       ],
-      "sub": "5 of 5 runs",
+      "sub": "5\u00a0of\u00a05\u00a0runs",
       "subject": "yugabyte",
       "tone": "fail",
       "total_runs": 5,
@@ -2418,7 +2418,7 @@
           ]
         }
       ],
-      "sub": "19 models",
+      "sub": "19\u00a0models",
       "subject": "postgres.local",
       "tone": "pass",
       "total_runs": 5,
@@ -3818,7 +3818,7 @@
           ]
         }
       ],
-      "sub": "5 of 5 runs",
+      "sub": "5\u00a0of\u00a05\u00a0runs",
       "subject": "yugabyte",
       "tone": "fail",
       "total_runs": 5,
@@ -4959,7 +4959,7 @@
           ]
         }
       ],
-      "sub": "29 models",
+      "sub": "29\u00a0models",
       "subject": "postgres.local",
       "tone": "pass",
       "total_runs": 5,
@@ -7408,7 +7408,7 @@
           ]
         }
       ],
-      "sub": "5 of 5 runs",
+      "sub": "5\u00a0of\u00a05\u00a0runs",
       "subject": "yugabyte",
       "tone": "fail",
       "total_runs": 5,
@@ -7659,7 +7659,7 @@
           ]
         }
       ],
-      "sub": "4 models",
+      "sub": "4\u00a0models",
       "subject": "postgres.local",
       "tone": "pass",
       "total_runs": 5,
@@ -8643,7 +8643,7 @@
           ]
         }
       ],
-      "sub": "4 models",
+      "sub": "4\u00a0models",
       "subject": "postgres.local",
       "tone": "pass",
       "total_runs": 5,
@@ -9700,7 +9700,7 @@
               ]
             }
           ],
-          "sub": "8 models",
+          "sub": "8\u00a0models",
           "subject": "postgres.local",
           "tone": "pass",
           "total_runs": 5,
@@ -10533,7 +10533,7 @@
               ]
             }
           ],
-          "sub": "5 of 5 runs",
+          "sub": "5\u00a0of\u00a05\u00a0runs",
           "subject": "yugabyte",
           "tone": "fail",
           "total_runs": 5,
@@ -11166,7 +11166,7 @@
               ]
             }
           ],
-          "sub": "19 models",
+          "sub": "19\u00a0models",
           "subject": "postgres.local",
           "tone": "pass",
           "total_runs": 5,
@@ -12566,7 +12566,7 @@
               ]
             }
           ],
-          "sub": "5 of 5 runs",
+          "sub": "5\u00a0of\u00a05\u00a0runs",
           "subject": "yugabyte",
           "tone": "fail",
           "total_runs": 5,
@@ -13714,7 +13714,7 @@
               ]
             }
           ],
-          "sub": "29 models",
+          "sub": "29\u00a0models",
           "subject": "postgres.local",
           "tone": "pass",
           "total_runs": 5,
@@ -16163,7 +16163,7 @@
               ]
             }
           ],
-          "sub": "5 of 5 runs",
+          "sub": "5\u00a0of\u00a05\u00a0runs",
           "subject": "yugabyte",
           "tone": "fail",
           "total_runs": 5,
@@ -16421,7 +16421,7 @@
               ]
             }
           ],
-          "sub": "4 models",
+          "sub": "4\u00a0models",
           "subject": "postgres.local",
           "tone": "pass",
           "total_runs": 5,
@@ -17412,7 +17412,7 @@
               ]
             }
           ],
-          "sub": "4 models",
+          "sub": "4\u00a0models",
           "subject": "postgres.local",
           "tone": "pass",
           "total_runs": 5,

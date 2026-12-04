@@ -56,8 +56,8 @@ func TestJourneysMatrixRendersDistribution(t *testing.T) {
 	page := read(t, filepath.Join(buildJourneys(t, journeysGolden), journeysReportPage))
 	// YugabyteDB stopped 4 of 5 observability runs; pg_duckdb had a wrong result.
 	for _, want := range []string{
-		`<span class="cell-head">stopped</span><span class="cell-sub">4 of 5 runs</span>`,
-		`<span class="cell-head">differs</span><span class="cell-sub">1 of 4 models</span>`,
+		`<span class="cell-head">stopped</span><span class="cell-sub">` + "4\u00a0of\u00a05\u00a0runs</span>",
+		`<span class="cell-head">differs</span><span class="cell-sub">` + "1\u00a0of\u00a04\u00a0models</span>",
 	} {
 		if !strings.Contains(page, want) {
 			t.Errorf("the matrix is missing %s", want)
@@ -169,8 +169,8 @@ func TestJourneysShowTheGeneratedOutputComparison(t *testing.T) {
 	temper.Covers(t, "site.journeys_published")
 	page := read(t, filepath.Join(buildJourneys(t, journeysGolden), journeysReportPage))
 	for _, want := range []string{
-		`<span class="cell-head">control</span><span class="cell-sub">4 models</span>`, // the answer key's own cell
-		`<span class="cell-head">same output</span>`,                                   // a subject whose tables match
+		`<span class="cell-head">control</span><span class="cell-sub">` + "4\u00a0models</span>", // the answer key's own cell
+		`<span class="cell-head">same output</span>`,                                             // a subject whose tables match
 		"Outputs compared with Local PostgreSQL: 4 models.",
 	} {
 		if !strings.Contains(page, want) {

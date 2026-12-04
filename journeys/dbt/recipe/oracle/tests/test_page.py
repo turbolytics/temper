@@ -486,8 +486,8 @@ def test_each_cell_has_a_short_headline_and_a_subline():
         ("j", "yugabyte"): tcell("j", "yugabyte", {"a": (True, []), "b": (True, ["x: double precision vs int"])}),
     }
     page = build_page(report([PG, "yugabyte"]), [jny("j")], SUBJECTS, cells, review={})
-    assert _face(_cell(page, PG)) == ("control", "2 models")
-    assert _face(_cell(page, "yugabyte")) == ("same values", "types differ · 1 of 2")
+    assert _face(_cell(page, PG)) == ("control", "2\u00a0models")
+    assert _face(_cell(page, "yugabyte")) == ("same values", "types\u00a0differ (1\u00a0of\u00a02)")
 
 
 def test_headlines_for_same_output_differ_and_stopped():
@@ -496,10 +496,10 @@ def test_headlines_for_same_output_differ_and_stopped():
     differ = {("j", PG): ocell("j", PG, CONTROL),
               ("j", "yugabyte"): ocell("j", "yugabyte", [{"a": True, "b": False}] * 2 + [{"a": True, "b": True}] * 3)}
     assert _face(_cell(build_page(report([PG, "yugabyte"]), [jny("j")], SUBJECTS, differ, review={}), "yugabyte")) == \
-        ("differs", "1 of 2 models · 2 of 5 runs")
+        ("differs", "1\u00a0of\u00a02\u00a0models (2\u00a0of\u00a05\u00a0runs)")
     stopped = {("j", PG): cell("j", PG, COMPLETED), ("j", "yugabyte"): cell("j", "yugabyte", ["stopped at step 1"] * 4 + ["completed"])}
     assert _face(_cell(build_page(report([PG, "yugabyte"]), [jny("j")], SUBJECTS, stopped, review={}), "yugabyte")) == \
-        ("stopped", "4 of 5 runs")
+        ("stopped", "4\u00a0of\u00a05\u00a0runs")
 
 
 def test_cells_with_no_result_or_not_run_have_headlines_too():
@@ -537,3 +537,11 @@ def test_the_summary_says_where_a_journey_stopped():
 def test_a_plain_pass_is_not_in_the_summary():
     cells = {("j", PG): ocell("j", PG, CONTROL), ("j", "yugabyte"): ocell("j", "yugabyte", CONTROL)}
     assert build_page(report([PG, "yugabyte"]), [jny("j")], SUBJECTS, cells, review={})["synopsis"] == []
+
+
+def test_a_cell_subline_breaks_only_between_phrases():
+    """Each phrase holds together, so a narrow cell wraps between phrases, never inside one."""
+    cells = {("j", PG): ocell("j", PG, CONTROL),
+             ("j", "yugabyte"): tcell("j", "yugabyte", {"a": (True, ["x: double precision vs int"]), "b": (True, [])})}
+    sub = _cell(build_page(report([PG, "yugabyte"]), [jny("j")], SUBJECTS, cells, review={}), "yugabyte")["sub"]
+    assert sub.split(" ") == ["types\u00a0differ", "(1\u00a0of\u00a02)"]
