@@ -151,6 +151,7 @@
         "passed": 5
       },
       "journey": "first-project",
+      "label": "completed",
       "runs": [
         {
           "crash_count": 0,
@@ -209,6 +210,7 @@
         }
       ],
       "subject": "postgres.local",
+      "tone": "pass",
       "total_runs": 5
     },
     {
@@ -218,6 +220,7 @@
         "passed": 5
       },
       "journey": "first-project",
+      "label": "completed",
       "runs": [
         {
           "crash_count": 0,
@@ -276,6 +279,7 @@
         }
       ],
       "subject": "pg_duckdb",
+      "tone": "pass",
       "total_runs": 5
     },
     {
@@ -285,6 +289,7 @@
         "passed": 5
       },
       "journey": "first-project",
+      "label": "completed",
       "runs": [
         {
           "crash_count": 0,
@@ -343,6 +348,7 @@
         }
       ],
       "subject": "pg_clickhouse",
+      "tone": "pass",
       "total_runs": 5
     },
     {
@@ -352,6 +358,7 @@
         "passed": 5
       },
       "journey": "first-project",
+      "label": "completed",
       "runs": [
         {
           "crash_count": 0,
@@ -410,6 +417,7 @@
         }
       ],
       "subject": "yugabyte",
+      "tone": "pass",
       "total_runs": 5
     },
     {
@@ -419,6 +427,7 @@
         "passed": 5
       },
       "journey": "observability",
+      "label": "completed",
       "runs": [
         {
           "crash_count": 0,
@@ -477,6 +486,7 @@
         }
       ],
       "subject": "postgres.local",
+      "tone": "pass",
       "total_runs": 5
     },
     {
@@ -486,6 +496,7 @@
         "wrong result": 5
       },
       "journey": "observability",
+      "label": "wrong result 5/5",
       "runs": [
         {
           "crash_count": 0,
@@ -544,6 +555,7 @@
         }
       ],
       "subject": "pg_duckdb",
+      "tone": "warn",
       "total_runs": 5
     },
     {
@@ -553,6 +565,7 @@
         "passed": 5
       },
       "journey": "observability",
+      "label": "completed",
       "runs": [
         {
           "crash_count": 0,
@@ -611,6 +624,7 @@
         }
       ],
       "subject": "pg_clickhouse",
+      "tone": "pass",
       "total_runs": 5
     },
     {
@@ -626,6 +640,7 @@
         "stopped": 4
       },
       "journey": "observability",
+      "label": "stopped 4/5",
       "runs": [
         {
           "crash_count": 10,
@@ -684,6 +699,7 @@
         }
       ],
       "subject": "yugabyte",
+      "tone": "fail",
       "total_runs": 5
     }
   ],
@@ -691,6 +707,580 @@
   "page_version": "journeys-1",
   "report_id": "dbt-postgres",
   "review": "Two dbt onboarding journeys, run with real dbt 1.12.8 against four Postgres-compatible databases and PostgreSQL 17 as the answer key.",
+  "rows": [
+    {
+      "cells": [
+        {
+          "aggregate": "passed",
+          "crash_counts": [],
+          "distribution": {
+            "passed": 5
+          },
+          "journey": "first-project",
+          "label": "completed",
+          "runs": [
+            {
+              "crash_count": 0,
+              "ending": "completed",
+              "evidence": {},
+              "step_outcomes": [
+                "passed",
+                "passed",
+                "passed",
+                "passed"
+              ]
+            },
+            {
+              "crash_count": 0,
+              "ending": "completed",
+              "evidence": {},
+              "step_outcomes": [
+                "passed",
+                "passed",
+                "passed",
+                "passed"
+              ]
+            },
+            {
+              "crash_count": 0,
+              "ending": "completed",
+              "evidence": {},
+              "step_outcomes": [
+                "passed",
+                "passed",
+                "passed",
+                "passed"
+              ]
+            },
+            {
+              "crash_count": 0,
+              "ending": "completed",
+              "evidence": {},
+              "step_outcomes": [
+                "passed",
+                "passed",
+                "passed",
+                "passed"
+              ]
+            },
+            {
+              "crash_count": 0,
+              "ending": "completed",
+              "evidence": {},
+              "step_outcomes": [
+                "passed",
+                "passed",
+                "passed",
+                "passed"
+              ]
+            }
+          ],
+          "subject": "postgres.local",
+          "tone": "pass",
+          "total_runs": 5
+        },
+        {
+          "aggregate": "passed",
+          "crash_counts": [],
+          "distribution": {
+            "passed": 5
+          },
+          "journey": "first-project",
+          "label": "completed",
+          "runs": [
+            {
+              "crash_count": 0,
+              "ending": "completed",
+              "evidence": {},
+              "step_outcomes": [
+                "passed",
+                "passed",
+                "passed",
+                "passed"
+              ]
+            },
+            {
+              "crash_count": 0,
+              "ending": "completed",
+              "evidence": {},
+              "step_outcomes": [
+                "passed",
+                "passed",
+                "passed",
+                "passed"
+              ]
+            },
+            {
+              "crash_count": 0,
+              "ending": "completed",
+              "evidence": {},
+              "step_outcomes": [
+                "passed",
+                "passed",
+                "passed",
+                "passed"
+              ]
+            },
+            {
+              "crash_count": 0,
+              "ending": "completed",
+              "evidence": {},
+              "step_outcomes": [
+                "passed",
+                "passed",
+                "passed",
+                "passed"
+              ]
+            },
+            {
+              "crash_count": 0,
+              "ending": "completed",
+              "evidence": {},
+              "step_outcomes": [
+                "passed",
+                "passed",
+                "passed",
+                "passed"
+              ]
+            }
+          ],
+          "subject": "pg_duckdb",
+          "tone": "pass",
+          "total_runs": 5
+        },
+        {
+          "aggregate": "passed",
+          "crash_counts": [],
+          "distribution": {
+            "passed": 5
+          },
+          "journey": "first-project",
+          "label": "completed",
+          "runs": [
+            {
+              "crash_count": 0,
+              "ending": "completed",
+              "evidence": {},
+              "step_outcomes": [
+                "passed",
+                "passed",
+                "passed",
+                "passed"
+              ]
+            },
+            {
+              "crash_count": 0,
+              "ending": "completed",
+              "evidence": {},
+              "step_outcomes": [
+                "passed",
+                "passed",
+                "passed",
+                "passed"
+              ]
+            },
+            {
+              "crash_count": 0,
+              "ending": "completed",
+              "evidence": {},
+              "step_outcomes": [
+                "passed",
+                "passed",
+                "passed",
+                "passed"
+              ]
+            },
+            {
+              "crash_count": 0,
+              "ending": "completed",
+              "evidence": {},
+              "step_outcomes": [
+                "passed",
+                "passed",
+                "passed",
+                "passed"
+              ]
+            },
+            {
+              "crash_count": 0,
+              "ending": "completed",
+              "evidence": {},
+              "step_outcomes": [
+                "passed",
+                "passed",
+                "passed",
+                "passed"
+              ]
+            }
+          ],
+          "subject": "pg_clickhouse",
+          "tone": "pass",
+          "total_runs": 5
+        },
+        {
+          "aggregate": "passed",
+          "crash_counts": [],
+          "distribution": {
+            "passed": 5
+          },
+          "journey": "first-project",
+          "label": "completed",
+          "runs": [
+            {
+              "crash_count": 0,
+              "ending": "completed",
+              "evidence": {},
+              "step_outcomes": [
+                "passed",
+                "passed",
+                "passed",
+                "passed"
+              ]
+            },
+            {
+              "crash_count": 0,
+              "ending": "completed",
+              "evidence": {},
+              "step_outcomes": [
+                "passed",
+                "passed",
+                "passed",
+                "passed"
+              ]
+            },
+            {
+              "crash_count": 0,
+              "ending": "completed",
+              "evidence": {},
+              "step_outcomes": [
+                "passed",
+                "passed",
+                "passed",
+                "passed"
+              ]
+            },
+            {
+              "crash_count": 0,
+              "ending": "completed",
+              "evidence": {},
+              "step_outcomes": [
+                "passed",
+                "passed",
+                "passed",
+                "passed"
+              ]
+            },
+            {
+              "crash_count": 0,
+              "ending": "completed",
+              "evidence": {},
+              "step_outcomes": [
+                "passed",
+                "passed",
+                "passed",
+                "passed"
+              ]
+            }
+          ],
+          "subject": "yugabyte",
+          "tone": "pass",
+          "total_runs": 5
+        }
+      ],
+      "id": "first-project",
+      "invalid": false,
+      "name": "A first dbt project"
+    },
+    {
+      "cells": [
+        {
+          "aggregate": "passed",
+          "crash_counts": [],
+          "distribution": {
+            "passed": 5
+          },
+          "journey": "observability",
+          "label": "completed",
+          "runs": [
+            {
+              "crash_count": 0,
+              "ending": "completed",
+              "evidence": {},
+              "step_outcomes": [
+                "passed",
+                "passed",
+                "passed",
+                "passed"
+              ]
+            },
+            {
+              "crash_count": 0,
+              "ending": "completed",
+              "evidence": {},
+              "step_outcomes": [
+                "passed",
+                "passed",
+                "passed",
+                "passed"
+              ]
+            },
+            {
+              "crash_count": 0,
+              "ending": "completed",
+              "evidence": {},
+              "step_outcomes": [
+                "passed",
+                "passed",
+                "passed",
+                "passed"
+              ]
+            },
+            {
+              "crash_count": 0,
+              "ending": "completed",
+              "evidence": {},
+              "step_outcomes": [
+                "passed",
+                "passed",
+                "passed",
+                "passed"
+              ]
+            },
+            {
+              "crash_count": 0,
+              "ending": "completed",
+              "evidence": {},
+              "step_outcomes": [
+                "passed",
+                "passed",
+                "passed",
+                "passed"
+              ]
+            }
+          ],
+          "subject": "postgres.local",
+          "tone": "pass",
+          "total_runs": 5
+        },
+        {
+          "aggregate": "wrong result",
+          "crash_counts": [],
+          "distribution": {
+            "wrong result": 5
+          },
+          "journey": "observability",
+          "label": "wrong result 5/5",
+          "runs": [
+            {
+              "crash_count": 0,
+              "ending": "completed with wrong results",
+              "evidence": {},
+              "step_outcomes": [
+                "passed",
+                "passed",
+                "wrong result",
+                "passed"
+              ]
+            },
+            {
+              "crash_count": 0,
+              "ending": "completed with wrong results",
+              "evidence": {},
+              "step_outcomes": [
+                "passed",
+                "passed",
+                "wrong result",
+                "passed"
+              ]
+            },
+            {
+              "crash_count": 0,
+              "ending": "completed with wrong results",
+              "evidence": {},
+              "step_outcomes": [
+                "passed",
+                "passed",
+                "wrong result",
+                "passed"
+              ]
+            },
+            {
+              "crash_count": 0,
+              "ending": "completed with wrong results",
+              "evidence": {},
+              "step_outcomes": [
+                "passed",
+                "passed",
+                "wrong result",
+                "passed"
+              ]
+            },
+            {
+              "crash_count": 0,
+              "ending": "completed with wrong results",
+              "evidence": {},
+              "step_outcomes": [
+                "passed",
+                "passed",
+                "wrong result",
+                "passed"
+              ]
+            }
+          ],
+          "subject": "pg_duckdb",
+          "tone": "warn",
+          "total_runs": 5
+        },
+        {
+          "aggregate": "passed",
+          "crash_counts": [],
+          "distribution": {
+            "passed": 5
+          },
+          "journey": "observability",
+          "label": "completed",
+          "runs": [
+            {
+              "crash_count": 0,
+              "ending": "completed",
+              "evidence": {},
+              "step_outcomes": [
+                "passed",
+                "passed",
+                "passed",
+                "passed"
+              ]
+            },
+            {
+              "crash_count": 0,
+              "ending": "completed",
+              "evidence": {},
+              "step_outcomes": [
+                "passed",
+                "passed",
+                "passed",
+                "passed"
+              ]
+            },
+            {
+              "crash_count": 0,
+              "ending": "completed",
+              "evidence": {},
+              "step_outcomes": [
+                "passed",
+                "passed",
+                "passed",
+                "passed"
+              ]
+            },
+            {
+              "crash_count": 0,
+              "ending": "completed",
+              "evidence": {},
+              "step_outcomes": [
+                "passed",
+                "passed",
+                "passed",
+                "passed"
+              ]
+            },
+            {
+              "crash_count": 0,
+              "ending": "completed",
+              "evidence": {},
+              "step_outcomes": [
+                "passed",
+                "passed",
+                "passed",
+                "passed"
+              ]
+            }
+          ],
+          "subject": "pg_clickhouse",
+          "tone": "pass",
+          "total_runs": 5
+        },
+        {
+          "aggregate": "stopped",
+          "crash_counts": [
+            10,
+            10,
+            10,
+            10
+          ],
+          "distribution": {
+            "passed": 1,
+            "stopped": 4
+          },
+          "journey": "observability",
+          "label": "stopped 4/5",
+          "runs": [
+            {
+              "crash_count": 10,
+              "ending": "stopped at step 3",
+              "evidence": {},
+              "step_outcomes": [
+                "passed",
+                "passed",
+                "stopped",
+                "not reached"
+              ]
+            },
+            {
+              "crash_count": 10,
+              "ending": "stopped at step 3",
+              "evidence": {},
+              "step_outcomes": [
+                "passed",
+                "passed",
+                "stopped",
+                "not reached"
+              ]
+            },
+            {
+              "crash_count": 10,
+              "ending": "stopped at step 3",
+              "evidence": {},
+              "step_outcomes": [
+                "passed",
+                "passed",
+                "stopped",
+                "not reached"
+              ]
+            },
+            {
+              "crash_count": 10,
+              "ending": "stopped at step 3",
+              "evidence": {},
+              "step_outcomes": [
+                "passed",
+                "passed",
+                "stopped",
+                "not reached"
+              ]
+            },
+            {
+              "crash_count": 0,
+              "ending": "completed",
+              "evidence": {},
+              "step_outcomes": [
+                "passed",
+                "passed",
+                "passed",
+                "passed"
+              ]
+            }
+          ],
+          "subject": "yugabyte",
+          "tone": "fail",
+          "total_runs": 5
+        }
+      ],
+      "id": "observability",
+      "invalid": false,
+      "name": "Observability package"
+    }
+  ],
   "subjects": [
     {
       "id": "postgres.local",
@@ -724,7 +1314,11 @@
         "broke": 1
       }
     },
-    "journeys_total": 2
+    "journeys_total": 2,
+    "lines": [
+      "1 of 2 journeys break on pg_duckdb.",
+      "1 of 2 journeys break on YugabyteDB."
+    ]
   },
   "title": "dbt onboarding on Postgres-compatible databases"
 }

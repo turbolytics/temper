@@ -17,6 +17,9 @@ class Report:
     title: str
     answer_key: Optional[str] = None
     subjects: List[str] = field(default_factory=list)
+    # The journeys this report shows, in the order a reader should meet them.
+    # Empty means every committed journey, in file-name order.
+    journeys: List[str] = field(default_factory=list)
 
 
 def load_report(path: str) -> Report:
@@ -27,4 +30,5 @@ def load_report(path: str) -> Report:
         title=doc["title"],
         answer_key=doc.get("answer_key"),
         subjects=list(doc.get("subjects", [])),
+        journeys=list(doc.get("journeys", [])),
     )

@@ -12,3 +12,8 @@ def test_report_lists_subjects_and_answer_key():
     assert r.answer_key == "postgres.local"
     assert r.subjects == ["postgres.local", "pg_duckdb", "pg_clickhouse", "yugabyte"]
     assert r.title
+
+
+def test_report_orders_journeys_as_onboarding():
+    r = load_report(os.path.join(REPORTS, "dbt-postgres.yml"))
+    assert r.journeys == ["first-project", "project-build", "observability", "incremental", "snapshots"]

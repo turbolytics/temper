@@ -1,6 +1,5 @@
 {{define "content"}}
 {{with .JourneysReport}}
-{{$r := .}}
 <div class="report">
 <p class="eyebrow">Onboarding journeys · dbt</p>
 <h1>{{.Title}}</h1>
@@ -15,15 +14,13 @@
 <tbody>
 {{range .Rows}}
 <tr>
-<th scope="row"><a href="#{{.Journey.ID}}">{{.Journey.Name}}</a>{{if .Journey.Invalid}} <span class="muted small">(invalid: did not complete on the answer key)</span>{{end}}</th>
-{{range .Cells}}<td class="cell {{.Tone}}" title="{{if .ExemptReason}}{{.ExemptReason}}{{end}}">{{.Label}}</td>{{end}}
+<th scope="row"><a href="#{{.ID}}">{{.Name}}</a>{{if .Invalid}} <span class="muted small">(invalid: did not complete on the answer key)</span>{{end}}</th>
+{{range .Cells}}<td class="cell {{.Tone}}" title="{{.ExemptReason}}">{{.Label}}</td>{{end}}
 </tr>
 {{end}}
 </tbody>
 </table>
-<p class="muted small">
-{{range $sid, $s := .Summary.BySubject}}{{if gt $s.Broke 0}}{{$s.Broke}} of {{$r.Summary.JourneysTotal}} journeys break on {{$sid}}. {{end}}{{end}}
-</p>
+{{if .Summary.Lines}}<p class="muted small">{{range .Summary.Lines}}{{.}} {{end}}</p>{{end}}
 </section>
 
 {{if .Findings}}

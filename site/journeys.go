@@ -24,14 +24,21 @@ type journeysPage struct {
 	Review      string     `json:"review"`
 	Subjects    []jSubject `json:"subjects"`
 	Journeys    []jJourney `json:"journeys"`
-	Matrix      []jCell    `json:"matrix"`
+	Rows        []jRow     `json:"rows"`
 	Findings    []jFinding `json:"findings"`
 	Summary     struct {
-		JourneysTotal int `json:"journeys_total"`
-		BySubject     map[string]struct {
-			Broke int `json:"broke"`
-		} `json:"by_subject"`
+		// Lines are the summary sentences, in the report's subject order.
+		Lines []string `json:"lines"`
 	} `json:"summary"`
+}
+
+// jRow is one matrix row as the pipeline wrote it: a journey and its cell per
+// subject, already in the report's subject order.
+type jRow struct {
+	ID      string  `json:"id"`
+	Name    string  `json:"name"`
+	Invalid bool    `json:"invalid"`
+	Cells   []jCell `json:"cells"`
 }
 
 type jSubject struct {
@@ -68,14 +75,12 @@ type jRun struct {
 }
 
 type jCell struct {
-	Journey      string         `json:"journey"`
-	Subject      string         `json:"subject"`
-	Aggregate    string         `json:"aggregate"`
-	Distribution map[string]int `json:"distribution"`
-	TotalRuns    int            `json:"total_runs"`
-	CrashCounts  []int          `json:"crash_counts"`
-	ExemptReason string         `json:"exempt_reason"`
-	Runs         []jRun         `json:"runs"`
+	Journey      string `json:"journey"`
+	Subject      string `json:"subject"`
+	Label        string `json:"label"` // the cell's text, e.g. "stopped 4/5"
+	Tone         string `json:"tone"`  // pass, warn, fail or exempt: the colour class
+	ExemptReason string `json:"exempt_reason"`
+	Runs         []jRun `json:"runs"`
 }
 
 type jFinding struct {
@@ -85,62 +90,6 @@ type jFinding struct {
 	Note        string `json:"note"`
 	Aggregate   string `json:"aggregate"`
 	CrashCounts []int  `json:"crash_counts"`
-}
-
-// Label is the cell's text, decided by the pipeline's data, not by the site.
-func (c jCell) Label() string {
-	if c.ExemptReason != "" {
-		return "not run"
-	}
-	switch c.Aggregate {
-	case "passed":
-		return "completed"
-	case "wrong result":
-		return fmt.Sprintf("wrong result %d/%d", c.Distribution["wrong result"], c.TotalRuns)
-	case "stopped":
-		return fmt.Sprintf("stopped %d/%d", c.Distribution["stopped"], c.TotalRuns)
-	}
-	return ""
-}
-
-// Tone drives the cell's colour class.
-func (c jCell) Tone() string {
-	if c.ExemptReason != "" {
-		return "exempt"
-	}
-	switch c.Aggregate {
-	case "passed":
-		return "pass"
-	case "wrong result":
-		return "warn"
-	case "stopped":
-		return "fail"
-	}
-	return ""
-}
-
-// jRow is one matrix row: a journey and its cell per subject, in subject order.
-type jRow struct {
-	Journey jJourney
-	Cells   []jCell
-}
-
-// Rows pairs each journey with its cells in the report's subject order, so the
-// template renders the matrix without composite-key lookups.
-func (p journeysPage) Rows() []jRow {
-	by := map[string]jCell{}
-	for _, c := range p.Matrix {
-		by[c.Journey+"\x00"+c.Subject] = c
-	}
-	var rows []jRow
-	for _, j := range p.Journeys {
-		row := jRow{Journey: j}
-		for _, s := range p.Subjects {
-			row.Cells = append(row.Cells, by[j.ID+"\x00"+s.ID])
-		}
-		rows = append(rows, row)
-	}
-	return rows
 }
 
 // loadJourneysReports reads every published report's page.json under dir, one

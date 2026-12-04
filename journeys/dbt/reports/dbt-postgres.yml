@@ -9,3 +9,11 @@ subjects:
   - pg_duckdb
   - pg_clickhouse
   - yugabyte
+# In the order a new analyst meets them: a first project, a real project with
+# packages, an observability package, then two core dbt features.
+journeys:
+  - first-project
+  - project-build
+  - observability
+  - incremental
+  - snapshots

@@ -55,6 +55,49 @@ def test_cell_carries_per_run_detail():
     assert yb["runs"][0]["crash_count"] == 3
 
 
+def test_cell_label_and_tone_come_from_the_pipeline():
+    cells = {
+        ("obs", PG): cell("obs", PG, COMPLETED),
+        ("obs", "yugabyte"): cell("obs", "yugabyte", ["stopped at step 2"] * 4 + ["completed"]),
+    }
+    page = build_page(report([PG, "yugabyte"]), [jny("obs")], SUBJECTS, cells, review={})
+    pg = next(c for c in page["matrix"] if c["subject"] == PG)
+    yb = next(c for c in page["matrix"] if c["subject"] == "yugabyte")
+    assert (pg["label"], pg["tone"]) == ("completed", "pass")
+    assert (yb["label"], yb["tone"]) == ("stopped 4/5", "fail")
+
+
+def test_exempt_cell_label_is_not_run():
+    review = {"exemptions": [{"journey": "obs", "subject": "yugabyte", "reason": "r"}]}
+    page = build_page(report([PG, "yugabyte"]), [jny("obs")], SUBJECTS,
+                      {("obs", PG): cell("obs", PG, COMPLETED)}, review)
+    yb = next(c for c in page["matrix"] if c["subject"] == "yugabyte")
+    assert (yb["label"], yb["tone"]) == ("not run", "exempt")
+
+
+def test_rows_follow_journey_and_subject_order():
+    cells = {(j, s): cell(j, s, COMPLETED) for j in ("b", "a") for s in (PG, "yugabyte")}
+    page = build_page(report([PG, "yugabyte"]), [jny("b"), jny("a")], SUBJECTS, cells, review={})
+    assert [r["id"] for r in page["rows"]] == ["b", "a"]
+    assert [c["subject"] for c in page["rows"][0]["cells"]] == [PG, "yugabyte"]
+
+
+def test_summary_lines_use_labels_in_subject_order():
+    cells = {
+        ("a", PG): cell("a", PG, COMPLETED), ("a", "yugabyte"): cell("a", "yugabyte", ["stopped at step 2"] * 5),
+        ("b", PG): cell("b", PG, COMPLETED), ("b", "yugabyte"): cell("b", "yugabyte", COMPLETED),
+    }
+    page = build_page(report([PG, "yugabyte"]), [jny("a"), jny("b")], SUBJECTS, cells, review={})
+    assert page["summary"]["lines"] == ["1 of 2 journeys break on YugabyteDB."]
+
+
+def test_missing_answer_key_cell_is_not_invalid():
+    # Not yet run on PostgreSQL is "not run", never "did not complete".
+    page = build_page(report([PG, "yugabyte"]), [jny("obs")], SUBJECTS, {}, review={})
+    row = next(j for j in page["journeys"] if j["id"] == "obs")
+    assert row["invalid"] is False
+
+
 def test_page_version_is_stamped():
     page = build_page(report([PG]), [jny("first-project")], SUBJECTS,
                       {("first-project", PG): cell("first-project", PG, COMPLETED)}, review={})
@@ -173,3 +216,20 @@ def test_cli_page_writes_page_json(tmp_path):
     assert doc["page_version"] == PAGE_VERSION
     assert [s["id"] for s in doc["subjects"]] == ["postgres.local", "yugabyte"]
     assert len(doc["matrix"]) == 2
+
+
+def test_cli_page_follows_manifest_journey_order(tmp_path):
+    root = tmp_path / "proj"
+    for sub in ("journeys", "subjects", "reports"):
+        os.makedirs(root / sub)
+    for jid in ("alpha", "zulu"):
+        (root / "journeys" / f"{jid}.yml").write_text(textwrap.dedent(J).replace("first-project", jid))
+    (root / "subjects" / "postgres.local.yml").write_text(S_PG)
+    (root / "reports" / "dbt-postgres.yml").write_text(
+        "id: dbt-postgres\ntitle: t\nanswer_key: postgres.local\n"
+        "subjects: [postgres.local]\njourneys: [zulu, alpha]\n")
+    out = str(tmp_path / "site")
+    page_mod.main(["--report", "dbt-postgres", "--root", str(root),
+                   "--results", str(tmp_path / "none"), "--out", out])
+    doc = json.load(open(os.path.join(out, "page.json")))
+    assert [j["id"] for j in doc["journeys"]] == ["zulu", "alpha"]

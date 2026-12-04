@@ -23,6 +23,15 @@ def _bucket(ending: str) -> str:
     return "passed"
 
 
+_TONE = {"passed": "pass", "wrong result": "warn", "stopped": "fail"}
+
+
+def _label(aggregate, dist, total) -> str:
+    if aggregate == "passed":
+        return "completed"
+    return f"{aggregate} {dist[aggregate]}/{total}"
+
+
 def _cell_view(cell) -> dict:
     dist = Counter(_bucket(r.ending) for r in cell.runs)
     aggregate = max(dist, key=lambda b: _RANK[b]) if dist else None
@@ -31,6 +40,8 @@ def _cell_view(cell) -> dict:
         "journey": cell.journey,
         "subject": cell.subject,
         "aggregate": aggregate,
+        "label": _label(aggregate, dist, len(cell.runs)) if aggregate else "not run",
+        "tone": _TONE.get(aggregate, "exempt"),
         "distribution": dict(dist),
         "total_runs": len(cell.runs),
         "crash_counts": crashes,
@@ -79,13 +90,13 @@ def build_page(report, journeys, subjects: Dict, cells: Dict[Tuple[str, str], ob
     review = review or {}
     exemptions = {(e["journey"], e["subject"]): e["reason"] for e in review.get("exemptions", [])}
 
-    # Which journeys are invalid: the answer key did not complete them.
+    # Which journeys are invalid: the answer key ran them and did not complete.
+    # A journey not yet run on the answer key is "not run", never invalid.
     answer_key = report.answer_key
     invalid = set()
     for j in journeys:
         key_cell = cells.get((j.id, answer_key))
-        agg = _cell_view(key_cell)["aggregate"] if key_cell else None
-        if agg != "passed":
+        if key_cell and _cell_view(key_cell)["aggregate"] != "passed":
             invalid.add(j.id)
 
     matrix = []
@@ -99,6 +110,8 @@ def build_page(report, journeys, subjects: Dict, cells: Dict[Tuple[str, str], ob
                     "journey": j.id,
                     "subject": sid,
                     "aggregate": None,
+                    "label": "not run",
+                    "tone": "exempt",
                     "distribution": {},
                     "exempt_reason": exemptions.get(key, "not run"),
                 })
@@ -121,12 +134,25 @@ def build_page(report, journeys, subjects: Dict, cells: Dict[Tuple[str, str], ob
         })
 
     by_subject = {}
+    lines = []
     for sid in report.subjects:
         broke = sum(
             1 for j in journeys
             if j.id not in invalid and _broke(by_cell[(j.id, sid)].get("aggregate"))
         )
         by_subject[sid] = {"broke": broke}
+        if broke:
+            lines.append(f"{broke} of {len(journeys)} journeys break on {subjects[sid].label}.")
+
+    rows = [
+        {
+            "id": j.id,
+            "name": j.name,
+            "invalid": j.id in invalid,
+            "cells": [by_cell[(j.id, sid)] for sid in report.subjects],
+        }
+        for j in journeys
+    ]
 
     return {
         "page_version": PAGE_VERSION,
@@ -138,8 +164,9 @@ def build_page(report, journeys, subjects: Dict, cells: Dict[Tuple[str, str], ob
         "subjects": [{"id": sid, "label": subjects[sid].label} for sid in report.subjects],
         "journeys": [_journey_view(j, invalid) for j in journeys],
         "matrix": matrix,
+        "rows": rows,
         "findings": findings,
-        "summary": {"journeys_total": len(journeys), "by_subject": by_subject},
+        "summary": {"journeys_total": len(journeys), "by_subject": by_subject, "lines": lines},
     }
 
 
@@ -154,7 +181,8 @@ def _load_inputs(root: str, results: str, report_id: str):
     report = load_report(os.path.join(root, "reports", report_id + ".yml"))
     subjects = {sid: load_subject(os.path.join(root, "subjects", sid + ".yml")) for sid in report.subjects}
     jdir = os.path.join(root, "journeys")
-    journeys = [load_journey(os.path.join(jdir, f)) for f in sorted(os.listdir(jdir)) if f.endswith(".yml")]
+    ids = report.journeys or [f[:-4] for f in sorted(os.listdir(jdir)) if f.endswith(".yml")]
+    journeys = [load_journey(os.path.join(jdir, jid + ".yml")) for jid in ids]
     cells = {}
     for j in journeys:
         for sid in report.subjects:

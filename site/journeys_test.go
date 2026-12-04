@@ -65,17 +65,35 @@ func TestJourneysExemptCellRendersReason(t *testing.T) {
 	temper.Covers(t, "site.journeys_published")
 	reason := "credentialed, K=1 budget"
 	dir := mutatedJourneys(t, func(v map[string]any) {
-		for _, c := range v["matrix"].([]any) {
-			cell := c.(map[string]any)
-			if cell["journey"] == "observability" && cell["subject"] == "pg_clickhouse" {
-				cell["aggregate"] = nil
-				cell["exempt_reason"] = reason
+		for _, r := range v["rows"].([]any) {
+			for _, c := range r.(map[string]any)["cells"].([]any) {
+				cell := c.(map[string]any)
+				if cell["journey"] == "observability" && cell["subject"] == "pg_clickhouse" {
+					cell["label"], cell["tone"], cell["exempt_reason"] = "not run", "exempt", reason
+				}
 			}
 		}
 	})
 	page := read(t, filepath.Join(buildJourneys(t, dir), journeysReportPage))
 	if !strings.Contains(page, reason) {
 		t.Error("the exempt cell does not show its reason")
+	}
+	if !strings.Contains(page, `class="cell exempt"`) {
+		t.Error("the exempt cell does not carry the pipeline's exempt tone")
+	}
+}
+
+func TestJourneysSummaryLinesComeFromThePipeline(t *testing.T) {
+	temper.Covers(t, "site.journeys_published")
+	page := read(t, filepath.Join(buildJourneys(t, journeysGolden), journeysReportPage))
+	// Human labels, in the report's subject order, exactly as page.json writes them.
+	for _, want := range []string{"1 of 2 journeys break on pg_duckdb.", "1 of 2 journeys break on YugabyteDB."} {
+		if !strings.Contains(page, want) {
+			t.Errorf("the summary line %q is missing", want)
+		}
+	}
+	if strings.Index(page, "break on pg_duckdb") > strings.Index(page, "break on YugabyteDB") {
+		t.Error("the summary lines are not in the report's subject order")
 	}
 }
 
