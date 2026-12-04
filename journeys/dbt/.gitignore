@@ -1,0 +1,8 @@
+# Results live in the private results repository, written with RESULTS=.
+/MATRIX.md
+/REPORT.md
+/temper/status/
+/temper/matrix/
+/.temper/
+__pycache__/
+.pytest_cache/

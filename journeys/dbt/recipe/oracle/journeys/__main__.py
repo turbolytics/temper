@@ -1,0 +1,21 @@
+"""python -m journeys <command> [args...]"""
+import importlib
+import sys
+
+COMMANDS = {
+    # command: module whose main(argv) -> int runs it
+    "run": "cli_run",
+    "page": "page",
+}
+
+
+def main(argv):
+    if not argv or argv[0] not in COMMANDS:
+        print("usage: oracle {%s} ..." % ",".join(sorted(COMMANDS)), file=sys.stderr)
+        return 2
+    mod = importlib.import_module("journeys." + COMMANDS[argv[0]])
+    return mod.main(argv[1:]) or 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

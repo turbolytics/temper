@@ -1,0 +1,73 @@
+import textwrap
+
+import pytest
+
+from journeys.load import AttributionError, load_journey
+
+
+def write(tmp_path, body):
+    p = tmp_path / "j.yml"
+    p.write_text(textwrap.dedent(body))
+    return str(p)
+
+
+VALID = """
+    id: first-project
+    name: A first dbt project
+    source: https://github.com/dbt-labs/jaffle-shop-classic
+    commit: fd7bfacae4f497ff044a6a0275268676bf1b64c3
+    phases:
+      - id: connect
+        steps:
+          - cmd: [dbt, debug]
+            quote: "$ dbt debug"
+            source: https://example/#run
+            read: 2026-12-03
+      - id: load
+        steps:
+          - cmd: [dbt, seed]
+            quote: "$ dbt seed"
+            source: https://example/#run
+            read: 2026-12-03
+      - id: build
+        steps:
+          - cmd: [dbt, run]
+            quote: "$ dbt run"
+            source: https://example/#run
+            read: 2026-12-03
+            answer_key: [customers, orders]
+"""
+
+
+def test_loads_phases_and_steps_in_order(tmp_path):
+    j = load_journey(write(tmp_path, VALID))
+    assert j.id == "first-project"
+    assert j.source == "https://github.com/dbt-labs/jaffle-shop-classic"
+    assert j.commit == "fd7bfacae4f497ff044a6a0275268676bf1b64c3"
+    assert [p.id for p in j.phases] == ["connect", "load", "build"]
+    assert j.phases[0].steps[0].cmd == ["dbt", "debug"]
+    assert j.phases[2].steps[0].cmd == ["dbt", "run"]
+
+
+def test_step_without_quote_is_rejected(tmp_path):
+    body = VALID.replace('            quote: "$ dbt debug"\n', "")
+    with pytest.raises(AttributionError):
+        load_journey(write(tmp_path, body))
+
+
+def test_step_without_source_is_rejected(tmp_path):
+    body = VALID.replace("            source: https://example/#run\n", "", 1)
+    with pytest.raises(AttributionError):
+        load_journey(write(tmp_path, body))
+
+
+def test_step_without_read_is_rejected(tmp_path):
+    body = VALID.replace("            read: 2026-12-03\n", "", 1)
+    with pytest.raises(AttributionError):
+        load_journey(write(tmp_path, body))
+
+
+def test_answer_key_optional(tmp_path):
+    j = load_journey(write(tmp_path, VALID))
+    assert j.phases[0].steps[0].answer_key is None
+    assert j.phases[2].steps[0].answer_key == ["customers", "orders"]

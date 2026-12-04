@@ -1,0 +1,71 @@
+"""Load a journey file into typed steps, enforcing attribution.
+
+A journey is an ordered list of phases, each an ordered list of steps. Every
+step carries the command as the source prints it (``quote``), the source URL
+and the date read. A step missing any of the three does not ship: attribution
+is a contract, not a convenience.
+"""
+from dataclasses import dataclass, field
+from typing import List, Optional
+
+import yaml
+
+
+class AttributionError(ValueError):
+    """A step is missing quote, source or read."""
+
+
+@dataclass
+class Step:
+    cmd: List[str]
+    quote: str
+    source: str
+    read: str
+    answer_key: Optional[List[str]] = None
+
+
+@dataclass
+class Phase:
+    id: str
+    steps: List[Step] = field(default_factory=list)
+
+
+@dataclass
+class Journey:
+    id: str
+    name: str
+    source: str
+    commit: str
+    phases: List[Phase] = field(default_factory=list)
+
+
+def _step(phase_id: str, raw: dict) -> Step:
+    for required in ("quote", "source", "read"):
+        if not raw.get(required):
+            raise AttributionError(
+                f"phase {phase_id!r}: step {raw.get('cmd')!r} lacks {required!r}"
+            )
+    answer_key = raw.get("answer_key")
+    return Step(
+        cmd=list(raw["cmd"]),
+        quote=str(raw["quote"]),
+        source=str(raw["source"]),
+        read=str(raw["read"]),
+        answer_key=list(answer_key) if answer_key else None,
+    )
+
+
+def load_journey(path: str) -> Journey:
+    with open(path) as fh:
+        doc = yaml.safe_load(fh)
+    phases = [
+        Phase(id=p["id"], steps=[_step(p["id"], s) for s in p["steps"]])
+        for p in doc["phases"]
+    ]
+    return Journey(
+        id=doc["id"],
+        name=doc.get("name", doc["id"]),
+        source=doc["source"],
+        commit=doc["commit"],
+        phases=phases,
+    )
