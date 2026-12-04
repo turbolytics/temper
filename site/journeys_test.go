@@ -89,12 +89,12 @@ func TestJourneysSummaryLinesComeFromThePipeline(t *testing.T) {
 	temper.Covers(t, "site.journeys_published")
 	page := read(t, filepath.Join(buildJourneys(t, journeysGolden), journeysReportPage))
 	// Human labels, in the report's subject order, exactly as page.json writes them.
-	for _, want := range []string{"1 of 2 journeys break on pg_duckdb.", "1 of 2 journeys break on YugabyteDB."} {
+	for _, want := range []string{"1 of 2 journeys give different output on pg_duckdb.", "1 of 2 journeys stop on YugabyteDB."} {
 		if !strings.Contains(page, want) {
 			t.Errorf("the summary line %q is missing", want)
 		}
 	}
-	if strings.Index(page, "break on pg_duckdb") > strings.Index(page, "break on YugabyteDB") {
+	if strings.Index(page, "output on pg_duckdb") > strings.Index(page, "stop on YugabyteDB") {
 		t.Error("the summary lines are not in the report's subject order")
 	}
 }

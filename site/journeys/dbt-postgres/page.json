@@ -18027,7 +18027,7 @@
     },
     "journeys_total": 5,
     "lines": [
-      "3 of 5 journeys break on YugabyteDB."
+      "3 of 5 journeys stop on YugabyteDB."
     ]
   },
   "title": "dbt onboarding on Postgres-compatible databases"

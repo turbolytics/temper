@@ -103,7 +103,13 @@ def test_summary_lines_use_labels_in_subject_order():
         ("b", PG): cell("b", PG, COMPLETED), ("b", "yugabyte"): cell("b", "yugabyte", COMPLETED),
     }
     page = build_page(report([PG, "yugabyte"]), [jny("a"), jny("b")], SUBJECTS, cells, review={})
-    assert page["summary"]["lines"] == ["1 of 2 journeys break on YugabyteDB."]
+    assert page["summary"]["lines"] == ["1 of 2 journeys stop on YugabyteDB."]
+
+
+def test_summary_tells_a_different_output_apart_from_a_stop():
+    cells = {("j", PG): ocell("j", PG, CONTROL), ("j", "yugabyte"): ocell("j", "yugabyte", [{"a": True, "b": False}] * 5)}
+    page = build_page(report([PG, "yugabyte"]), [jny("j")], SUBJECTS, cells, review={})
+    assert page["summary"]["lines"] == ["1 of 1 journey gives different output on YugabyteDB."]
 
 
 def test_missing_answer_key_cell_is_not_invalid():

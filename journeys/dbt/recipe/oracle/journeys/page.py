@@ -278,8 +278,15 @@ def build_page(report, journeys, subjects: Dict, cells: Dict[Tuple[str, str], ob
             if j.id not in invalid and _broke(by_cell[(j.id, sid)].get("aggregate"))
         )
         by_subject[sid] = {"broke": broke}
-        if broke:
-            lines.append(f"{broke} of {len(journeys)} journeys break on {label_of(sid)}.")
+        # A stop and a different output are different claims; never lump them as "break".
+        for agg, verb_one, verb_many in (("stopped", "stops", "stop"),
+                                         ("wrong result", "gives different output", "give different output")):
+            n = sum(1 for j in journeys
+                    if j.id not in invalid and by_cell[(j.id, sid)].get("aggregate") == agg)
+            if n:
+                journeys_word = "journey" if len(journeys) == 1 else "journeys"
+                verb = verb_one if n == 1 and len(journeys) == 1 else verb_many
+                lines.append(f"{n} of {len(journeys)} {journeys_word} {verb} on {label_of(sid)}.")
 
     rows = [
         {
