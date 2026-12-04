@@ -236,6 +236,26 @@ func TestCaseStudiesListEveryPublishedJourneysReport(t *testing.T) {
 	}
 }
 
+func TestJourneysFlagTypeDifferencesApartFromDifferentOutput(t *testing.T) {
+	temper.Covers(t, "site.journeys_published")
+	dir := mutatedJourneys(t, func(v map[string]any) {
+		for _, r := range v["rows"].([]any) {
+			for _, c := range r.(map[string]any)["cells"].([]any) {
+				cell := c.(map[string]any)
+				if cell["journey"] == "first-project" && cell["subject"] == "pg_clickhouse" {
+					cell["label"], cell["tone"] = "completed · same values · types differ (1 of 4)", "flag"
+				}
+			}
+		}
+	})
+	body := reportBody(t, read(t, filepath.Join(buildJourneys(t, dir), journeysReportPage)))
+	for _, want := range []string{`class="cell flag"`, "Same values, column types differ"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("the report is missing %q", want)
+		}
+	}
+}
+
 func TestJourneysSiteComputesNothing(t *testing.T) {
 	temper.Covers(t, "site.journeys_published")
 	dir := mutatedJourneys(t, func(v map[string]any) { v["page_version"] = "journeys-2" })

@@ -357,7 +357,8 @@ class LocalRunnerIO:
                     c = compare_tables(self._table(subject, self._db, self._built[key], cons),
                                        self._table(self.reference, self._ref_db, self._ref_built[key], cons),
                                        normalize.RULE_NAMES)
-                    out[key] = {"equal": c.equal, "difference": c.difference, "rule": c.rule_applied}
+                    out[key] = {"equal": c.equal, "difference": c.difference, "rule": c.rule_applied,
+                                "types": c.types}
                 except Exception as e:  # a table we cannot read is not equal
                     out[key] = {"equal": False, "difference": f"could not read: {str(e).splitlines()[0][:200]}", "rule": None}
         finally:

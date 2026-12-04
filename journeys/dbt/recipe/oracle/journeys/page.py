@@ -52,11 +52,17 @@ def _cell_view(cell, comparable=(), is_control=False) -> dict:
     dist = Counter(buckets)
     aggregate = max(dist, key=lambda b: _RANK[b]) if dist else None
     total = len(cell.runs)
-    differences = {}
+    differences, type_flags = {}, {}
     for r in cell.runs:
         if r.ending.startswith("completed"):
             for m in _differs(r, comparable):
                 differences.setdefault(m, r.outputs.get(m, {}).get("difference") or "not compared")
+            # Values decide; a column type that differs from the answer key's is
+            # flagged and named, never counted as a different output on its own.
+            for m in comparable:
+                flags = r.outputs.get(m, {}).get("types") or []
+                if flags:
+                    type_flags.setdefault(m, flags)
     if aggregate is None:
         label = "not run"
     elif aggregate == "stopped":
@@ -70,22 +76,32 @@ def _cell_view(cell, comparable=(), is_control=False) -> dict:
         label = f"wrong result {dist['wrong result']}/{total}"
     elif is_control:
         label = f"control · {_n(len(comparable), 'model')}" if comparable else "control"
+    elif type_flags:
+        label = f"completed · same values · types differ ({len(type_flags)} of {len(comparable)})"
     else:
         label = "completed · same output" if comparable else "completed"
+    tone = _TONE.get(aggregate, "exempt")
+    if aggregate == "passed" and type_flags and not is_control:
+        tone = "flag"
     crashes = [r.crash_count for r in cell.runs if r.crash_count]
+    detail = "; ".join(f"{m}: {d}" for m, d in sorted(differences.items()))
+    if type_flags:
+        detail = "; ".join(x for x in (detail, "types differ: " + "; ".join(
+            f"{m} ({', '.join(f)})" for m, f in sorted(type_flags.items()))) if x)
     return {
         "journey": cell.journey,
         "subject": cell.subject,
         "aggregate": aggregate,
         "label": label,
-        "tone": _TONE.get(aggregate, "exempt"),
+        "tone": tone,
         "distribution": dict(dist),
         "total_runs": total,
         "crash_counts": crashes,
         "models_compared": len(comparable),
         "models_differ": sorted(differences),
         "differences": differences,
-        "detail": "; ".join(f"{m}: {d}" for m, d in sorted(differences.items())),
+        "type_flags": type_flags,
+        "detail": detail,
         "runs": [
             {
                 "ending": r.ending,
@@ -287,6 +303,12 @@ def build_page(report, journeys, subjects: Dict, cells: Dict[Tuple[str, str], ob
                 journeys_word = "journey" if len(journeys) == 1 else "journeys"
                 verb = verb_one if n == 1 and len(journeys) == 1 else verb_many
                 lines.append(f"{n} of {len(journeys)} {journeys_word} {verb} on {label_of(sid)}.")
+        n = sum(1 for j in journeys if j.id not in invalid and by_cell[(j.id, sid)].get("tone") == "flag")
+        if n:
+            journeys_word = "journey" if len(journeys) == 1 else "journeys"
+            verb = "returns" if n == 1 and len(journeys) == 1 else "return"
+            lines.append(f"{n} of {len(journeys)} {journeys_word} {verb} different column types on "
+                         f"{label_of(sid)}, with the same values.")
 
     rows = [
         {

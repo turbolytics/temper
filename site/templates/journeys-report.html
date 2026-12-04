@@ -22,7 +22,7 @@
 </tbody>
 </table>
 </div>
-<p class="journeys-legend"><span class="swatch pass"></span>Completed <span class="swatch fail"></span>Broke: stopped, or output differs from the answer key <span class="swatch exempt"></span>Not run or not compared <span class="swatch missing"></span>No result</p>
+<p class="journeys-legend"><span class="swatch pass"></span>Completed <span class="swatch flag"></span>Same values, column types differ <span class="swatch fail"></span>Broke: stopped, or output differs from the answer key <span class="swatch exempt"></span>Not run or not compared <span class="swatch missing"></span>No result</p>
 {{if .Summary.Lines}}<p class="muted small">{{range .Summary.Lines}}{{.}} {{end}}</p>{{end}}
 {{if .Notes}}<ul class="journeys-notes">{{range .Notes}}<li>{{.}}</li>{{end}}</ul>{{end}}
 </section>

@@ -12,11 +12,14 @@ def test_numeric_scale_equal():
     assert c.equal and c.rule_applied == "numeric_scale"
 
 
-def test_type_alias_timestamp():
-    p = tbl(["ts"], {"ts": "timestamptz"}, [{"ts": "2024-01-01 00:00:00"}])
+def test_type_alias_timestamp_is_not_flagged():
+    p = tbl(["ts"], {"ts": "timestamptz"}, [{"ts": "2024-01-01 00:00:00+00:00"}])
     r = tbl(["ts"], {"ts": "timestamp"}, [{"ts": "2024-01-01 00:00:00"}])
     c = compare_tables(p, r, ["type_alias"])
-    assert c.equal and c.rule_applied == "type_alias"
+    assert c.equal and c.types == []  # aliases name the same type
+    # without the rule, the same values still match, and the type difference is flagged
+    c2 = compare_tables(p, r, [])
+    assert c2.types == ["ts: timestamptz vs timestamp"]
 
 
 def test_row_order_multiset():
@@ -76,8 +79,27 @@ def test_numeric_is_never_float_tolerant():
     assert not compare_tables(p, r, ALL).equal
 
 
-def test_money_computed_as_float_is_a_type_difference():
+def test_money_computed_as_float_is_flagged_not_failed():
+    # same value, different type: the values decide, the type is named
     p = tbl(["x"], {"x": "double precision"}, [{"x": "61"}])
     r = tbl(["x"], {"x": "numeric"}, [{"x": "61.00"}])
     c = compare_tables(p, r, ALL)
-    assert not c.equal and "type" in c.difference
+    assert c.equal
+    assert c.types == ["x: double precision vs numeric"]
+
+
+def test_whole_dollars_as_double_vs_integer_are_the_same_values():
+    # jaffle_shop's amount / 100: DuckDB returns double, PostgreSQL integer division
+    p = tbl(["amount"], {"amount": "double precision"}, [{"amount": "10.0"}, {"amount": "23.0"}])
+    r = tbl(["amount"], {"amount": "int"}, [{"amount": "10"}, {"amount": "23"}])
+    c = compare_tables(p, r, ALL)
+    assert c.equal and c.types == ["amount: double precision vs int"]
+
+
+def test_values_that_differ_across_types_are_a_different_output():
+    # cents PostgreSQL's integer division would drop: a real value difference
+    p = tbl(["amount"], {"amount": "double precision"}, [{"amount": "10.5"}])
+    r = tbl(["amount"], {"amount": "int"}, [{"amount": "10"}])
+    c = compare_tables(p, r, ALL)
+    assert not c.equal and "10.5" in c.difference
+    assert c.types == ["amount: double precision vs int"]

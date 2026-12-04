@@ -445,3 +445,32 @@ def test_page_carries_a_case_study_card_generated_from_the_results():
         "summary": "1 journey on 2 databases, 5 runs each on fresh state. Local PostgreSQL is the answer key. "
                    "1 of 1 journey stops on YugabyteDB.",
     }
+
+
+def tcell(jid, sid, per_run):
+    """A completed cell; per_run is {model: (equal, [type flags])} for every run."""
+    runs = [RunResult(step_outcomes=["passed"], ending="completed",
+                      outputs={m: {"equal": eq, "difference": None if eq else f"{m} row 1 differs", "types": t}
+                               for m, (eq, t) in per_run.items()})
+            for _ in range(5)]
+    return CellResult(journey=jid, subject=sid, reference=PG, runs=runs)
+
+
+def test_a_type_difference_with_the_same_values_is_flagged_not_failed():
+    cells = {("j", PG): ocell("j", PG, CONTROL),
+             ("j", "yugabyte"): tcell("j", "yugabyte", {"a": (True, []), "b": (True, ["amount: double precision vs int"])})}
+    page = build_page(report([PG, "yugabyte"]), [jny("j")], SUBJECTS, cells, review={})
+    yb = _cell(page, "yugabyte")
+    assert (yb["aggregate"], yb["tone"]) == ("passed", "flag")
+    assert yb["label"] == "completed · same values · types differ (1 of 2)"
+    assert "types differ: b (amount: double precision vs int)" in yb["detail"]
+    assert "1 of 1 journey returns different column types on YugabyteDB, with the same values." in page["summary"]["lines"]
+    assert not any("give different output" in line or "gives different output" in line for line in page["summary"]["lines"])
+
+
+def test_a_value_difference_still_fails_and_names_its_types_too():
+    cells = {("j", PG): ocell("j", PG, CONTROL),
+             ("j", "yugabyte"): tcell("j", "yugabyte", {"a": (True, []), "b": (False, ["amount: double precision vs int"])})}
+    yb = _cell(build_page(report([PG, "yugabyte"]), [jny("j")], SUBJECTS, cells, review={}), "yugabyte")
+    assert (yb["aggregate"], yb["tone"], yb["label"]) == ("wrong result", "warn", "completed · 1 of 2 models differ")
+    assert "b: b row 1 differs" in yb["detail"] and "amount: double precision vs int" in yb["detail"]

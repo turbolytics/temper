@@ -960,7 +960,8 @@
       ],
       "subject": "postgres.local",
       "tone": "pass",
-      "total_runs": 5
+      "total_runs": 5,
+      "type_flags": {}
     },
     {
       "aggregate": "passed",
@@ -1308,7 +1309,8 @@
       ],
       "subject": "pg_duckdb",
       "tone": "pass",
-      "total_runs": 5
+      "total_runs": 5,
+      "type_flags": {}
     },
     {
       "aggregate": "passed",
@@ -1656,7 +1658,8 @@
       ],
       "subject": "pg_clickhouse",
       "tone": "pass",
-      "total_runs": 5
+      "total_runs": 5,
+      "type_flags": {}
     },
     {
       "aggregate": "stopped",
@@ -1784,7 +1787,8 @@
       ],
       "subject": "yugabyte",
       "tone": "fail",
-      "total_runs": 5
+      "total_runs": 5,
+      "type_flags": {}
     },
     {
       "aggregate": "passed",
@@ -2407,7 +2411,8 @@
       ],
       "subject": "postgres.local",
       "tone": "pass",
-      "total_runs": 5
+      "total_runs": 5,
+      "type_flags": {}
     },
     {
       "aggregate": "passed",
@@ -3030,7 +3035,8 @@
       ],
       "subject": "pg_duckdb",
       "tone": "pass",
-      "total_runs": 5
+      "total_runs": 5,
+      "type_flags": {}
     },
     {
       "aggregate": "passed",
@@ -3653,7 +3659,8 @@
       ],
       "subject": "pg_clickhouse",
       "tone": "pass",
-      "total_runs": 5
+      "total_runs": 5,
+      "type_flags": {}
     },
     {
       "aggregate": "stopped",
@@ -3798,7 +3805,8 @@
       ],
       "subject": "yugabyte",
       "tone": "fail",
-      "total_runs": 5
+      "total_runs": 5,
+      "type_flags": {}
     },
     {
       "aggregate": "passed",
@@ -4936,7 +4944,8 @@
       ],
       "subject": "postgres.local",
       "tone": "pass",
-      "total_runs": 5
+      "total_runs": 5,
+      "type_flags": {}
     },
     {
       "aggregate": "passed",
@@ -6074,7 +6083,8 @@
       ],
       "subject": "pg_duckdb",
       "tone": "pass",
-      "total_runs": 5
+      "total_runs": 5,
+      "type_flags": {}
     },
     {
       "aggregate": "passed",
@@ -7212,7 +7222,8 @@
       ],
       "subject": "pg_clickhouse",
       "tone": "pass",
-      "total_runs": 5
+      "total_runs": 5,
+      "type_flags": {}
     },
     {
       "aggregate": "stopped",
@@ -7376,7 +7387,8 @@
       ],
       "subject": "yugabyte",
       "tone": "fail",
-      "total_runs": 5
+      "total_runs": 5,
+      "type_flags": {}
     },
     {
       "aggregate": "passed",
@@ -7624,7 +7636,8 @@
       ],
       "subject": "postgres.local",
       "tone": "pass",
-      "total_runs": 5
+      "total_runs": 5,
+      "type_flags": {}
     },
     {
       "aggregate": "passed",
@@ -7872,7 +7885,8 @@
       ],
       "subject": "pg_duckdb",
       "tone": "pass",
-      "total_runs": 5
+      "total_runs": 5,
+      "type_flags": {}
     },
     {
       "aggregate": "passed",
@@ -8120,7 +8134,8 @@
       ],
       "subject": "pg_clickhouse",
       "tone": "pass",
-      "total_runs": 5
+      "total_runs": 5,
+      "type_flags": {}
     },
     {
       "aggregate": "passed",
@@ -8368,7 +8383,8 @@
       ],
       "subject": "yugabyte",
       "tone": "pass",
-      "total_runs": 5
+      "total_runs": 5,
+      "type_flags": {}
     },
     {
       "aggregate": "passed",
@@ -8596,7 +8612,8 @@
       ],
       "subject": "postgres.local",
       "tone": "pass",
-      "total_runs": 5
+      "total_runs": 5,
+      "type_flags": {}
     },
     {
       "aggregate": "passed",
@@ -8824,7 +8841,8 @@
       ],
       "subject": "pg_duckdb",
       "tone": "pass",
-      "total_runs": 5
+      "total_runs": 5,
+      "type_flags": {}
     },
     {
       "aggregate": "passed",
@@ -9052,7 +9070,8 @@
       ],
       "subject": "pg_clickhouse",
       "tone": "pass",
-      "total_runs": 5
+      "total_runs": 5,
+      "type_flags": {}
     },
     {
       "aggregate": "passed",
@@ -9280,7 +9299,8 @@
       ],
       "subject": "yugabyte",
       "tone": "pass",
-      "total_runs": 5
+      "total_runs": 5,
+      "type_flags": {}
     }
   ],
   "method": "1.0.0",
@@ -9641,7 +9661,8 @@
           ],
           "subject": "postgres.local",
           "tone": "pass",
-          "total_runs": 5
+          "total_runs": 5,
+          "type_flags": {}
         },
         {
           "aggregate": "passed",
@@ -9989,7 +10010,8 @@
           ],
           "subject": "pg_duckdb",
           "tone": "pass",
-          "total_runs": 5
+          "total_runs": 5,
+          "type_flags": {}
         },
         {
           "aggregate": "passed",
@@ -10337,7 +10359,8 @@
           ],
           "subject": "pg_clickhouse",
           "tone": "pass",
-          "total_runs": 5
+          "total_runs": 5,
+          "type_flags": {}
         },
         {
           "aggregate": "stopped",
@@ -10465,7 +10488,8 @@
           ],
           "subject": "yugabyte",
           "tone": "fail",
-          "total_runs": 5
+          "total_runs": 5,
+          "type_flags": {}
         }
       ],
       "id": "first-project",
@@ -11095,7 +11119,8 @@
           ],
           "subject": "postgres.local",
           "tone": "pass",
-          "total_runs": 5
+          "total_runs": 5,
+          "type_flags": {}
         },
         {
           "aggregate": "passed",
@@ -11718,7 +11743,8 @@
           ],
           "subject": "pg_duckdb",
           "tone": "pass",
-          "total_runs": 5
+          "total_runs": 5,
+          "type_flags": {}
         },
         {
           "aggregate": "passed",
@@ -12341,7 +12367,8 @@
           ],
           "subject": "pg_clickhouse",
           "tone": "pass",
-          "total_runs": 5
+          "total_runs": 5,
+          "type_flags": {}
         },
         {
           "aggregate": "stopped",
@@ -12486,7 +12513,8 @@
           ],
           "subject": "yugabyte",
           "tone": "fail",
-          "total_runs": 5
+          "total_runs": 5,
+          "type_flags": {}
         }
       ],
       "id": "project-build",
@@ -13631,7 +13659,8 @@
           ],
           "subject": "postgres.local",
           "tone": "pass",
-          "total_runs": 5
+          "total_runs": 5,
+          "type_flags": {}
         },
         {
           "aggregate": "passed",
@@ -14769,7 +14798,8 @@
           ],
           "subject": "pg_duckdb",
           "tone": "pass",
-          "total_runs": 5
+          "total_runs": 5,
+          "type_flags": {}
         },
         {
           "aggregate": "passed",
@@ -15907,7 +15937,8 @@
           ],
           "subject": "pg_clickhouse",
           "tone": "pass",
-          "total_runs": 5
+          "total_runs": 5,
+          "type_flags": {}
         },
         {
           "aggregate": "stopped",
@@ -16071,7 +16102,8 @@
           ],
           "subject": "yugabyte",
           "tone": "fail",
-          "total_runs": 5
+          "total_runs": 5,
+          "type_flags": {}
         }
       ],
       "id": "observability",
@@ -16326,7 +16358,8 @@
           ],
           "subject": "postgres.local",
           "tone": "pass",
-          "total_runs": 5
+          "total_runs": 5,
+          "type_flags": {}
         },
         {
           "aggregate": "passed",
@@ -16574,7 +16607,8 @@
           ],
           "subject": "pg_duckdb",
           "tone": "pass",
-          "total_runs": 5
+          "total_runs": 5,
+          "type_flags": {}
         },
         {
           "aggregate": "passed",
@@ -16822,7 +16856,8 @@
           ],
           "subject": "pg_clickhouse",
           "tone": "pass",
-          "total_runs": 5
+          "total_runs": 5,
+          "type_flags": {}
         },
         {
           "aggregate": "passed",
@@ -17070,7 +17105,8 @@
           ],
           "subject": "yugabyte",
           "tone": "pass",
-          "total_runs": 5
+          "total_runs": 5,
+          "type_flags": {}
         }
       ],
       "id": "incremental",
@@ -17305,7 +17341,8 @@
           ],
           "subject": "postgres.local",
           "tone": "pass",
-          "total_runs": 5
+          "total_runs": 5,
+          "type_flags": {}
         },
         {
           "aggregate": "passed",
@@ -17533,7 +17570,8 @@
           ],
           "subject": "pg_duckdb",
           "tone": "pass",
-          "total_runs": 5
+          "total_runs": 5,
+          "type_flags": {}
         },
         {
           "aggregate": "passed",
@@ -17761,7 +17799,8 @@
           ],
           "subject": "pg_clickhouse",
           "tone": "pass",
-          "total_runs": 5
+          "total_runs": 5,
+          "type_flags": {}
         },
         {
           "aggregate": "passed",
@@ -17989,7 +18028,8 @@
           ],
           "subject": "yugabyte",
           "tone": "pass",
-          "total_runs": 5
+          "total_runs": 5,
+          "type_flags": {}
         }
       ],
       "id": "snapshots",
