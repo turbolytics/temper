@@ -493,9 +493,11 @@ class LocalRunnerIO:
         if not loc["shared"]:
             # A database per run on a hosted service (teardown: drop_database) must not
             # outlive the run. Local services are discarded with their container.
-            if loc["kind"] == "pg" and (subj.teardown or {}).get("drop_database"):
+            how = (subj.teardown or {}).get("drop_database")
+            if loc["kind"] == "pg" and how:
+                # force (Redshift): end any session a tool left open on the run's database
                 with _conn(loc["cp"], loc["cp"]["maintdb"]) as c:
-                    c.execute(f'DROP DATABASE "{run}"')
+                    c.execute(f'DROP DATABASE "{run}"' + (" FORCE" if how == "force" else ""))
             return
         if loc["kind"] == "duck":
             con = self._duck(loc)

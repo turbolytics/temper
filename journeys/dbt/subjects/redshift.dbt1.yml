@@ -17,4 +17,4 @@ connect:
   secret_env: REDSHIFT_PASSWORD
   sslmode: require
 fresh: {new_database: true}
-teardown: {drop_database: true}
+teardown: {drop_database: force}  # Redshift: end sessions a tool left open

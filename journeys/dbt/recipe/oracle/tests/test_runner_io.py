@@ -342,3 +342,26 @@ sha1_hash: abc
         "https://github.com/dbt-labs/dbt-audit-helper.git @ 6c2bb2b8b8e3a3c6c9d0f1e2a3b4c5d6e7f8a9b0",
     ]
     assert parse_package_lock("") == []
+
+
+def test_a_hosted_database_can_be_force_dropped(monkeypatch, tmp_path):
+    """A session a tool left open (seen on Redshift after an Elementary cell) must not keep
+    a run's database alive: teardown drop_database: force ends such sessions."""
+    import contextlib
+    from journeys import runner_io
+    from journeys.runner_io import LocalRunnerIO
+    from journeys.subjects import Subject
+    sql = []
+
+    class Conn:
+        def execute(self, q, *a):
+            sql.append(q)
+
+    monkeypatch.setattr(runner_io, "_conn", lambda cp, db: contextlib.nullcontext(Conn()))
+    rs = Subject(id="rs", adapter="dbt-redshift", label="rs", teardown={"drop_database": "force"},
+                 connect={"via": "hosted", "host": "h", "port": 5439, "user": "admin", "dbname": "temper_dbt"})
+    io = LocalRunnerIO(rs, rs, project_dir=str(tmp_path), profiles_dir=str(tmp_path), log_dir=str(tmp_path))
+    io._db, io._ref_db = "j_1", "ref_1"
+    io.end_run(rs)
+    io.teardown()
+    assert sql == ['DROP DATABASE "j_1" FORCE', 'DROP DATABASE "ref_1" FORCE']
