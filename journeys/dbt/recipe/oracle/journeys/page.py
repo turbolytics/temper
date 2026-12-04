@@ -237,7 +237,7 @@ def _stopped_at(journey, cell):
 
 
 def _lead(journeys, report, cells, answer_label) -> str:
-    text = f"{_n(len(journeys), 'journey')} on {_n(len(report.subjects), 'database')}"
+    text = f"{_n(len(journeys), 'journey')} on {_n(len(report.subjects), getattr(report, 'subject_noun', 'database'))}"
     runs = sorted({len(c.runs) for c in cells.values()})
     if len(runs) == 1:
         text += f", {_n(runs[0], 'run')} each on fresh state"

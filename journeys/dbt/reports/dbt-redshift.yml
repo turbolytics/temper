@@ -16,3 +16,4 @@ journeys:
   - upgrade-incremental
   - upgrade-snapshots
   - upgrade-elementary
+subject_noun: dbt setup

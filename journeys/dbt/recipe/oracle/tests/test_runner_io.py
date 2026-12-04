@@ -308,3 +308,21 @@ def test_a_hosted_database_per_run_is_dropped_after_the_run_and_the_cell(monkeyp
     io.end_run(rs)
     io.teardown()
     assert sql == ['DROP DATABASE "j_1"', 'DROP DATABASE "ref_1"']
+
+
+def test_stop_errors_reads_dbt_v2_errors_too():
+    from journeys.runner_io import stop_errors
+    log = "\n".join([
+        "=================== Errors and Warnings ====================",
+        "\x1b[33m[warning]\x1b[0m [SemanticModelDeprecated (dbt1157)]: The package uses legacy YAML. Please migrate.",
+        "[error] [SerializationError (dbt1013)]: Invalid model definition `jaffle_shop.materialized`: Unrecognized key `jaffle_shop.materialized`. Custom keys must go under `+meta`.",
+        "  --> ../projects/jaffle-shop-classic/dbt_project.yml:24:21",
+        "[error] [DbtYamlValidationError (dbt1159)]: Deprecated test arguments: [\"values\"] at top-level detected. Please migrate to the new format.",
+        "[error] [DbtYamlValidationError (dbt1159)]: Deprecated test arguments: [\"values\"] at top-level detected. Please migrate to the new format.",
+        "Finished 'seed' with 3 errors for target 'subject' [232ms]",
+    ])
+    # errors only (not warnings), first sentence, each distinct message once
+    assert stop_errors(log) == [
+        "Invalid model definition `jaffle_shop.materialized`: Unrecognized key `jaffle_shop.materialized`",
+        'Deprecated test arguments: ["values"] at top-level detected',
+    ]

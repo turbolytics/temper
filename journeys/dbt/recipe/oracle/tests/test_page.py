@@ -631,3 +631,16 @@ def test_the_walkthrough_says_which_columns_a_limited_step_runs_on():
     j.phases[0].steps[0].only = ["yugabyte"]
     page = build_page(report([PG, "yugabyte"]), [j], SUBJECTS, {("j", PG): cell("j", PG, COMPLETED)}, review={})
     assert page["journeys"][0]["steps"][0]["only"] == "Only on YugabyteDB."
+
+
+def test_a_report_can_name_what_its_columns_are():
+    r = report([PG, "yugabyte"])
+    r.subject_noun = "dbt setup"
+    page = build_page(r, [jny("j")], SUBJECTS, {("j", PG): cell("j", PG, COMPLETED),
+                                                ("j", "yugabyte"): cell("j", "yugabyte", COMPLETED)}, review={})
+    assert page["lead"].startswith("1 journey on 2 dbt setups,")
+
+
+def test_columns_are_databases_unless_the_report_says_otherwise():
+    page = build_page(report([PG]), [jny("j")], SUBJECTS, {("j", PG): cell("j", PG, COMPLETED)}, review={})
+    assert page["lead"].startswith("1 journey on 1 database,")

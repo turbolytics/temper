@@ -40,6 +40,8 @@ def crash_signal_definition() -> str:
 
 _ANSI = re.compile(r"\x1b\[[0-9;]*m")
 _DBT_ERROR = re.compile(r"\b(Database|Runtime|Compilation) Error in ")
+# dbt v2 prints each error on one line: "[error] [SerializationError (dbt1013)]: message"
+_DBT2_ERROR = re.compile(r"^\[error\] \[[^\]]*\]: (.+)$")
 
 
 def stop_errors(log_text: str) -> List[str]:
@@ -52,11 +54,15 @@ def stop_errors(log_text: str) -> List[str]:
     """
     lines = [_ANSI.sub("", line) for line in log_text.splitlines()]
     out = []
-    for i, line in enumerate(lines[:-1]):
-        if not _DBT_ERROR.search(line):
-            continue
-        msg = lines[i + 1].strip()
-        if not msg or msg.startswith("["):
+    for i, line in enumerate(lines):
+        v2 = _DBT2_ERROR.match(line.strip())
+        if v2:
+            msg = v2.group(1).strip()
+        elif _DBT_ERROR.search(line) and i + 1 < len(lines):
+            msg = lines[i + 1].strip()
+            if not msg or msg.startswith("["):
+                continue
+        else:
             continue
         msg = msg.split(". ", 1)[0].rstrip(".")
         if msg not in out:
