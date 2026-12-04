@@ -176,7 +176,7 @@ publish-journeys-report:
 # Render a journeys report that is sent, not published (e.g. one with hosted
 # results): page.json and the built site stay in OUT, never under site/, and the
 # report becomes one self-contained HTML file, OUT/<report>.html.
-#   make private-journeys-report REPORT=dbt-motherduck RESULTS=<dir with ledger/> OUT=<private dir>
+#   make private-journeys-report REPORT=<id> RESULTS=<dir with ledger/> OUT=<private dir>
 private-journeys-report:
 	@test -n "$(RESULTS)" -a -n "$(OUT)" || { echo "set REPORT, RESULTS (the dir holding ledger/ and review.yml) and OUT (a private dir)"; exit 2; }
 	mkdir -p $(abspath $(OUT))/journeys

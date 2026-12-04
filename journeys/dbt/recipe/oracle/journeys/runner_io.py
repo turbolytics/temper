@@ -1,10 +1,10 @@
-"""The real RunnerIO seam: dbt and table fetch, run inside a container on the
-Compose network.
+"""The real RunnerIO seam: dbt and table fetch, run inside the runner container.
 
-``count_crashes`` and ``dbt_cmd`` are pure and unit-tested. ``LocalRunnerIO``
-is the live seam that ``run.run_cell`` drives from inside the runner container;
-it reaches each subject by its Compose service name. It is exercised by the
-plan's live smoke, not by unit tests.
+The pure helpers are unit-tested. ``LocalRunnerIO`` is the live seam that
+``run.run_cell`` drives; it is exercised by live runs. A subject is reached by
+its Compose service name, or by the host, path and credentials its subject file
+names. A subject reads any credential from the environment variable its
+``secret_env`` names; no credential is ever written to a profile, log or ledger.
 """
 import os
 import re
@@ -49,24 +49,36 @@ def dbt_cmd(cmd: List[str], profiles_dir: str, project_dir: str) -> List[str]:
     return list(cmd) + ["--profiles-dir", profiles_dir, "--project-dir", project_dir]
 
 
-def _conn(host, dbname, port, user, password):
+def _conn(cp, dbname):
     import psycopg
 
-    pw = f" password={password}" if password else ""
-    return psycopg.connect(
-        f"host={host} port={port} dbname={dbname} user={user}{pw}", autocommit=True
-    )
+    kw = dict(host=cp["host"], port=cp["port"], dbname=dbname, user=cp["user"], autocommit=True)
+    if cp["password"]:
+        kw["password"] = cp["password"]
+    for opt in ("sslmode", "sslrootcert"):
+        if cp.get(opt):
+            kw[opt] = cp[opt]
+    return psycopg.connect(**kw)
 
 
 def _cp(subj):
-    """A subject's connection parameters, with PostgreSQL defaults."""
+    """A subject's PostgreSQL connection parameters, with local defaults.
+
+    A Compose subject is reached by service name; a hosted one by ``host``. A
+    credential comes from the environment variable ``secret_env`` names.
+    """
     c = subj.connect
+    secret_env = c.get("secret_env")
     return {
-        "host": c.get("service", subj.id),
+        "host": c.get("host") or c.get("service", subj.id),
         "port": int(c.get("port", 5432)),
         "user": c.get("user", "postgres"),
-        "password": c.get("password", "postgres"),
-        "maintdb": c.get("dbname", "postgres"),  # the db to connect to for CREATE DATABASE
+        "password": os.environ.get(secret_env, "") if secret_env else c.get("password", "postgres"),
+        "password_env": secret_env,
+        "sslmode": c.get("sslmode"),
+        "sslrootcert": c.get("sslrootcert"),
+        "maintdb": c.get("dbname", "postgres"),  # the database to connect to
+        "shared": bool(c.get("shared")),         # one database for every run: a fresh schema each
     }
 
 
@@ -108,8 +120,8 @@ def built_relations(run_results: dict, manifest: dict = None) -> set:
 def canonical_key(rel: str, target_schema: str) -> str:
     """Name a built model independent of its run's schema.
 
-    A fresh run on a single-database service (MotherDuck) gets its own schema,
-    j_ab12, so j_ab12.customers and j_ab12_elementary.t become public.customers
+    A fresh run on a shared database (one database for every run) gets its own
+    schema, j_ab12, so j_ab12.customers and j_ab12_elementary.t become public.customers
     and public_elementary.t, the names a fresh PostgreSQL database gives them.
     """
     schema, _, table = rel.partition(".")
@@ -121,15 +133,19 @@ def canonical_key(rel: str, target_schema: str) -> str:
 
 
 def profile_yaml(name: str, adapter: str, threads: int, **f) -> str:
-    """profiles.yml for one target. Credentials never appear here: MotherDuck
-    reads its token from the MOTHERDUCK_TOKEN environment variable."""
+    """profiles.yml for one target. A credential never appears here: a password
+    is written as dbt's env_var() of the variable that holds it."""
     import yaml
 
     if adapter == "dbt-duckdb":
         out = {"type": "duckdb", "path": f["path"], "schema": f["schema"], "threads": threads}
     else:
+        password = "{{ env_var('%s') }}" % f["password_env"] if f.get("password_env") else f["password"]
         out = {"type": "postgres", "host": f["host"], "port": f["port"], "user": f["user"],
-               "password": f["password"], "dbname": f["dbname"], "schema": f["schema"], "threads": threads}
+               "password": password, "dbname": f["dbname"], "schema": f["schema"], "threads": threads}
+        for opt in ("sslmode", "sslrootcert"):
+            if f.get(opt):
+                out[opt] = f[opt]
     return yaml.safe_dump({name: {"target": "subject", "outputs": {"subject": out}}}, sort_keys=False)
 
 
@@ -154,10 +170,10 @@ def duck_type(t) -> str:
 class LocalRunnerIO:
     """Runs dbt as a subprocess and fetches tables, from inside the runner container.
 
-    One instance per (subject, reference) cell. PostgreSQL-wire subjects are
-    reached by Compose service name and get a fresh database per run. DuckDB
-    subjects get a fresh file (local) or a fresh schema in one database
-    (MotherDuck, which reads MOTHERDUCK_TOKEN from the environment).
+    One instance per (subject, reference) cell. A PostgreSQL service gets a
+    fresh database per run; a local DuckDB subject a fresh file. A shared
+    database (``shared: true``, PostgreSQL or a DuckDB ``path``) gets a fresh
+    schema per run, dropped when the run ends.
     """
 
     def __init__(self, subject, reference, project_dir, profiles_dir, log_dir, threads=4,
@@ -181,13 +197,17 @@ class LocalRunnerIO:
     # -- where a run lives -------------------------------------------------
     def _loc(self, subj, run) -> dict:
         if subj.adapter == "dbt-duckdb":
-            if subj.connect.get("via") == "motherduck":
-                return {"kind": "duck", "path": f"md:{subj.connect['database']}", "schema": run, "md": True}
+            if subj.connect.get("path"):
+                return {"kind": "duck", "path": subj.connect["path"], "schema": run,
+                        "shared": subj.connect.get("shared", True)}
             # One directory per run with a fixed file name: DuckDB names the catalog after
             # the file, and a catalog named like the schema makes "run.table" ambiguous.
-            return {"kind": "duck", "path": os.path.join(self.work_dir, run, "dbt.duckdb"), "schema": run, "md": False}
+            return {"kind": "duck", "path": os.path.join(self.work_dir, run, "dbt.duckdb"), "schema": run,
+                    "shared": False}
         cp = _cp(subj)
-        return {"kind": "pg", "cp": cp, "dbname": run, "schema": "public"}
+        if cp["shared"]:
+            return {"kind": "pg", "cp": cp, "dbname": cp["maintdb"], "schema": run, "shared": True}
+        return {"kind": "pg", "cp": cp, "dbname": run, "schema": "public", "shared": False}
 
     def _profile_name(self) -> str:
         # dbt resolves the profile named in the project's dbt_project.yml.
@@ -201,13 +221,15 @@ class LocalRunnerIO:
         loc = self._loc(subj, run)
         if loc["kind"] == "pg":
             cp = loc["cp"]
-            with _conn(cp["host"], cp["maintdb"], cp["port"], cp["user"], cp["password"]) as c:
-                c.execute(f'CREATE DATABASE "{run}"')
+            if not loc["shared"]:  # a shared database: dbt creates the run's schema itself
+                with _conn(cp, cp["maintdb"]) as c:
+                    c.execute(f'CREATE DATABASE "{run}"')
             text = profile_yaml(self._profile_name(), subj.adapter, self.threads, host=cp["host"],
                                 port=cp["port"], user=cp["user"], password=cp["password"],
-                                dbname=run, schema="public")
+                                password_env=cp["password_env"], sslmode=cp["sslmode"],
+                                sslrootcert=cp["sslrootcert"], dbname=loc["dbname"], schema=loc["schema"])
         else:
-            if not loc["md"]:
+            if not loc["shared"]:
                 os.makedirs(os.path.dirname(loc["path"]), exist_ok=True)
             text = profile_yaml(self._profile_name(), subj.adapter, self.threads,
                                 path=loc["path"], schema=loc["schema"])
@@ -287,20 +309,24 @@ class LocalRunnerIO:
     def _duck(self, loc):
         import duckdb
 
-        return duckdb.connect(loc["path"], read_only=not loc["md"]) if not loc["md"] else duckdb.connect(loc["path"])
+        return duckdb.connect(loc["path"]) if loc["shared"] else duckdb.connect(loc["path"], read_only=True)
 
     def _table(self, subj, run, rel, cons=None) -> Table:
         loc = self._loc(subj, run)
         quoted = ".".join(f'"{p}"' for p in rel.split("."))
         if loc["kind"] == "pg":
             cp = loc["cp"]
-            with _conn(cp["host"], run, cp["port"], cp["user"], cp["password"]) as c, c.cursor() as cur:
+            with _conn(cp, loc["dbname"]) as c, c.cursor() as cur:
                 cur.execute(f"SELECT * FROM {quoted}")
                 columns = [d.name for d in cur.description]
                 types = {d.name: _oid_type(d.type_code) for d in cur.description}
                 rows = [{col: str(v) for col, v in zip(columns, r)} for r in cur.fetchall()]
             return Table(columns=columns, types=types, rows=rows)
-        con = cons.setdefault(loc["path"], self._duck(loc)) if cons is not None else self._duck(loc)
+        if cons is None:
+            cons = {}
+        if loc["path"] not in cons:
+            cons[loc["path"]] = self._duck(loc)
+        con = cons[loc["path"]]
         cur = con.execute(f"SELECT * FROM {quoted}")
         columns = [d[0] for d in cur.description]
         types = {d[0]: duck_type(d[1]) for d in cur.description}
@@ -340,15 +366,24 @@ class LocalRunnerIO:
         return out
 
     def end_run(self, subject) -> None:
-        """Remove what a run left on a shared service: its schemas in MotherDuck."""
+        """Remove what a run left on a shared database: its own schemas, j_<id> and
+        j_<id>_*, and nothing else."""
         loc = self._loc(subject, self._db)
-        if loc["kind"] != "duck" or not loc["md"]:
+        if not loc["shared"]:
             return
-        con = self._duck(loc)
-        try:
-            for (schema,) in con.execute(
-                "select schema_name from information_schema.schemata where catalog_name = current_database() "
-                "and (schema_name = ? or starts_with(schema_name, ?))", [self._db, self._db + "_"]).fetchall():
-                con.execute(f'DROP SCHEMA IF EXISTS "{schema}" CASCADE')
-        finally:
-            con.close()
+        if loc["kind"] == "duck":
+            con = self._duck(loc)
+            try:
+                for (schema,) in con.execute(
+                    "select schema_name from information_schema.schemata where catalog_name = current_database() "
+                    "and (schema_name = ? or starts_with(schema_name, ?))", [self._db, self._db + "_"]).fetchall():
+                    con.execute(f'DROP SCHEMA IF EXISTS "{schema}" CASCADE')
+            finally:
+                con.close()
+            return
+        with _conn(loc["cp"], loc["dbname"]) as c:
+            schemas = [r[0] for r in c.execute(
+                "select schema_name from information_schema.schemata "
+                "where schema_name = %s or starts_with(schema_name, %s)", [self._db, self._db + "_"]).fetchall()]
+            for schema in schemas:
+                c.execute(f'DROP SCHEMA IF EXISTS "{schema}" CASCADE')

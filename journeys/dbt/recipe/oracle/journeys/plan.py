@@ -14,7 +14,6 @@ from journeys.subjects import load_subject
 
 K = 5
 K_CREDENTIALED = 2  # each run on a hosted, credentialed service costs money
-_CREDENTIALED = ("env", "motherduck")
 
 
 def _report(root, report_id):
@@ -30,7 +29,7 @@ def cells(root: str, report_id: str):
     out = []
     for j in journeys:
         for sid in report.subjects:
-            k = K_CREDENTIALED if subjects[sid].connect.get("via") in _CREDENTIALED else K
+            k = K_CREDENTIALED if subjects[sid].connect.get("secret_env") else K
             out.append((j, sid, report.answer_key or sid, k))
     return out
 
@@ -47,14 +46,28 @@ def services(root: str, report_id: str):
     return out
 
 
+def secret_envs(root: str, report_id: str):
+    """The environment variables a report's subjects read credentials from, by name only."""
+    report, subjects, _ = _report(root, report_id)
+    out = []
+    for sid in report.subjects:
+        name = subjects[sid].connect.get("secret_env")
+        if name and name not in out:
+            out.append(name)
+    return out
+
+
 def main(argv) -> int:
     ap = argparse.ArgumentParser(prog="oracle plan")
     ap.add_argument("--report", required=True)
     ap.add_argument("--root", default=os.path.normpath(os.path.join(os.path.dirname(__file__), "..", "..", "..")))
     ap.add_argument("--services", action="store_true")
+    ap.add_argument("--secret-env", action="store_true")
     a = ap.parse_args(argv)
     if a.services:
         print(" ".join(services(a.root, a.report)))
+    elif a.secret_env:
+        print(" ".join(secret_envs(a.root, a.report)))
     else:
         for j, s, ref, k in cells(a.root, a.report):
             print(j, s, ref, k)

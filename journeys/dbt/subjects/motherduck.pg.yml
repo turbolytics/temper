@@ -1,0 +1,19 @@
+id: motherduck.pg
+label: MotherDuck Postgres endpoint
+# MotherDuck's Postgres endpoint through dbt-postgres: the path a Postgres user
+# takes into MotherDuck. Same database (pg_test1), user and TLS settings as the
+# endpoint audit. The token is the password, read from MOTHERDUCK_TOKEN via
+# dbt's env_var(); it is never written to a profile, log or ledger.
+adapter: dbt-postgres
+connect:
+  via: hosted
+  host: pg.us-east-1-aws.motherduck.com
+  port: 5432
+  user: postgres
+  dbname: pg_test1
+  shared: true
+  secret_env: MOTHERDUCK_TOKEN
+  sslmode: verify-full
+  sslrootcert: /etc/ssl/certs/ca-certificates.crt  # Debian's CA bundle in the runner
+fresh: {new_schema: true}
+teardown: {drop_schema: true}

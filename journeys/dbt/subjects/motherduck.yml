@@ -1,10 +1,10 @@
 id: motherduck
-label: MotherDuck
-# MotherDuck through dbt-duckdb (path md:pg_test1), the path MotherDuck's dbt
-# docs give. Credentialed: the token comes from MOTHERDUCK_TOKEN, read from the
-# git-ignored .motherduck-token; it is never written to a profile, log or ledger.
-# Only database pg_test1. A fresh schema per run, dropped after the run.
+label: MotherDuck (dbt-duckdb)
+# MotherDuck through dbt-duckdb (path md:pg_test1), the path MotherDuck's dbt docs
+# give. Only database pg_test1; a fresh schema per run, dropped when the run ends.
+# The token is read from MOTHERDUCK_TOKEN (export it from the git-ignored
+# .motherduck-token); it is never written to a profile, log or ledger.
 adapter: dbt-duckdb
-connect: {via: motherduck, database: pg_test1, secret_env: MOTHERDUCK_TOKEN}
+connect: {via: duckdb, path: "md:pg_test1", shared: true, secret_env: MOTHERDUCK_TOKEN}
 fresh: {new_schema: true}
 teardown: {drop_schema: true}

@@ -33,7 +33,7 @@ reports, because they answer two different questions for two different buyers:
   managed PostgreSQL): every subject speaks PostgreSQL's dialect, so PostgreSQL
   is the row-level answer key. The claim is "is this a faithful drop-in for
   Postgres under a real dbt project?"
-- **Cloud data warehouses** (Snowflake, BigQuery, Redshift, MotherDuck): no
+- **Cloud data warehouses** (Snowflake, BigQuery, Redshift): no
   shared dialect, so there is no row-level answer key. The claim is "does dbt
   onboarding complete on this warehouse, and do the project's own tests pass?"
 
@@ -174,7 +174,6 @@ journeys/dbt/
     pg_duckdb.yml                force_execution on
     pg_clickhouse.yml            tutorial setup phase loads data into ClickHouse
     yugabyte.yml
-    motherduck.yml               a credentialed target
     snowflake.yml                ... any engine x deployment x toolchain, one file each
   reports/
     dbt-postgres.yml             subject group: Postgres-compatible databases
@@ -252,7 +251,7 @@ teardown: {drop_schema: true}
 ```
 
 - `connect.via: compose` brings up a service in `compose.yml`; `via: env`
-  injects credentials from a git-ignored secret, reusing the MotherDuck token
+  injects credentials from a git-ignored secret, reusing the credential
   pattern already in this repo (never committed, redacted from logs).
 - `fresh`/`teardown` say how a clean run is isolated: a new container, or a new
   schema or dataset dropped afterward. The runner reads them; the oracle, the
@@ -301,7 +300,7 @@ subjects: [postgres.local, postgres.remote, pg_duckdb, pg_clickhouse, yugabyte]
 id: dbt-warehouse
 title: dbt onboarding on cloud data warehouses
 answer_key: null                      # no shared dialect; project's own tests decide
-subjects: [snowflake, bigquery, redshift, motherduck]
+subjects: [snowflake, bigquery, redshift]
 ```
 
 - Each manifest runs the shared journey corpus against its own column set and
@@ -423,7 +422,7 @@ site reads only `page.json`.
 The same five journeys feed both reports. The validated start is the
 **Postgres-compatible report**: PostgreSQL 17 (answer key), pg_duckdb,
 pg_clickhouse and YugabyteDB — 5 journeys x 4 subjects = 20 cells, each run
-K times. The **warehouse report** (Snowflake, BigQuery, Redshift, MotherDuck)
+K times. The **warehouse report** (Snowflake, BigQuery, Redshift)
 is the next column set; each is one more subject file. Credentialed subjects run
 fewer repeats (K = 1-2) because each run costs money, and "fresh state" is a new
 schema or dataset, not a new container.
@@ -445,8 +444,7 @@ with cross-warehouse row comparison as a secondary differential.
 6. Link: the #34630 comment (drafted) and a #1098 comment/citation, each
    pointing at the published journey, posted by the user.
 7. Later: add the warehouse subjects and the `dbt-warehouse` manifest as a
-   second report, starting with MotherDuck (its credential pattern already
-   exists in the repo).
+   second report.
 
 ## What is left to the builder
 

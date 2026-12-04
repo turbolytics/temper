@@ -23,7 +23,10 @@ make journeys-dbt REPORT=dbt-postgres RESULTS=../compat-results           # run 
 make publish-journeys-report REPORT=dbt-postgres RESULTS=../compat-results # write site/journeys/dbt-postgres/
 
 # A report that is sent, not published (e.g. hosted results): one HTML file, never under site/.
-make private-journeys-report REPORT=dbt-motherduck RESULTS=<ledger dir> OUT=<private dir>
+make private-journeys-report REPORT=<id> RESULTS=<ledger dir> OUT=<private dir>
+
+# A credentialed subject reads its secret from the variable its secret_env names, e.g.
+MOTHERDUCK_TOKEN="$(cat ../../.motherduck-token)" make journeys-dbt REPORT=dbt-motherduck RESULTS=<private dir>
 ```
 
 Every completed run's output tables are compared with a reference build of the

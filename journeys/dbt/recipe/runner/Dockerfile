@@ -6,10 +6,8 @@ FROM python:3.12-slim
 RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates postgresql-client \
     && rm -rf /var/lib/apt/lists/*
 RUN pip install --no-cache-dir "dbt-core==1.12.8" "dbt-postgres==1.11.0" "psycopg[binary]==3.3.9" "PyYAML==6.0.3"
-# dbt-duckdb for local DuckDB and MotherDuck. DuckDB is pinned to the version
-# MotherDuck runs (it executes the client's version), so local DuckDB is a fair
-# control and version drift cannot look like a finding. The MotherDuck
-# extension is installed at build time, so runs do not download it.
+# dbt-duckdb for DuckDB subjects, local or shared. DuckDB is pinned, so two
+# DuckDB subjects run the same engine and version drift cannot look like a finding.
 RUN pip install --no-cache-dir "dbt-duckdb==1.11.1" "duckdb==2.0.1" \
     && python -c "import duckdb; duckdb.connect().execute('INSTALL motherduck')"
 

@@ -2,7 +2,7 @@
 -- A snapshot (SCD type 2), per dbt's "Snapshots" docs: it records how each row
 -- changes over time, with dbt_valid_from / dbt_valid_to columns. schema= (not
 -- target_schema=) puts it in <run schema>_snapshots, so runs on one shared
--- database (MotherDuck) stay isolated.
+-- database stay isolated.
 {{
     config(
         schema='snapshots',

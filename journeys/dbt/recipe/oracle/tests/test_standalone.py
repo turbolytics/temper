@@ -26,7 +26,7 @@ def test_a_private_report_is_not_indexed():
 
 
 def test_a_private_report_claims_no_public_address():
-    page = PAGE.replace("<title>T</title>", '<title>T</title>\\n<link rel="canonical" href="https://temper.turbolytics.io/journeys/dbt-motherduck/">\\n<meta property="og:url" content="https://temper.turbolytics.io/journeys/dbt-motherduck/">')
+    page = PAGE.replace("<title>T</title>", '<title>T</title>\\n<link rel="canonical" href="https://temper.turbolytics.io/journeys/private-report/">\\n<meta property="og:url" content="https://temper.turbolytics.io/journeys/private-report/">')
     out = standalone(page, "", "https://temper.turbolytics.io/")
     assert 'rel="canonical"' not in out
     assert 'og:url' not in out

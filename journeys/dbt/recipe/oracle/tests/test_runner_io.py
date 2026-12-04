@@ -66,16 +66,16 @@ def test_canonical_key_names_a_model_independent_of_its_run_schema():
     assert canonical_key("other.t", "j_ab12") == "other.t"
 
 
-def test_duckdb_profile_for_a_local_file_and_for_motherduck():
+def test_duckdb_profile_for_a_local_file_and_for_a_shared_service():
     import yaml
     from journeys.runner_io import profile_yaml
 
     local = yaml.safe_load(profile_yaml("jaffle_shop", "dbt-duckdb", path="/work/j_1.duckdb", schema="j_1", threads=4))
     out = local["jaffle_shop"]["outputs"]["subject"]
     assert (out["type"], out["path"], out["schema"], out["threads"]) == ("duckdb", "/work/j_1.duckdb", "j_1", 4)
-    md = yaml.safe_load(profile_yaml("jaffle_shop", "dbt-duckdb", path="md:pg_test1", schema="j_2", threads=4))
-    assert md["jaffle_shop"]["outputs"]["subject"]["path"] == "md:pg_test1"
-    assert "token" not in profile_yaml("p", "dbt-duckdb", path="md:pg_test1", schema="s", threads=1)
+    shared = yaml.safe_load(profile_yaml("jaffle_shop", "dbt-duckdb", path="hosted:db", schema="j_2", threads=4))
+    assert shared["jaffle_shop"]["outputs"]["subject"]["path"] == "hosted:db"
+    assert "token" not in profile_yaml("p", "dbt-duckdb", path="hosted:db", schema="s", threads=1)
 
 
 def test_postgres_profile_is_unchanged():
@@ -118,5 +118,49 @@ def test_a_step_that_finishes_is_unchanged():
 def test_logs_never_carry_a_secret():
     from journeys.run import redact_text
 
-    assert redact_text("connecting with md_SECRET123 to md:pg_test1", ["md_SECRET123"]) == \
-        "connecting with ***REDACTED*** to md:pg_test1"
+    assert redact_text("connecting with S3CRET to hosted:db", ["S3CRET"]) == \
+        "connecting with ***REDACTED*** to hosted:db"
+
+
+def test_a_postgres_password_is_read_from_the_environment_never_written():
+    import yaml
+    from journeys.runner_io import profile_yaml
+
+    text = profile_yaml("p", "dbt-postgres", threads=4, host="h", port=5432, user="u", password="",
+                        password_env="HOSTED_TOKEN", dbname="db", schema="j_1", sslmode="verify-full",
+                        sslrootcert="system")
+    out = yaml.safe_load(text)["p"]["outputs"]["subject"]
+    assert out["password"] == "{{ env_var('HOSTED_TOKEN') }}"
+    assert (out["sslmode"], out["sslrootcert"]) == ("verify-full", "system")
+
+
+def _io(subject):
+    from journeys.runner_io import LocalRunnerIO
+
+    return LocalRunnerIO(subject, subject, project_dir="/p", profiles_dir="/r", log_dir="/l")
+
+
+def test_a_shared_postgres_database_gets_a_fresh_schema_not_a_database():
+    from journeys.subjects import Subject
+
+    s = Subject(id="hosted.pg", adapter="dbt-postgres", label="x",
+                connect={"via": "hosted", "host": "h", "dbname": "db", "shared": True, "secret_env": "HOSTED_TOKEN"})
+    loc = _io(s)._loc(s, "j_1")
+    assert (loc["dbname"], loc["schema"], loc["shared"]) == ("db", "j_1", True)
+
+
+def test_a_postgres_service_gets_a_fresh_database_per_run():
+    from journeys.subjects import Subject
+
+    s = Subject(id="pg", adapter="dbt-postgres", label="x", connect={"via": "compose", "service": "pg"})
+    loc = _io(s)._loc(s, "j_1")
+    assert (loc["dbname"], loc["schema"], loc["shared"]) == ("j_1", "public", False)
+
+
+def test_a_shared_duckdb_service_uses_the_subjects_path():
+    from journeys.subjects import Subject
+
+    s = Subject(id="hosted", adapter="dbt-duckdb", label="x",
+                connect={"via": "duckdb", "path": "hosted:db", "shared": True})
+    loc = _io(s)._loc(s, "j_1")
+    assert (loc["path"], loc["schema"], loc["shared"]) == ("hosted:db", "j_1", True)
