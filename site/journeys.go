@@ -23,7 +23,7 @@ type journeysPage struct {
 	AnswerKeyLabel string `json:"answer_key_label"`
 	Method         string `json:"method"`
 	Lead           string `json:"lead"` // generated from the results by oracle page
-	// Card is the report's Case Studies card, written by the pipeline.
+	// Card is the report's card on the Reports page, written by the pipeline.
 	Card struct {
 		Type    string `json:"type"`
 		Title   string `json:"title"`

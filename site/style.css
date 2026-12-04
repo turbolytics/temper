@@ -75,6 +75,9 @@ header.top .bar {
 header.top nav { display: flex; flex-wrap: wrap; gap: 6px 24px; }
 header.top nav a { color: var(--text-muted); text-decoration: none; font-family: var(--font-mono); font-size: 14px; }
 header.top nav a:hover, header.top nav a[aria-current="page"] { color: var(--text); }
+header.top nav { align-items: center; }
+header.top nav a.nav-call { color: #0a0c10; padding: 6px 14px; }
+header.top nav a.nav-call:hover { color: #0a0c10; }
 
 main { padding-top: 48px; padding-bottom: 72px; }
 

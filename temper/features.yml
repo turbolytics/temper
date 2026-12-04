@@ -50,14 +50,20 @@ features:
   - id: site.findings_status
     description: "Checks every finding's GitHub issue, PR or Discussion, records the fields that decide its status in findings/snapshot.json, and reports each field that changed since the last check, with a proposed status where a rule decides it."
     requires: [unit]
+  - id: site.nav
+    description: "Every page's header names four items, in the order a buyer asks: What we test (the Capabilities page), Reports, Findings, and a Book a call button to the Contact page. The footer lists the same four."
+    requires: [unit]
+  - id: site.reports
+    description: "Builds the Reports page: one card for every published compatibility report and every published onboarding-journeys report, each card taken from its page.json and linking to its report page, plus links to the compatibility method and the Compatibility page. The old Case Studies address forwards to it."
+    requires: [unit]
   - id: site.case_studies
-    description: Builds the Case Studies pages, linked from the top-level nav and from each project's findings. Each card says its type. Correctness checks are audits written up with the project's approval. Every published compatibility report also gets a Compatibility card, taken from its page.json, that links to its report page. Every published onboarding-journeys report gets an Onboarding journeys card the same way, from the card its page.json carries.
+    description: "Lists the case studies, audits written up with the project's approval, at the top of the Findings page. Each card says its type, and each project's findings link its case study. Each case study keeps its own page under case-studies/."
     requires: [unit]
   - id: site.contact
-    description: Builds the Contact page, with a call link, an email, what to send us and a link to the Capabilities page, which describes the offers. Every contact link on the site points to it so no visitor leaves the site to reach us.
+    description: Builds the Contact page, which the header's Book a call button opens, with a call link, an email, what to send us and a link to the Capabilities page, which describes the offers. Every contact link on the site points to it so no visitor leaves the site to reach us.
     requires: [unit]
   - id: site.capabilities
-    description: "Builds the Capabilities page, linked from the header and footer of every page. It leads with the value to a vendor (new users should meet the product, not the issue tracker), then says what we run: compatibility tests, correctness tests and onboarding journey tests. It defines an onboarding journey, says no journey report is published yet, gives example journeys, says what a customer gets, and links to the Contact page."
+    description: "Builds the Capabilities page, named What we test in the header and footer of every page. It leads with the value to a vendor (new users should meet the product, not the issue tracker), then says what we run: compatibility tests, correctness tests and onboarding journey tests. It defines an onboarding journey, says no journey report is published yet, gives example journeys, says what a customer gets, and links to the Contact page."
     requires: [unit]
   - id: site.compatibility_reports
     description: Features compatibility tests on the home page, first among the three kinds of test. The home page says what a compatibility test checks, that every test reruns on each release, and links to a compatibility report, the Capabilities page and the Contact page. The Capabilities page says what a customer gets and that the report stays independent.
