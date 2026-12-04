@@ -47,10 +47,12 @@ type jSubject struct {
 }
 
 type jStep struct {
+	Phase     string   `json:"phase"`
+	Cmd       string   `json:"cmd"`
+	Does      string   `json:"does"` // what the step does, in plain words
 	Quote     string   `json:"quote"`
 	Source    string   `json:"source"`
 	Read      string   `json:"read"`
-	Cmd       string   `json:"cmd"`
 	AnswerKey []string `json:"answer_key"`
 }
 
@@ -62,9 +64,11 @@ type jPhase struct {
 type jJourney struct {
 	ID      string   `json:"id"`
 	Name    string   `json:"name"`
+	Why     string   `json:"why"` // why this journey matters to a new user
 	Source  string   `json:"source"`
 	Invalid bool     `json:"invalid"`
 	Phases  []jPhase `json:"phases"`
+	Steps   []jStep  `json:"steps"` // every step in order: the walkthrough table
 }
 
 type jRun struct {

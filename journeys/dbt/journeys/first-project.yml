@@ -1,25 +1,30 @@
 id: first-project
 name: A first dbt project
-# dbt-labs' canonical starter project. The README's "Running this project" is
-# the first thing a new analyst does.
+why: >
+  dbt Labs' default starter project, jaffle_shop. Its README's "Running this
+  project" is the very first thing a new dbt user runs: connect, load the
+  sample data, build the models, test them.
 source: https://github.com/dbt-labs/jaffle-shop-classic
 commit: fd7bfacae4f497ff044a6a0275268676bf1b64c3
 phases:
   - id: connect
     steps:
       - cmd: [dbt, debug]
+        does: Checks that dbt can reach the database with the connection in profiles.yml. Nothing is created yet.
         quote: "$ dbt debug"
         source: https://github.com/dbt-labs/jaffle-shop-classic#running-this-project
         read: 2026-12-03
   - id: load
     steps:
       - cmd: [dbt, seed]
+        does: Loads the project's CSV files (customers, orders, payments) into the database as raw tables.
         quote: "$ dbt seed"
         source: https://github.com/dbt-labs/jaffle-shop-classic#running-this-project
         read: 2026-12-03
   - id: build
     steps:
       - cmd: [dbt, run]
+        does: Builds the models. Staging models clean up the raw tables, then the customers and orders tables are built from them. We compare those two tables with PostgreSQL's.
         quote: "$ dbt run"
         source: https://github.com/dbt-labs/jaffle-shop-classic#running-this-project
         read: 2026-12-03
@@ -27,6 +32,7 @@ phases:
   - id: test
     steps:
       - cmd: [dbt, test]
+        does: Runs the project's data tests (unique, not null, accepted values, relationships) against the built tables.
         quote: "$ dbt test"
         source: https://github.com/dbt-labs/jaffle-shop-classic#running-this-project
         read: 2026-12-03

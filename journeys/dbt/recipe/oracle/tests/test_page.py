@@ -45,6 +45,21 @@ def test_journeys_carry_step_attribution():
     assert step["cmd"] == "dbt run"
 
 
+def test_journeys_carry_why_and_step_walkthrough():
+    j = jny("first-project")
+    j.why = "The very first thing a new dbt user runs."
+    j.phases[0].steps[0].does = "Builds the models."
+    page = build_page(report([PG]), [j], SUBJECTS,
+                      {("first-project", PG): cell("first-project", PG, COMPLETED)}, review={})
+    row = page["journeys"][0]
+    assert row["why"] == "The very first thing a new dbt user runs."
+    step = row["phases"][0]["steps"][0]
+    assert step["does"] == "Builds the models."
+    assert step["phase"] == "p"  # each step names its phase, for the walkthrough table
+    # the walkthrough table is one flat list of steps, in order
+    assert [s["does"] for s in row["steps"]] == ["Builds the models."]
+
+
 def test_cell_carries_per_run_detail():
     c = cell("obs", "yugabyte", ["stopped at step 2"] * 5)
     page = build_page(report([PG, "yugabyte"]), [jny("obs")], SUBJECTS,

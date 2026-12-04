@@ -107,6 +107,21 @@ func TestJourneysStepShowsAttribution(t *testing.T) {
 	}
 }
 
+func TestJourneysWalkthroughIsATwoColumnTable(t *testing.T) {
+	temper.Covers(t, "site.journeys_published")
+	page := read(t, filepath.Join(buildJourneys(t, journeysGolden), journeysReportPage))
+	for _, want := range []string{
+		`<table class="journey-steps">`,
+		"<th>Step</th><th>What it does</th>",
+		"The very first thing a new dbt user runs.",          // the journey's why, from page.json
+		"Loads the project&#39;s CSV files into raw tables.", // a step's does, from page.json
+	} {
+		if !strings.Contains(page, want) {
+			t.Errorf("the walkthrough is missing %q", want)
+		}
+	}
+}
+
 func TestJourneysSiteComputesNothing(t *testing.T) {
 	temper.Covers(t, "site.journeys_published")
 	dir := mutatedJourneys(t, func(v map[string]any) { v["page_version"] = "journeys-2" })

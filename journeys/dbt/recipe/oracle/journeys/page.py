@@ -57,28 +57,31 @@ def _cell_view(cell) -> dict:
     }
 
 
+def _step_view(phase_id, st) -> dict:
+    return {
+        "phase": phase_id,
+        "cmd": " ".join(st.cmd),
+        "does": st.does,
+        "quote": st.quote,
+        "source": st.source,
+        "read": st.read,
+        "answer_key": st.answer_key,
+    }
+
+
 def _journey_view(j, invalid) -> dict:
     return {
         "id": j.id,
         "name": j.name,
+        "why": j.why,
         "source": j.source,
         "invalid": j.id in invalid,
         "phases": [
-            {
-                "id": ph.id,
-                "steps": [
-                    {
-                        "quote": st.quote,
-                        "source": st.source,
-                        "read": st.read,
-                        "cmd": " ".join(st.cmd),
-                        "answer_key": st.answer_key,
-                    }
-                    for st in ph.steps
-                ],
-            }
+            {"id": ph.id, "steps": [_step_view(ph.id, st) for st in ph.steps]}
             for ph in j.phases
         ],
+        # The walkthrough table: every step in order, each naming its phase.
+        "steps": [_step_view(ph.id, st) for ph in j.phases for st in ph.steps],
     }
 
 

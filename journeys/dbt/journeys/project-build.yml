@@ -1,32 +1,38 @@
 id: project-build
 name: Project build with dbt packages
-# dbt-labs' current jaffle-shop demo (the dbt 1.x branch; pip install dbt now
-# gives dbt 2, which refuses the postgres adapter). Installs dbt_utils, dbt_date
-# and dbt-audit-helper, seeds the sample data, then builds and tests.
+why: >
+  dbt Labs' current demo project, and what a new user builds next: a real
+  project that installs community packages, loads a year of sample data, and
+  builds and tests everything with one command. (This is its dbt 1.x branch;
+  `pip install dbt` now gives dbt 2, which refuses the postgres adapter.)
 source: https://github.com/dbt-labs/jaffle-shop
 commit: 7be2c5838dbdeca8e915d4e46db70e910753d7f6
 phases:
   - id: connect
     steps:
       - cmd: [dbt, debug]
+        does: Checks that dbt can reach the database. Nothing is created yet.
         quote: "$ dbt debug"
         source: https://github.com/dbt-labs/jaffle-shop/tree/jaffle-shop-old#-load-the-data
         read: 2026-12-04
   - id: deps
     steps:
       - cmd: [dbt, deps]
+        does: Installs the packages the project depends on (dbt_utils, dbt_date and dbt-audit-helper).
         quote: "run a `dbt deps` ... This will install the dbt packages configured in the `packages.yml` file."
         source: https://github.com/dbt-labs/jaffle-shop/tree/jaffle-shop-old#-load-the-data
         read: 2026-12-04
   - id: load
     steps:
       - cmd: [dbt, seed, --full-refresh, --vars, '{"load_source_data": true}']
+        does: Loads a year of sample jaffle shop data from the project's CSVs into raw tables, replacing any earlier load.
         quote: "dbt seed --full-refresh --vars '{\"load_source_data\": true}'"
         source: https://github.com/dbt-labs/jaffle-shop/tree/jaffle-shop-old#-load-the-data
         read: 2026-12-04
   - id: build
     steps:
       - cmd: [dbt, build]
+        does: Builds and tests every model in dependency order, from staging to marts such as customers and orders. One failing test fails the build. We compare customers and orders with PostgreSQL's.
         quote: "Run a `dbt build` to build the project."
         source: https://github.com/dbt-labs/jaffle-shop/tree/jaffle-shop-old#-build-the-project
         read: 2026-12-04

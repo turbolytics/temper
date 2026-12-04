@@ -73,6 +73,18 @@ def test_answer_key_optional(tmp_path):
     assert j.phases[2].steps[0].answer_key == ["customers", "orders"]
 
 
+def test_why_and_does_optional(tmp_path):
+    j = load_journey(write(tmp_path, VALID))
+    assert j.why is None and j.phases[0].steps[0].does is None
+    body = VALID.replace(
+        '            quote: "$ dbt debug"\n',
+        '            quote: "$ dbt debug"\n            does: Checks the connection.\n',
+    ) + "    why: The first thing a new user runs.\n"
+    j2 = load_journey(write(tmp_path, body))
+    assert j2.why == "The first thing a new user runs."
+    assert j2.phases[0].steps[0].does == "Checks the connection."
+
+
 def test_project_optional(tmp_path):
     j = load_journey(write(tmp_path, VALID))
     assert j.project is None

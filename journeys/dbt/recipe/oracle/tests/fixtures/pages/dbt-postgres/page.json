@@ -35,6 +35,8 @@
             {
               "answer_key": null,
               "cmd": "dbt debug",
+              "does": "Checks that dbt can reach the database.",
+              "phase": "connect",
               "quote": "$ dbt debug",
               "read": "2026-12-03",
               "source": "https://github.com/dbt-labs/jaffle-shop-classic#running-this-project"
@@ -47,6 +49,8 @@
             {
               "answer_key": null,
               "cmd": "dbt seed",
+              "does": "Loads the project's CSV files into raw tables.",
+              "phase": "load",
               "quote": "$ dbt seed",
               "read": "2026-12-03",
               "source": "https://github.com/dbt-labs/jaffle-shop-classic#running-this-project"
@@ -62,6 +66,8 @@
                 "orders"
               ],
               "cmd": "dbt run",
+              "does": "Builds the models.",
+              "phase": "build",
               "quote": "$ dbt run",
               "read": "2026-12-03",
               "source": "https://github.com/dbt-labs/jaffle-shop-classic#running-this-project"
@@ -74,6 +80,8 @@
             {
               "answer_key": null,
               "cmd": "dbt test",
+              "does": "Runs the data tests.",
+              "phase": "test",
               "quote": "$ dbt test",
               "read": "2026-12-03",
               "source": "https://github.com/dbt-labs/jaffle-shop-classic#running-this-project"
@@ -81,7 +89,49 @@
           ]
         }
       ],
-      "source": "https://github.com/dbt-labs/jaffle-shop-classic"
+      "source": "https://github.com/dbt-labs/jaffle-shop-classic",
+      "steps": [
+        {
+          "answer_key": null,
+          "cmd": "dbt debug",
+          "does": "Checks that dbt can reach the database.",
+          "phase": "connect",
+          "quote": "$ dbt debug",
+          "read": "2026-12-03",
+          "source": "https://github.com/dbt-labs/jaffle-shop-classic#running-this-project"
+        },
+        {
+          "answer_key": null,
+          "cmd": "dbt seed",
+          "does": "Loads the project's CSV files into raw tables.",
+          "phase": "load",
+          "quote": "$ dbt seed",
+          "read": "2026-12-03",
+          "source": "https://github.com/dbt-labs/jaffle-shop-classic#running-this-project"
+        },
+        {
+          "answer_key": [
+            "customers",
+            "orders"
+          ],
+          "cmd": "dbt run",
+          "does": "Builds the models.",
+          "phase": "build",
+          "quote": "$ dbt run",
+          "read": "2026-12-03",
+          "source": "https://github.com/dbt-labs/jaffle-shop-classic#running-this-project"
+        },
+        {
+          "answer_key": null,
+          "cmd": "dbt test",
+          "does": "Runs the data tests.",
+          "phase": "test",
+          "quote": "$ dbt test",
+          "read": "2026-12-03",
+          "source": "https://github.com/dbt-labs/jaffle-shop-classic#running-this-project"
+        }
+      ],
+      "why": "The very first thing a new dbt user runs."
     },
     {
       "id": "observability",
@@ -94,6 +144,8 @@
             {
               "answer_key": null,
               "cmd": "dbt debug",
+              "does": "Checks that dbt can reach the database.",
+              "phase": "connect",
               "quote": "$ dbt debug",
               "read": "2026-12-03",
               "source": "https://github.com/dbt-labs/jaffle-shop-classic#running-this-project"
@@ -106,6 +158,8 @@
             {
               "answer_key": null,
               "cmd": "dbt seed",
+              "does": "Loads the project's CSV files into raw tables.",
+              "phase": "load",
               "quote": "$ dbt seed",
               "read": "2026-12-03",
               "source": "https://github.com/dbt-labs/jaffle-shop-classic#running-this-project"
@@ -121,6 +175,8 @@
                 "orders"
               ],
               "cmd": "dbt run",
+              "does": "Builds the models.",
+              "phase": "build",
               "quote": "$ dbt run",
               "read": "2026-12-03",
               "source": "https://github.com/dbt-labs/jaffle-shop-classic#running-this-project"
@@ -133,6 +189,8 @@
             {
               "answer_key": null,
               "cmd": "dbt test",
+              "does": "Runs the data tests.",
+              "phase": "test",
               "quote": "$ dbt test",
               "read": "2026-12-03",
               "source": "https://github.com/dbt-labs/jaffle-shop-classic#running-this-project"
@@ -140,7 +198,49 @@
           ]
         }
       ],
-      "source": "https://github.com/dbt-labs/jaffle-shop-classic"
+      "source": "https://github.com/dbt-labs/jaffle-shop-classic",
+      "steps": [
+        {
+          "answer_key": null,
+          "cmd": "dbt debug",
+          "does": "Checks that dbt can reach the database.",
+          "phase": "connect",
+          "quote": "$ dbt debug",
+          "read": "2026-12-03",
+          "source": "https://github.com/dbt-labs/jaffle-shop-classic#running-this-project"
+        },
+        {
+          "answer_key": null,
+          "cmd": "dbt seed",
+          "does": "Loads the project's CSV files into raw tables.",
+          "phase": "load",
+          "quote": "$ dbt seed",
+          "read": "2026-12-03",
+          "source": "https://github.com/dbt-labs/jaffle-shop-classic#running-this-project"
+        },
+        {
+          "answer_key": [
+            "customers",
+            "orders"
+          ],
+          "cmd": "dbt run",
+          "does": "Builds the models.",
+          "phase": "build",
+          "quote": "$ dbt run",
+          "read": "2026-12-03",
+          "source": "https://github.com/dbt-labs/jaffle-shop-classic#running-this-project"
+        },
+        {
+          "answer_key": null,
+          "cmd": "dbt test",
+          "does": "Runs the data tests.",
+          "phase": "test",
+          "quote": "$ dbt test",
+          "read": "2026-12-03",
+          "source": "https://github.com/dbt-labs/jaffle-shop-classic#running-this-project"
+        }
+      ],
+      "why": "The very first thing a new dbt user runs."
     }
   ],
   "matrix": [

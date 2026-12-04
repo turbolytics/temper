@@ -47,21 +47,19 @@
 {{range .Journeys}}
 <div class="journey" id="{{.ID}}">
 <h3>{{.Name}}</h3>
-<p class="muted small">Source: <a href="{{.Source}}">{{.Source}}</a></p>
-{{range .Phases}}
-<div class="phase">
-<h4>{{.ID}}</h4>
-<ol class="steps">
+{{if .Why}}<p class="journey-why">{{.Why}}</p>{{end}}
+<p class="journey-source">Source: <a href="{{.Source}}">{{.Source}}</a></p>
+<table class="journey-steps">
+<thead><tr><th>Step</th><th>What it does</th></tr></thead>
+<tbody>
 {{range .Steps}}
-<li>
-<code>{{.Cmd}}</code>
-<span class="quote muted">{{.Quote}}</span>
-<span class="attribution muted small">from <a href="{{.Source}}">the tutorial</a>, read {{.Read}}</span>
-</li>
+<tr>
+<td class="step-cmd"><span class="phase">{{.Phase}}</span><code>{{.Cmd}}</code></td>
+<td class="step-does">{{.Does}}<span class="attribution">The tutorial: “{{.Quote}}” · <a href="{{.Source}}">source</a>, read {{.Read}}</span></td>
+</tr>
 {{end}}
-</ol>
-</div>
-{{end}}
+</tbody>
+</table>
 </div>
 {{end}}
 </section>

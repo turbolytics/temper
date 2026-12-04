@@ -22,6 +22,8 @@ class Step:
     source: str
     read: str
     answer_key: Optional[List[str]] = None
+    # What this step does, in plain words, for the report's walkthrough.
+    does: Optional[str] = None
 
 
 @dataclass
@@ -40,6 +42,8 @@ class Journey:
     # Where the runner checked this journey's project out, when it is not the
     # source repo's basename (e.g. a source project plus an added package).
     project: Optional[str] = None
+    # Why this journey matters to a new user, shown above its walkthrough.
+    why: Optional[str] = None
 
 
 def _step(phase_id: str, raw: dict) -> Step:
@@ -55,6 +59,7 @@ def _step(phase_id: str, raw: dict) -> Step:
         source=str(raw["source"]),
         read=str(raw["read"]),
         answer_key=list(answer_key) if answer_key else None,
+        does=raw.get("does"),
     )
 
 
@@ -72,4 +77,5 @@ def load_journey(path: str) -> Journey:
         commit=doc["commit"],
         phases=phases,
         project=doc.get("project"),
+        why=doc.get("why"),
     )
