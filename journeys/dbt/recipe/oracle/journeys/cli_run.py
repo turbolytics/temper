@@ -1,0 +1,59 @@
+"""`oracle run` — run one journey K times against one subject, write the ledger.
+
+    oracle run --journey <id> --subject <id> --reference postgres.local \
+      --k 5 --root <project-dir> --out <results-dir>
+
+Writes <out>/ledger/<journey>.<subject>/runs.jsonl.
+"""
+import argparse
+import os
+
+from journeys.load import load_journey
+from journeys.reports import load_report  # noqa: F401  (kept for CLI symmetry)
+from journeys.run import run_cell, write_ledger
+from journeys.subjects import load_subject
+
+DEFAULT_ROOT = os.path.normpath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
+
+
+def _default_io(root: str, out: str):
+    from journeys.runner_io import DockerRunnerIO
+
+    return DockerRunnerIO(
+        compose_file=os.path.join(root, "compose.yml"),
+        project_dir="/projects/jaffle-shop-classic",
+        profiles_dir="/runner",
+        log_dir=os.path.join(out, "logs"),
+    )
+
+
+def main(argv, io=None) -> int:
+    ap = argparse.ArgumentParser(prog="oracle run")
+    ap.add_argument("--journey", required=True)
+    ap.add_argument("--subject", required=True)
+    ap.add_argument("--reference", default="postgres.local")
+    ap.add_argument("--k", type=int, default=5)
+    ap.add_argument("--root", default=DEFAULT_ROOT)
+    ap.add_argument("--out", required=True)
+    args = ap.parse_args(argv)
+
+    journey = load_journey(os.path.join(args.root, "journeys", args.journey + ".yml"))
+    subject = load_subject(os.path.join(args.root, "subjects", args.subject + ".yml"))
+    reference = load_subject(os.path.join(args.root, "subjects", args.reference + ".yml"))
+
+    if io is None:
+        io = _default_io(args.root, args.out)
+
+    cell = run_cell(journey, subject, reference, args.k, io)
+
+    ledger_dir = os.path.join(args.out, "ledger", f"{journey.id}.{subject.id}")
+    os.makedirs(ledger_dir, exist_ok=True)
+    secret = subject.connect.get("secret_value")
+    write_ledger(
+        cell,
+        os.path.join(ledger_dir, "runs.jsonl"),
+        redact=[secret] if secret else None,
+    )
+    if hasattr(io, "teardown"):
+        io.teardown()
+    return 0
