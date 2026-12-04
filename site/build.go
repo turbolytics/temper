@@ -66,7 +66,8 @@ type page struct {
 	// product, the Postgres version it targets and a reply address.
 	ReportRequest  template.URL
 	Reports        []pageData   // every published compatibility report, for the index
-	StudyCards     []studyCard  // the Case Studies page: audits, then published reports
+	CaseStudyCards []studyCard  // the Findings page's case studies
+	ReportCards    []studyCard  // the Reports page: every published report
 	Report         pageData     // the report a compat-report.html page shows
 	JourneysReport journeysPage // the report a journeys-report.html page shows
 }
@@ -77,8 +78,8 @@ const reportRequest = "mailto:danny@turbolytics.io?subject=Compatibility%20repor
 	"&body=Product%3A%20%0APostgres%20version%20you%20target%3A%20%0AEmail%3A%20%0A"
 
 // caseStudy is an audit written up with the project's approval. Each one has
-// its own template, case-<Slug>.html, and is linked from the Case Studies
-// index, the home page and the project's findings.
+// its own template, case-<Slug>.html, and is linked from the Findings page,
+// the home page and the project's findings.
 type caseStudy struct {
 	Slug    string // the page lives at case-studies/<Slug>/
 	Repo    string // the findings.csv repo it belongs to
@@ -87,8 +88,8 @@ type caseStudy struct {
 	Type    string // what kind of work it was, such as "Correctness check"
 }
 
-// studyCard is one card on the Case Studies page: a written-up audit, or a
-// published compatibility report.
+// studyCard is one card: a case study on the Findings page, or a published
+// report on the Reports page.
 type studyCard struct {
 	Type, Title, Summary, Href, LinkText string
 }
@@ -209,7 +210,7 @@ func Build(opts Options) error {
 	}
 	base := page{Inventory: inv, CaseStudies: caseStudies, Snippet: snippet, Home: h, SiteURL: cfg.SiteURL, GoogleCode: cfg.GoogleVerification,
 		CSS: "style.css?v=" + contentHash(css), ReportRequest: reportRequest, Reports: reports,
-		StudyCards: studyCards(caseStudies, reports, journeysReports)}
+		CaseStudyCards: caseStudyCards(caseStudies), ReportCards: reportCards(reports, journeysReports)}
 	out := []struct {
 		path, tmpl, title, rel, url, description string
 	}{
@@ -219,9 +220,9 @@ func Build(opts Options) error {
 			fmt.Sprintf("Bugs Temper helped find in %d open-source projects with %s GitHub stars. Each finding links to the issue, the fix and a Temper matrix.", h.Projects, h.Stars)},
 		{"tutorial/index.html", "tutorial.html", "Design with Temper · Temper by Turbolytics", "../", "tutorial/",
 			"A seven-step tutorial that designs Temper itself with Temper: levels, features, invariants, complete lists of cases, tests and the matrix."},
-		{"case-studies/index.html", "case-studies.html", "Case Studies · Temper by Turbolytics", "../", "case-studies/",
-			"Audits of open-source systems against their own documented guarantees, written up with each project's approval."},
-		{"capabilities/index.html", "capabilities.html", "Capabilities · Temper by Turbolytics", "../", "capabilities/",
+		{"reports/index.html", "reports.html", "Reports · Temper by Turbolytics", "../", "reports/",
+			"Published compatibility and onboarding journey reports. Each one tests a product the way its users would and shows every difference with a way to reproduce it."},
+		{"capabilities/index.html", "capabilities.html", "What we test · Temper by Turbolytics", "../", "capabilities/",
 			"Compatibility tests, correctness tests and onboarding journey tests for data systems. We find what breaks for a new user before the user does."},
 		{"contact/index.html", "contact.html", "Contact · Temper by Turbolytics", "../", "contact/",
 			"Book a call or email Turbolytics about compatibility, correctness and onboarding journey tests for your data system."},
@@ -325,6 +326,11 @@ func Build(opts Options) error {
 		return err
 	}
 	if err := os.WriteFile(filepath.Join(opts.Out, "og.png"), img, 0o644); err != nil {
+		return err
+	}
+	// The Case Studies index held the published reports, so its address
+	// forwards to the Reports page.
+	if err := write(filepath.Join(opts.Out, "case-studies", "index.html"), movedPage("../reports/", cfg.SiteURL+"reports/")); err != nil {
 		return err
 	}
 	var sm strings.Builder
@@ -565,13 +571,20 @@ func contentHash(data []byte) string {
 	return hex.EncodeToString(sum[:])[:12]
 }
 
-// studyCards lists the written-up audits, then every published
-// compatibility report. A report's card is the one its page.json carries.
-func studyCards(studies []caseStudy, reports []pageData, journeys []journeysPage) []studyCard {
+// caseStudyCards lists the written-up audits. Each Href is from the site root.
+func caseStudyCards(studies []caseStudy) []studyCard {
 	var out []studyCard
 	for _, c := range studies {
-		out = append(out, studyCard{c.Type, c.Title, c.Summary, c.Slug + "/", "Read the case study"})
+		out = append(out, studyCard{c.Type, c.Title, c.Summary, "case-studies/" + c.Slug + "/", "Read the case study"})
 	}
+	return out
+}
+
+// reportCards lists every published compatibility report, then every
+// published onboarding-journeys report. Each card is the one its page.json
+// carries.
+func reportCards(reports []pageData, journeys []journeysPage) []studyCard {
+	var out []studyCard
 	for _, r := range reports {
 		out = append(out, studyCard{r.Card.Type, r.Card.Title, r.Card.Summary,
 			"../compatibility/postgres-17/" + r.Slug + "/", "Read the report"})
@@ -581,4 +594,23 @@ func studyCards(studies []caseStudy, reports []pageData, journeys []journeysPage
 			"../journeys/" + j.ReportID + "/", "Read the report"})
 	}
 	return out
+}
+
+// movedPage forwards an old address to its new one, so links already sent
+// keep working. rel is the path from the old page to the new one.
+func movedPage(rel, canonical string) []byte {
+	return []byte(`<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Moved</title>
+<meta name="robots" content="noindex">
+<meta http-equiv="refresh" content="0; url=` + rel + `">
+<link rel="canonical" href="` + canonical + `">
+</head>
+<body>
+<p>This page moved to <a href="` + rel + `">` + canonical + `</a>.</p>
+</body>
+</html>
+`)
 }

@@ -4,6 +4,17 @@
 <p class="breadth">{{.Home.Projects}} {{plural .Home.Projects "project" "projects"}} · {{.Home.Stars}} GitHub stars · {{.Home.Issues}} {{plural .Home.Issues "issue" "issues"}} · {{if .Home.Fixed}}<strong class="fixed-count">{{.Home.Fixed}} fixed</strong> · {{end}}{{.Home.PRs}} {{plural .Home.PRs "pull request" "pull requests"}}{{if .Home.Reports}} · {{.Home.Reports}} {{plural .Home.Reports "report" "reports"}}{{end}}</p>
 <p>Temper helped find these bugs. We reported each one to the project's maintainers, with a reproduction and a Temper matrix, which is the table of what we tested and what passed. The list also shows the pull requests that fix or test them. The status shows where each one stands. When an audit found no bug worth filing, the list links to the report we posted instead.</p>
 
+{{if .CaseStudyCards}}<section class="studies" id="case-studies">
+<h2>Case studies</h2>
+<p>Audits written up with the project's approval.</p>
+{{range .CaseStudyCards}}<article class="study">
+<p class="study-type">{{.Type}}</p>
+<h3><a href="{{$.Base}}{{.Href}}">{{.Title}}</a></h3>
+<p>{{.Summary}}</p>
+<p><a href="{{$.Base}}{{.Href}}">{{.LinkText}}</a></p>
+</article>
+{{end}}</section>
+{{end}}
 <div class="findings-layout">
 <nav class="sidebar" aria-label="Projects">
 <h2>Projects</h2>

@@ -14,7 +14,7 @@ import (
 	"github.com/turbolytics/temper/findings"
 )
 
-var pages = []string{"index.html", "findings/index.html", "tutorial/index.html", "case-studies/index.html", "case-studies/feldera/index.html", "contact/index.html", "capabilities/index.html",
+var pages = []string{"index.html", "findings/index.html", "tutorial/index.html", "reports/index.html", "case-studies/feldera/index.html", "contact/index.html", "capabilities/index.html",
 	"compatibility/index.html", "compatibility/method/index.html", "compatibility/postgres-17/index.html"}
 
 // build builds the real repository into a temp directory.
@@ -477,12 +477,12 @@ func TestContactOnEveryPage(t *testing.T) {
 	temper.Covers(t, "site.contact")
 	out := build(t, false)
 	rel := map[string]string{"index.html": "./", "findings/index.html": "../", "tutorial/index.html": "../",
-		"case-studies/index.html": "../", "case-studies/feldera/index.html": "../../", "contact/index.html": "../", "capabilities/index.html": "../",
+		"reports/index.html": "../", "case-studies/feldera/index.html": "../../", "contact/index.html": "../", "capabilities/index.html": "../",
 		"compatibility/index.html": "../", "compatibility/method/index.html": "../../", "compatibility/postgres-17/index.html": "../../"}
 	for _, p := range pages {
 		page := read(t, filepath.Join(out, p))
-		if !strings.Contains(page, `<a data-ph="nav-contact" href="`+rel[p]+`contact/">Contact</a>`) {
-			t.Errorf("%s has no Contact link in the header to the site's own contact page", p)
+		if !strings.Contains(page, `<a class="button nav-call" data-ph="nav-call" href="`+rel[p]+`contact/">Book a call</a>`) {
+			t.Errorf("%s has no Book a call button in the header to the site's own contact page", p)
 		}
 		if strings.Contains(page, "https://turbolytics.io/contact") {
 			t.Errorf("%s still sends visitors to turbolytics.io/contact", p)
@@ -524,8 +524,8 @@ func TestCapabilitiesPage(t *testing.T) {
 		if rel == "" {
 			rel = "./"
 		}
-		if !strings.Contains(read(t, filepath.Join(out, p)), `<a href="`+rel+`capabilities/">Capabilities</a>`) {
-			t.Errorf("%s has no Capabilities link in the header", p)
+		if !strings.Contains(read(t, filepath.Join(out, p)), `<a href="`+rel+`capabilities/">What we test</a>`) {
+			t.Errorf("%s has no What we test link in the header", p)
 		}
 	}
 }
@@ -713,22 +713,71 @@ func TestGoogleVerificationOnlyWithCode(t *testing.T) {
 	}
 }
 
-func TestCaseStudiesAreLinkedFromNavAndFindings(t *testing.T) {
-	temper.Covers(t, "site.case_studies")
+// The header answers a buyer's questions in order: what you test, what you
+// published, what you found, and how to talk to you. The footer repeats it.
+func TestNavAnswersABuyersQuestions(t *testing.T) {
+	temper.Covers(t, "site.nav")
 	out := build(t, false)
 	for _, p := range pages {
-		depth := strings.Count(p, "/")
-		want := `<a href="` + strings.Repeat("../", depth) + `case-studies/">Case Studies</a>`
-		if depth == 0 {
-			want = `<a href="./case-studies/">Case Studies</a>`
+		rel := strings.Repeat("../", strings.Count(p, "/"))
+		if rel == "" {
+			rel = "./"
 		}
-		if page := read(t, filepath.Join(out, p)); !strings.Contains(page, want) {
-			t.Errorf("%s: nav lacks %s", p, want)
+		page := read(t, filepath.Join(out, p))
+		nav := page[strings.Index(page, "<nav>"):]
+		nav = nav[:strings.Index(nav, "</nav>")+len("</nav>")]
+		want := "<nav>\n" +
+			`<a href="` + rel + `capabilities/">What we test</a>` + "\n" +
+			`<a href="` + rel + `reports/">Reports</a>` + "\n" +
+			`<a href="` + rel + `findings/">Findings</a>` + "\n" +
+			`<a class="button nav-call" data-ph="nav-call" href="` + rel + `contact/">Book a call</a>` + "\n</nav>"
+		if nav != want {
+			t.Errorf("%s: header nav is\n%s\nwant\n%s", p, nav, want)
+		}
+		footer := page[strings.Index(page, "<footer>"):]
+		for _, link := range []string{
+			`<li><a href="` + rel + `capabilities/">What we test</a></li>`,
+			`<li><a href="` + rel + `reports/">Reports</a></li>`,
+			`<li><a href="` + rel + `findings/">Findings</a></li>`,
+			`<li><a href="` + rel + `contact/">Book a call</a></li>`,
+		} {
+			if !strings.Contains(footer, link) {
+				t.Errorf("%s: footer lacks %s", p, link)
+			}
+		}
+		for _, gone := range []string{">Case Studies</a>", ">Compatibility</a>", ">Contact</a>", ">Capabilities</a>"} {
+			if strings.Contains(nav, gone) || strings.Contains(footer, gone) {
+				t.Errorf("%s still names %s in the header or footer", p, gone)
+			}
 		}
 	}
-	index := read(t, filepath.Join(out, "case-studies/index.html"))
-	if !strings.Contains(index, `href="feldera/"`) {
-		t.Error("the Case Studies index does not link the Feldera case study")
+}
+
+// Case studies live on the Findings page, and the old Case Studies address
+// forwards to Reports, where the published reports now are.
+func TestCaseStudiesLiveOnTheFindingsPage(t *testing.T) {
+	temper.Covers(t, "site.case_studies")
+	out := build(t, false)
+	findingsPage := read(t, filepath.Join(out, "findings/index.html"))
+	i := strings.Index(findingsPage, `id="case-studies"`)
+	if i < 0 {
+		t.Fatal("the findings page has no Case studies section")
+	}
+	studies := findingsPage[i:]
+	studies = studies[:strings.Index(studies, "</section>")]
+	for _, want := range []string{`<p class="study-type">Correctness check</p>`, `href="../case-studies/feldera/"`} {
+		if !strings.Contains(studies, want) {
+			t.Errorf("the findings page's Case studies section lacks %s", want)
+		}
+	}
+	if j := strings.Index(findingsPage, `class="findings-layout"`); j < i {
+		t.Error("the Case studies section comes after the findings list")
+	}
+	old := read(t, filepath.Join(out, "case-studies/index.html"))
+	for _, want := range []string{`<meta http-equiv="refresh" content="0; url=../reports/">`, `<link rel="canonical" href="` + siteURL + `reports/">`, `<a href="../reports/">`} {
+		if !strings.Contains(old, want) {
+			t.Errorf("the old Case Studies page does not forward to Reports: lacks %s", want)
+		}
 	}
 	study := read(t, filepath.Join(out, "case-studies/feldera/index.html"))
 	for _, want := range []string{
@@ -742,7 +791,7 @@ func TestCaseStudiesAreLinkedFromNavAndFindings(t *testing.T) {
 			t.Errorf("the Feldera case study does not link %s", want)
 		}
 	}
-	findingsPage := read(t, filepath.Join(out, "findings/index.html"))
+	findingsPage = read(t, filepath.Join(out, "findings/index.html"))
 	section := findingsPage[strings.Index(findingsPage, `id="feldera-feldera"`):]
 	section = section[:strings.Index(section, "</section>")]
 	if !strings.Contains(section, `href="../case-studies/feldera/"`) {

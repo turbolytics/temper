@@ -190,13 +190,13 @@ func TestJourneysDescriptionIsTheReportsGeneratedLead(t *testing.T) {
 	}
 }
 
-func TestCaseStudiesListEveryPublishedJourneysReport(t *testing.T) {
-	temper.Covers(t, "site.case_studies")
+func TestReportsPageListsEveryPublishedJourneysReport(t *testing.T) {
+	temper.Covers(t, "site.reports")
 	b, _ := os.ReadFile(filepath.Join(journeysGolden, "dbt-postgres", "page.json"))
 	var v map[string]any
 	json.Unmarshal(b, &v)
 	card := v["card"].(map[string]any)
-	page := read(t, filepath.Join(buildJourneys(t, journeysGolden), "case-studies", "index.html"))
+	page := read(t, filepath.Join(buildJourneys(t, journeysGolden), "reports", "index.html"))
 	for _, want := range []string{
 		html.EscapeString(card["type"].(string)),
 		html.EscapeString(card["title"].(string)),
@@ -204,7 +204,7 @@ func TestCaseStudiesListEveryPublishedJourneysReport(t *testing.T) {
 		`href="../journeys/dbt-postgres/"`,
 	} {
 		if !strings.Contains(page, want) {
-			t.Errorf("the Case Studies page is missing %q", want)
+			t.Errorf("the Reports page is missing %q", want)
 		}
 	}
 }

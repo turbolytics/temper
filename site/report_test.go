@@ -254,7 +254,7 @@ func TestGenericCompatibilityPagesNameNoPublishedProduct(t *testing.T) {
 
 func TestCaseStudyCardsShowTheirType(t *testing.T) {
 	temper.Covers(t, "site.case_studies")
-	page := read(t, filepath.Join(build(t, false), "case-studies/index.html"))
+	page := read(t, filepath.Join(build(t, false), "findings/index.html"))
 	if !strings.Contains(page, `<p class="study-type">Correctness check</p>`) {
 		t.Error("the Feldera card doesn't say it's a correctness check")
 	}
@@ -263,14 +263,26 @@ func TestCaseStudyCardsShowTheirType(t *testing.T) {
 	}
 }
 
-func TestPublishedReportsAreCompatibilityCaseStudies(t *testing.T) {
-	temper.Covers(t, "site.case_studies")
-	page := read(t, filepath.Join(buildReports(t), "case-studies/index.html"))
+func TestReportsPageListsEveryPublishedCompatibilityReport(t *testing.T) {
+	temper.Covers(t, "site.reports")
+	out := buildReports(t)
+	page := read(t, filepath.Join(out, "reports/index.html"))
+	for _, want := range []string{`href="../compatibility/method/"`, `href="../compatibility/"`} {
+		if !strings.Contains(page, want) {
+			t.Errorf("reports page lacks %q", want)
+		}
+	}
+	if strings.Contains(page, `href="../case-studies/feldera/"`) {
+		t.Error("the reports page lists a case study; case studies belong on Findings")
+	}
+	if !strings.Contains(read(t, filepath.Join(out, "capabilities/index.html")), `data-ph="capabilities-reports" href="../reports/"`) {
+		t.Error("the capabilities page's reports button does not open the Reports page")
+	}
 	card := golden(t, "acmedb.release")["card"].(map[string]any)
 	for _, want := range []string{`<p class="study-type">` + card["type"].(string) + `</p>`, `href="../compatibility/postgres-17/acmedb-2.0.1/"`,
 		card["title"].(string), card["summary"].(string)} {
 		if !strings.Contains(page, want) {
-			t.Errorf("case studies page lacks %q", want)
+			t.Errorf("reports page lacks %q", want)
 		}
 	}
 }
