@@ -34,8 +34,9 @@ co run --rm --no-deps $MOUNTS runner plan --report "$REPORT" --root /journeys > 
 failed=0
 while read -r j s ref k; do
   echo "run $j x $s (reference $ref, K=$k)"
+  # </dev/null: docker compose run reads stdin, and would swallow the rest of the plan.
   if ! co run --rm --no-deps -e MOTHERDUCK_TOKEN -e DBT_THREADS -v "$RESULTS":/results $MOUNTS \
-      runner run --journey "$j" --subject "$s" --reference "$ref" --k "$k" --root /journeys --out /results; then
+      runner run --journey "$j" --subject "$s" --reference "$ref" --k "$k" --root /journeys --out /results </dev/null; then
     echo "FAILED: $j x $s" >&2
     failed=1
   fi
