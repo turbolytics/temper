@@ -24,8 +24,22 @@ first thing a new analyst does." A duplicate is an asset here: it reprices an
 exotic or known crash as a default-onboarding crash.
 
 Five journeys give enough surface to open a conversation with many vendors at
-once: any product that claims PostgreSQL compatibility can be dropped into the
-same five journeys.
+once: the same five journeys run against any product that claims to run dbt.
+
+**Two reports, not one.** The same five journeys publish as two separate
+reports, because they answer two different questions for two different buyers:
+
+- **Postgres-compatible databases** (pg_duckdb, pg_clickhouse, YugabyteDB, a
+  managed PostgreSQL): every subject speaks PostgreSQL's dialect, so PostgreSQL
+  is the row-level answer key. The claim is "is this a faithful drop-in for
+  Postgres under a real dbt project?"
+- **Cloud data warehouses** (Snowflake, BigQuery, Redshift, MotherDuck): no
+  shared dialect, so there is no row-level answer key. The claim is "does dbt
+  onboarding complete on this warehouse, and do the project's own tests pass?"
+
+Same journey corpus, same subject files, different column sets and different
+oracles. That difference is what makes them two reports rather than two column
+bands on one page (see "Reports" below).
 
 ## Goals
 
@@ -35,9 +49,11 @@ same five journeys.
 - The product is the system under test. The real tool (dbt) runs live against
   it, so the product's own catalog queries, transactions and plan choices are
   exercised, not a recorded statement replay.
-- PostgreSQL 17 is a column and the answer key. A journey that does not
-  complete on PostgreSQL is marked invalid (a broken journey, never a product
-  finding).
+- PostgreSQL 17 is a column and, in the Postgres-compatible report, the
+  row-level answer key. A journey that does not complete on PostgreSQL is marked
+  invalid (a broken journey, never a product finding). In the warehouse report
+  there is no shared-dialect answer key, so the verdict is step success plus the
+  project's own dbt tests passing (see "Reports").
 - Everything after the initial mining is deterministic: pinned images by
   digest, pinned tool versions, pinned project commits, fixed seed data, a
   fixed verdict rule, and a fixed repeat count. The only non-deterministic
@@ -154,11 +170,15 @@ journeys/dbt/
   subjects/
     postgres.local.yml           Docker PostgreSQL 17 (baseline / answer key)
     postgres.remote.yml          a managed PostgreSQL (RDS, Cloud SQL)
+    postgres.local.dbt2.yml      same engine, dbt-core 2.x (adapter refused -> a finding)
     pg_duckdb.yml                force_execution on
     pg_clickhouse.yml            tutorial setup phase loads data into ClickHouse
     yugabyte.yml
     motherduck.yml               a credentialed target
-    snowflake.yml                ... any engine x deployment, one file each
+    snowflake.yml                ... any engine x deployment x toolchain, one file each
+  reports/
+    dbt-postgres.yml             subject group: Postgres-compatible databases
+    dbt-warehouse.yml            subject group: cloud data warehouses
   recipe/
     runner/Dockerfile            dbt-core + adapter + the project at a pinned commit
     oracle/                      Python: run a journey K times, compare, write the ledger
@@ -204,22 +224,22 @@ phases:
 - A step with `answer_key` compares the named finished tables to PostgreSQL's.
 - A loader test fails if any step lacks `quote`, `source` or `read`.
 
-### Subjects: engine x deployment, self-describing
+### Subjects: engine x deployment x toolchain, self-describing
 
-A subject is an engine in a particular deployment, and the same engine can be
-several subjects. The id is a compound key, matching the repo's convention
-(`clickhouse.v26_11.single` vs `.replicated`, `pg_clickhouse.release` vs
-`.control`): `postgres.local`, `postgres.remote`, `snowflake`, `bigquery`. The
-`subjects/` directory is flat; the deployment lives in the id, never in a
-folder taxonomy.
+A subject is an engine in a particular deployment, driven by a particular
+toolchain, and the same engine can be several subjects. The id is a compound
+key, matching the repo's convention (`clickhouse.v26_11.single` vs
+`.replicated`, `pg_clickhouse.release` vs `.control`): `postgres.local`,
+`postgres.remote`, `snowflake`, `bigquery`. The `subjects/` directory is flat;
+every dimension lives in the id, never in a folder taxonomy.
 
-Each subject declares how to reach that deployment and how a clean run is
-isolated. Nothing else in the pipeline looks at these fields.
+Each subject declares how to reach that deployment, which adapter drives it, and
+how a clean run is isolated. Nothing else in the pipeline looks at these fields.
 
 ```yaml
 # subjects/postgres.local.yml
 id: postgres.local
-adapter: dbt-postgres
+adapter: dbt-postgres          # pins dbt-core 1.x: dbt 2 refuses this adapter
 connect: {via: compose, service: reference}
 fresh: {new_database: true}
 
@@ -241,6 +261,68 @@ teardown: {drop_schema: true}
   PostgreSQL", "Snowflake"). So "the same five journeys on local Postgres vs a
   managed Postgres vs a warehouse" is an ordinary set of columns, and a
   difference between them is itself a finding.
+
+**The dbt version is a subject dimension, carried by the adapter, not a journey
+field.** A journey is toolchain-agnostic mined steps (`dbt deps`, `dbt seed`,
+`dbt run`); the tutorial never pins a dbt version. What determines which
+dbt-core works is the engine's adapter, which already lives on the subject. So
+testing two dbt versions against one engine is two subjects, with the version in
+the id:
+
+```yaml
+# subjects/postgres.local.dbt2.yml
+id: postgres.local.dbt2
+adapter: dbt-postgres
+dbt_core: "2.x"
+connect: {via: compose, service: reference}
+fresh: {new_database: true}
+```
+
+This turns the incompatibility into a finding instead of a config error. The
+`postgres.local.dbt2` column does not fail out of band; its journeys **stop at
+the connect phase** with "The 'postgres' adapter is not yet supported by dbt" —
+a legitimate onboarding-blocked cell. You add a `.dbt2` column only where
+testing that toolchain tells you something.
+
+### Reports: a named subject group over the shared journey corpus
+
+A report is a named group of subjects. The journeys and subject files are
+defined once and shared; a report manifest picks which columns appear and
+publishes as its own page. Two manifests give two separate reports.
+
+```yaml
+# reports/dbt-postgres.yml
+id: dbt-postgres
+title: dbt onboarding on Postgres-compatible databases
+answer_key: postgres.local            # row-level comparison available
+subjects: [postgres.local, postgres.remote, pg_duckdb, pg_clickhouse, yugabyte]
+
+# reports/dbt-warehouse.yml
+id: dbt-warehouse
+title: dbt onboarding on cloud data warehouses
+answer_key: null                      # no shared dialect; project's own tests decide
+subjects: [snowflake, bigquery, redshift, motherduck]
+```
+
+- Each manifest runs the shared journey corpus against its own column set and
+  emits its own `page.json` -> its own site page, exactly as the compat pipeline
+  emits one report per product.
+- `answer_key` is a property of the **report**, not the subject. The
+  Postgres-compatible report names `postgres.local` as the row-level key, so a
+  cell can be "wrong result". The warehouse report has no key, so its primary
+  verdict is step success plus the project's own dbt tests; cross-warehouse row
+  comparison stays a secondary differential where a dialect allows it.
+- A subject can appear in both groups if it genuinely fits both, but the
+  manifest makes that an explicit editorial choice, not an accident of a tag.
+
+**The journey x subject grid is sparse, and gaps are declared.** Not every
+journey runs on every subject: the snapshots or incremental journey may not be
+meaningful on an engine, and credentialed subjects run fewer journeys on a
+budget. A journey declares the subjects it applies to; a cell that is
+deliberately empty carries a reason, the way Temper's lattice rule forbids a
+silent gap (`temper.Exempts` with a reason, never a blank). "We did not run
+snapshots on Snowflake" shows up as an exempted cell reading "credentialed, K=1
+budget", not an absence the reader has to interpret.
 
 ### Step outcomes
 
@@ -289,25 +371,29 @@ rule or names the difference; nothing is hidden.
 
 ```
 dbt/
-  ledger/<journey>.<product>/runs.jsonl     K runs: per-step outcomes, crash counts, evidence refs
-  reports/<product>/                         generated by the oracle
-    page.json                                everything the site shows
+  ledger/<journey>.<subject>/runs.jsonl      K runs: per-step outcomes, crash counts, evidence refs
+  reports/<report-id>/                        one per manifest (dbt-postgres, dbt-warehouse)
+    page.json                                everything that report's page shows
     matrix.json
   review.yml                                 hand-written: narrative, attribution confirmation,
                                              and the issue each finding maps to (#34630, #1098)
 ```
 
-`make publish-journeys-report RESULTS=../compat-results` runs the oracle's
-`page` step, which reads the ledger plus `review.yml` and writes `page.json`
-to `site/journeys/<product>/`. The site reads only `page.json`.
+The ledger is keyed by `<journey>.<subject>` and is shared: a subject that sits
+in both manifests is run once, and each report reads the cells its manifest
+names. `make publish-journeys-report RESULTS=../compat-results` runs the
+oracle's `page` step once per report manifest, reading the shared ledger plus
+`review.yml` and writing each `page.json` to `site/journeys/<report-id>/`. The
+site reads only `page.json`.
 
 ### The report UI (three levels, fed entirely by page.json)
 
-- **Level 1, the matrix.** Journeys down the side, products across (PostgreSQL
-  first as the answer key). Each cell shows the aggregate outcome and the
-  K-distribution: "completed", "stopped at Build (4/5)", "1 wrong result". The
-  top line states the positioning: "N of 5 onboarding journeys break on this
-  product."
+- **Level 1, the matrix.** One matrix per report. Journeys down the side, the
+  report's subjects across (in the Postgres-compatible report, PostgreSQL first
+  as the answer key). Each cell shows the aggregate outcome and the
+  K-distribution: "completed", "stopped at Build (4/5)", "1 wrong result"; an
+  exempted cell shows its reason. The top line states the positioning: "N of 5
+  onboarding journeys break on this product."
 - **Level 2, a cell.** Phases down the side (connect, setup, load, build, test,
   docs), each with its per-run spread. The stopping phase is marked.
 - **Level 3, a step.** The quoted command, the source link and the date read,
@@ -334,29 +420,33 @@ to `site/journeys/<product>/`. The site reads only `page.json`.
 | 4 | Incremental models | dbt official incremental-models docs | to mine |
 | 5 | Snapshots (SCD type 2) | dbt official snapshots docs | to mine |
 
-The subject column set is open. The validated start is PostgreSQL 17 (answer
-key), pg_duckdb, pg_clickhouse and YugabyteDB. Any engine x deployment is one
-more subject file: a managed PostgreSQL, MotherDuck, Snowflake, BigQuery,
-Redshift, Databricks. Credentialed subjects run fewer repeats (K = 1-2) because
-each run costs money, and "fresh state" is a new schema or dataset, not a new
-container. With the four validated subjects, 5 journeys x 4 = 20 cells, each
-run K times.
+The same five journeys feed both reports. The validated start is the
+**Postgres-compatible report**: PostgreSQL 17 (answer key), pg_duckdb,
+pg_clickhouse and YugabyteDB — 5 journeys x 4 subjects = 20 cells, each run
+K times. The **warehouse report** (Snowflake, BigQuery, Redshift, MotherDuck)
+is the next column set; each is one more subject file. Credentialed subjects run
+fewer repeats (K = 1-2) because each run costs money, and "fresh state" is a new
+schema or dataset, not a new container.
 
-A note on the answer key as subjects widen: PostgreSQL cannot be a row-level
-answer key across SQL dialects. For a non-PostgreSQL warehouse the primary
-verdict is step success plus the project's own dbt tests passing (jaffle_shop
-and Elementary ship their own). Row comparison stays as a secondary,
-cross-warehouse differential where the dialect allows it.
+The two reports exist because the answer key differs, not because the journeys
+do (see "Reports"): PostgreSQL cannot be a row-level answer key across SQL
+dialects, so the warehouse report's primary verdict is step success plus the
+project's own dbt tests passing (jaffle_shop and Elementary ship their own),
+with cross-warehouse row comparison as a secondary differential.
 
 ## Rollout
 
-1. Build `journeys/dbt/` with journeys 1-3 (already proven) and the oracle.
+1. Build `journeys/dbt/` with journeys 1-3 (already proven), the oracle, and the
+   `dbt-postgres` report manifest.
 2. Mine journeys 4 and 5 from dbt's official docs, with attribution.
-3. Run all 20 cells, K = 5, into compat-results.
+3. Run all 20 Postgres-compatible cells, K = 5, into compat-results.
 4. Write `review.yml`: the narrative and the two issue mappings.
-5. Build the site pages. Publish.
+5. Build and publish the `dbt-postgres` report page.
 6. Link: the #34630 comment (drafted) and a #1098 comment/citation, each
    pointing at the published journey, posted by the user.
+7. Later: add the warehouse subjects and the `dbt-warehouse` manifest as a
+   second report, starting with MotherDuck (its credential pattern already
+   exists in the repo).
 
 ## What is left to the builder
 
