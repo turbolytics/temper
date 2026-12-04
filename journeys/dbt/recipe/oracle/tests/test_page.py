@@ -148,6 +148,15 @@ def test_step_compared_line_comes_from_the_answer_key():
     assert page["journeys"][0]["steps"][0]["compared"] == "Compared with Local PostgreSQL: customers, orders."
 
 
+def test_finding_dropped_when_its_cell_did_not_break():
+    # review.yml maps a cell to an issue, but the results decide: a cell that
+    # completed shows no linked issue.
+    review = {"findings": [{"journey": "obs", "subject": "yugabyte", "issue": "https://x/1"}]}
+    cells = {("obs", PG): cell("obs", PG, COMPLETED), ("obs", "yugabyte"): cell("obs", "yugabyte", COMPLETED)}
+    page = build_page(report([PG, "yugabyte"]), [jny("obs")], SUBJECTS, cells, review)
+    assert page["findings"] == []
+
+
 def test_page_version_is_stamped():
     page = build_page(report([PG]), [jny("first-project")], SUBJECTS,
                       {("first-project", PG): cell("first-project", PG, COMPLETED)}, review={})

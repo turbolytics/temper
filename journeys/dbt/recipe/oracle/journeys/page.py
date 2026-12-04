@@ -168,6 +168,8 @@ def build_page(report, journeys, subjects: Dict, cells: Dict[Tuple[str, str], ob
             continue
         key = (f["journey"], f["subject"])
         c = by_cell.get(key, {})
+        if not _broke(c.get("aggregate")):
+            continue  # the results decide: a cell that did not break shows no issue
         findings.append({
             "journey": f["journey"],
             "subject": f["subject"],
