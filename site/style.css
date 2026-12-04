@@ -429,3 +429,11 @@ table.journey-steps { width: 100%; border-collapse: collapse; table-layout: fixe
 }
 .step-does .compared { display: block; margin-top: 6px; font-size: 14px; color: var(--text); }
 .journey-outputs { font: 13px var(--font-mono); color: var(--text); margin: 0 0 6px; }
+.journeys-matrix td.cell .cell-head { display: block; font-weight: 600; font-size: 14px; }
+.journeys-matrix td.cell .cell-sub { display: block; margin-top: 4px; font-size: 11px; opacity: 0.85; }
+.journeys-legend .legend-item { white-space: nowrap; }
+.journeys-legend .legend-item .swatch { margin-right: 6px; }
+table.journeys-summary { width: 100%; border-collapse: collapse; margin: 14px 0 0; font-size: 14px; }
+.journeys-summary th { font: 500 12px var(--font-mono); text-transform: uppercase; letter-spacing: 0.1em; color: var(--text-faint); text-align: left; padding: 0 12px 8px 0; border-bottom: 1px solid var(--border-strong); }
+.journeys-summary td { padding: 9px 12px 9px 0; border-bottom: 1px solid var(--border); color: var(--text-muted); vertical-align: top; }
+.journeys-summary td:last-child { color: var(--text); }

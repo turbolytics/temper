@@ -622,6 +622,7 @@
       "distribution": {
         "passed": 5
       },
+      "headline": "control",
       "journey": "first-project",
       "label": "control \u00b7 8 models",
       "models_compared": 8,
@@ -958,6 +959,7 @@
           ]
         }
       ],
+      "sub": "8 models",
       "subject": "postgres.local",
       "tone": "pass",
       "total_runs": 5,
@@ -971,6 +973,7 @@
       "distribution": {
         "passed": 5
       },
+      "headline": "same output",
       "journey": "first-project",
       "label": "completed \u00b7 same output",
       "models_compared": 8,
@@ -1307,6 +1310,7 @@
           ]
         }
       ],
+      "sub": "",
       "subject": "pg_duckdb",
       "tone": "pass",
       "total_runs": 5,
@@ -1320,6 +1324,7 @@
       "distribution": {
         "passed": 5
       },
+      "headline": "same output",
       "journey": "first-project",
       "label": "completed \u00b7 same output",
       "models_compared": 8,
@@ -1656,6 +1661,7 @@
           ]
         }
       ],
+      "sub": "",
       "subject": "pg_clickhouse",
       "tone": "pass",
       "total_runs": 5,
@@ -1669,6 +1675,7 @@
       "distribution": {
         "stopped": 5
       },
+      "headline": "stopped",
       "journey": "first-project",
       "label": "stopped 5/5",
       "models_compared": 8,
@@ -1785,6 +1792,7 @@
           ]
         }
       ],
+      "sub": "5 of 5 runs",
       "subject": "yugabyte",
       "tone": "fail",
       "total_runs": 5,
@@ -1798,6 +1806,7 @@
       "distribution": {
         "passed": 5
       },
+      "headline": "control",
       "journey": "project-build",
       "label": "control \u00b7 19 models",
       "models_compared": 19,
@@ -2409,6 +2418,7 @@
           ]
         }
       ],
+      "sub": "19 models",
       "subject": "postgres.local",
       "tone": "pass",
       "total_runs": 5,
@@ -2422,6 +2432,7 @@
       "distribution": {
         "passed": 5
       },
+      "headline": "same output",
       "journey": "project-build",
       "label": "completed \u00b7 same output",
       "models_compared": 19,
@@ -3033,6 +3044,7 @@
           ]
         }
       ],
+      "sub": "",
       "subject": "pg_duckdb",
       "tone": "pass",
       "total_runs": 5,
@@ -3046,6 +3058,7 @@
       "distribution": {
         "passed": 5
       },
+      "headline": "same output",
       "journey": "project-build",
       "label": "completed \u00b7 same output",
       "models_compared": 19,
@@ -3657,6 +3670,7 @@
           ]
         }
       ],
+      "sub": "",
       "subject": "pg_clickhouse",
       "tone": "pass",
       "total_runs": 5,
@@ -3673,6 +3687,7 @@
       "distribution": {
         "stopped": 5
       },
+      "headline": "stopped",
       "journey": "project-build",
       "label": "stopped 5/5",
       "models_compared": 19,
@@ -3803,6 +3818,7 @@
           ]
         }
       ],
+      "sub": "5 of 5 runs",
       "subject": "yugabyte",
       "tone": "fail",
       "total_runs": 5,
@@ -3816,6 +3832,7 @@
       "distribution": {
         "passed": 5
       },
+      "headline": "control",
       "journey": "observability",
       "label": "control \u00b7 29 models",
       "models_compared": 29,
@@ -4942,6 +4959,7 @@
           ]
         }
       ],
+      "sub": "29 models",
       "subject": "postgres.local",
       "tone": "pass",
       "total_runs": 5,
@@ -4955,6 +4973,7 @@
       "distribution": {
         "passed": 5
       },
+      "headline": "same output",
       "journey": "observability",
       "label": "completed \u00b7 same output",
       "models_compared": 29,
@@ -6081,6 +6100,7 @@
           ]
         }
       ],
+      "sub": "",
       "subject": "pg_duckdb",
       "tone": "pass",
       "total_runs": 5,
@@ -6094,6 +6114,7 @@
       "distribution": {
         "passed": 5
       },
+      "headline": "same output",
       "journey": "observability",
       "label": "completed \u00b7 same output",
       "models_compared": 29,
@@ -7220,6 +7241,7 @@
           ]
         }
       ],
+      "sub": "",
       "subject": "pg_clickhouse",
       "tone": "pass",
       "total_runs": 5,
@@ -7239,6 +7261,7 @@
       "distribution": {
         "stopped": 5
       },
+      "headline": "stopped",
       "journey": "observability",
       "label": "stopped 5/5",
       "models_compared": 29,
@@ -7385,6 +7408,7 @@
           ]
         }
       ],
+      "sub": "5 of 5 runs",
       "subject": "yugabyte",
       "tone": "fail",
       "total_runs": 5,
@@ -7398,6 +7422,7 @@
       "distribution": {
         "passed": 5
       },
+      "headline": "control",
       "journey": "incremental",
       "label": "control \u00b7 4 models",
       "models_compared": 4,
@@ -7634,6 +7659,7 @@
           ]
         }
       ],
+      "sub": "4 models",
       "subject": "postgres.local",
       "tone": "pass",
       "total_runs": 5,
@@ -7647,6 +7673,7 @@
       "distribution": {
         "passed": 5
       },
+      "headline": "same output",
       "journey": "incremental",
       "label": "completed \u00b7 same output",
       "models_compared": 4,
@@ -7883,6 +7910,7 @@
           ]
         }
       ],
+      "sub": "",
       "subject": "pg_duckdb",
       "tone": "pass",
       "total_runs": 5,
@@ -7896,6 +7924,7 @@
       "distribution": {
         "passed": 5
       },
+      "headline": "same output",
       "journey": "incremental",
       "label": "completed \u00b7 same output",
       "models_compared": 4,
@@ -8132,6 +8161,7 @@
           ]
         }
       ],
+      "sub": "",
       "subject": "pg_clickhouse",
       "tone": "pass",
       "total_runs": 5,
@@ -8145,6 +8175,7 @@
       "distribution": {
         "passed": 5
       },
+      "headline": "same output",
       "journey": "incremental",
       "label": "completed \u00b7 same output",
       "models_compared": 4,
@@ -8381,6 +8412,7 @@
           ]
         }
       ],
+      "sub": "",
       "subject": "yugabyte",
       "tone": "pass",
       "total_runs": 5,
@@ -8394,6 +8426,7 @@
       "distribution": {
         "passed": 5
       },
+      "headline": "control",
       "journey": "snapshots",
       "label": "control \u00b7 4 models",
       "models_compared": 4,
@@ -8610,6 +8643,7 @@
           ]
         }
       ],
+      "sub": "4 models",
       "subject": "postgres.local",
       "tone": "pass",
       "total_runs": 5,
@@ -8623,6 +8657,7 @@
       "distribution": {
         "passed": 5
       },
+      "headline": "same output",
       "journey": "snapshots",
       "label": "completed \u00b7 same output",
       "models_compared": 4,
@@ -8839,6 +8874,7 @@
           ]
         }
       ],
+      "sub": "",
       "subject": "pg_duckdb",
       "tone": "pass",
       "total_runs": 5,
@@ -8852,6 +8888,7 @@
       "distribution": {
         "passed": 5
       },
+      "headline": "same output",
       "journey": "snapshots",
       "label": "completed \u00b7 same output",
       "models_compared": 4,
@@ -9068,6 +9105,7 @@
           ]
         }
       ],
+      "sub": "",
       "subject": "pg_clickhouse",
       "tone": "pass",
       "total_runs": 5,
@@ -9081,6 +9119,7 @@
       "distribution": {
         "passed": 5
       },
+      "headline": "same output",
       "journey": "snapshots",
       "label": "completed \u00b7 same output",
       "models_compared": 4,
@@ -9297,6 +9336,7 @@
           ]
         }
       ],
+      "sub": "",
       "subject": "yugabyte",
       "tone": "pass",
       "total_runs": 5,
@@ -9323,6 +9363,7 @@
           "distribution": {
             "passed": 5
           },
+          "headline": "control",
           "journey": "first-project",
           "label": "control \u00b7 8 models",
           "models_compared": 8,
@@ -9659,6 +9700,7 @@
               ]
             }
           ],
+          "sub": "8 models",
           "subject": "postgres.local",
           "tone": "pass",
           "total_runs": 5,
@@ -9672,6 +9714,7 @@
           "distribution": {
             "passed": 5
           },
+          "headline": "same output",
           "journey": "first-project",
           "label": "completed \u00b7 same output",
           "models_compared": 8,
@@ -10008,6 +10051,7 @@
               ]
             }
           ],
+          "sub": "",
           "subject": "pg_duckdb",
           "tone": "pass",
           "total_runs": 5,
@@ -10021,6 +10065,7 @@
           "distribution": {
             "passed": 5
           },
+          "headline": "same output",
           "journey": "first-project",
           "label": "completed \u00b7 same output",
           "models_compared": 8,
@@ -10357,6 +10402,7 @@
               ]
             }
           ],
+          "sub": "",
           "subject": "pg_clickhouse",
           "tone": "pass",
           "total_runs": 5,
@@ -10370,6 +10416,7 @@
           "distribution": {
             "stopped": 5
           },
+          "headline": "stopped",
           "journey": "first-project",
           "label": "stopped 5/5",
           "models_compared": 8,
@@ -10486,6 +10533,7 @@
               ]
             }
           ],
+          "sub": "5 of 5 runs",
           "subject": "yugabyte",
           "tone": "fail",
           "total_runs": 5,
@@ -10506,6 +10554,7 @@
           "distribution": {
             "passed": 5
           },
+          "headline": "control",
           "journey": "project-build",
           "label": "control \u00b7 19 models",
           "models_compared": 19,
@@ -11117,6 +11166,7 @@
               ]
             }
           ],
+          "sub": "19 models",
           "subject": "postgres.local",
           "tone": "pass",
           "total_runs": 5,
@@ -11130,6 +11180,7 @@
           "distribution": {
             "passed": 5
           },
+          "headline": "same output",
           "journey": "project-build",
           "label": "completed \u00b7 same output",
           "models_compared": 19,
@@ -11741,6 +11792,7 @@
               ]
             }
           ],
+          "sub": "",
           "subject": "pg_duckdb",
           "tone": "pass",
           "total_runs": 5,
@@ -11754,6 +11806,7 @@
           "distribution": {
             "passed": 5
           },
+          "headline": "same output",
           "journey": "project-build",
           "label": "completed \u00b7 same output",
           "models_compared": 19,
@@ -12365,6 +12418,7 @@
               ]
             }
           ],
+          "sub": "",
           "subject": "pg_clickhouse",
           "tone": "pass",
           "total_runs": 5,
@@ -12381,6 +12435,7 @@
           "distribution": {
             "stopped": 5
           },
+          "headline": "stopped",
           "journey": "project-build",
           "label": "stopped 5/5",
           "models_compared": 19,
@@ -12511,6 +12566,7 @@
               ]
             }
           ],
+          "sub": "5 of 5 runs",
           "subject": "yugabyte",
           "tone": "fail",
           "total_runs": 5,
@@ -12531,6 +12587,7 @@
           "distribution": {
             "passed": 5
           },
+          "headline": "control",
           "journey": "observability",
           "label": "control \u00b7 29 models",
           "models_compared": 29,
@@ -13657,6 +13714,7 @@
               ]
             }
           ],
+          "sub": "29 models",
           "subject": "postgres.local",
           "tone": "pass",
           "total_runs": 5,
@@ -13670,6 +13728,7 @@
           "distribution": {
             "passed": 5
           },
+          "headline": "same output",
           "journey": "observability",
           "label": "completed \u00b7 same output",
           "models_compared": 29,
@@ -14796,6 +14855,7 @@
               ]
             }
           ],
+          "sub": "",
           "subject": "pg_duckdb",
           "tone": "pass",
           "total_runs": 5,
@@ -14809,6 +14869,7 @@
           "distribution": {
             "passed": 5
           },
+          "headline": "same output",
           "journey": "observability",
           "label": "completed \u00b7 same output",
           "models_compared": 29,
@@ -15935,6 +15996,7 @@
               ]
             }
           ],
+          "sub": "",
           "subject": "pg_clickhouse",
           "tone": "pass",
           "total_runs": 5,
@@ -15954,6 +16016,7 @@
           "distribution": {
             "stopped": 5
           },
+          "headline": "stopped",
           "journey": "observability",
           "label": "stopped 5/5",
           "models_compared": 29,
@@ -16100,6 +16163,7 @@
               ]
             }
           ],
+          "sub": "5 of 5 runs",
           "subject": "yugabyte",
           "tone": "fail",
           "total_runs": 5,
@@ -16120,6 +16184,7 @@
           "distribution": {
             "passed": 5
           },
+          "headline": "control",
           "journey": "incremental",
           "label": "control \u00b7 4 models",
           "models_compared": 4,
@@ -16356,6 +16421,7 @@
               ]
             }
           ],
+          "sub": "4 models",
           "subject": "postgres.local",
           "tone": "pass",
           "total_runs": 5,
@@ -16369,6 +16435,7 @@
           "distribution": {
             "passed": 5
           },
+          "headline": "same output",
           "journey": "incremental",
           "label": "completed \u00b7 same output",
           "models_compared": 4,
@@ -16605,6 +16672,7 @@
               ]
             }
           ],
+          "sub": "",
           "subject": "pg_duckdb",
           "tone": "pass",
           "total_runs": 5,
@@ -16618,6 +16686,7 @@
           "distribution": {
             "passed": 5
           },
+          "headline": "same output",
           "journey": "incremental",
           "label": "completed \u00b7 same output",
           "models_compared": 4,
@@ -16854,6 +16923,7 @@
               ]
             }
           ],
+          "sub": "",
           "subject": "pg_clickhouse",
           "tone": "pass",
           "total_runs": 5,
@@ -16867,6 +16937,7 @@
           "distribution": {
             "passed": 5
           },
+          "headline": "same output",
           "journey": "incremental",
           "label": "completed \u00b7 same output",
           "models_compared": 4,
@@ -17103,6 +17174,7 @@
               ]
             }
           ],
+          "sub": "",
           "subject": "yugabyte",
           "tone": "pass",
           "total_runs": 5,
@@ -17123,6 +17195,7 @@
           "distribution": {
             "passed": 5
           },
+          "headline": "control",
           "journey": "snapshots",
           "label": "control \u00b7 4 models",
           "models_compared": 4,
@@ -17339,6 +17412,7 @@
               ]
             }
           ],
+          "sub": "4 models",
           "subject": "postgres.local",
           "tone": "pass",
           "total_runs": 5,
@@ -17352,6 +17426,7 @@
           "distribution": {
             "passed": 5
           },
+          "headline": "same output",
           "journey": "snapshots",
           "label": "completed \u00b7 same output",
           "models_compared": 4,
@@ -17568,6 +17643,7 @@
               ]
             }
           ],
+          "sub": "",
           "subject": "pg_duckdb",
           "tone": "pass",
           "total_runs": 5,
@@ -17581,6 +17657,7 @@
           "distribution": {
             "passed": 5
           },
+          "headline": "same output",
           "journey": "snapshots",
           "label": "completed \u00b7 same output",
           "models_compared": 4,
@@ -17797,6 +17874,7 @@
               ]
             }
           ],
+          "sub": "",
           "subject": "pg_clickhouse",
           "tone": "pass",
           "total_runs": 5,
@@ -17810,6 +17888,7 @@
           "distribution": {
             "passed": 5
           },
+          "headline": "same output",
           "journey": "snapshots",
           "label": "completed \u00b7 same output",
           "models_compared": 4,
@@ -18026,6 +18105,7 @@
               ]
             }
           ],
+          "sub": "",
           "subject": "yugabyte",
           "tone": "pass",
           "total_runs": 5,
@@ -18075,5 +18155,25 @@
       "3 of 5 journeys stop on YugabyteDB."
     ]
   },
+  "synopsis": [
+    {
+      "journey": "A first dbt project",
+      "source": "Local PostgreSQL",
+      "target": "YugabyteDB",
+      "text": "Stopped at dbt run in 5 of 5 runs"
+    },
+    {
+      "journey": "Project build with dbt packages",
+      "source": "Local PostgreSQL",
+      "target": "YugabyteDB",
+      "text": "Stopped at dbt build in 5 of 5 runs, with backends crashing"
+    },
+    {
+      "journey": "Add an observability package",
+      "source": "Local PostgreSQL",
+      "target": "YugabyteDB",
+      "text": "Stopped at dbt run --select elementary in 5 of 5 runs, with backends crashing"
+    }
+  ],
   "title": "dbt onboarding on Postgres-compatible databases"
 }

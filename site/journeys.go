@@ -35,8 +35,10 @@ type journeysPage struct {
 	Findings []jFinding `json:"findings"`
 	// Notes explain every cell that is not a plain pass (where it stopped,
 	// which models differ and why, an exemption's reason), as visible text.
-	Notes   []string `json:"notes"`
-	Summary struct {
+	Notes []string `json:"notes"`
+	// Synopsis is the high-level summary: source, target, journey and one line.
+	Synopsis []jSynopsis `json:"synopsis"`
+	Summary  struct {
 		// Lines are the summary sentences, in the report's subject order.
 		Lines []string `json:"lines"`
 	} `json:"summary"`
@@ -49,6 +51,13 @@ type jRow struct {
 	Name    string  `json:"name"`
 	Invalid bool    `json:"invalid"`
 	Cells   []jCell `json:"cells"`
+}
+
+type jSynopsis struct {
+	Source  string `json:"source"`
+	Target  string `json:"target"`
+	Journey string `json:"journey"`
+	Text    string `json:"text"`
 }
 
 type jSubject struct {
@@ -93,8 +102,10 @@ type jRun struct {
 type jCell struct {
 	Journey      string `json:"journey"`
 	Subject      string `json:"subject"`
-	Label        string `json:"label"` // the cell's text, e.g. "stopped 4/5"
-	Tone         string `json:"tone"`  // pass, warn, fail or exempt: the colour class
+	Label        string `json:"label"`    // the full sentence, e.g. "stopped 4/5"
+	Headline     string `json:"headline"` // the cell's face: a short headline...
+	Sub          string `json:"sub"`      // ...over one short line
+	Tone         string `json:"tone"`     // pass, warn, fail or exempt: the colour class
 	ExemptReason string `json:"exempt_reason"`
 	Detail       string `json:"detail"` // why the cell reads as it does; also listed in Notes
 	Runs         []jRun `json:"runs"`

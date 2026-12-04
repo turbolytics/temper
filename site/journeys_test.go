@@ -55,11 +55,13 @@ func TestJourneysMatrixRendersDistribution(t *testing.T) {
 	temper.Covers(t, "site.journeys_published")
 	page := read(t, filepath.Join(buildJourneys(t, journeysGolden), journeysReportPage))
 	// YugabyteDB stopped 4 of 5 observability runs; pg_duckdb had a wrong result.
-	if !strings.Contains(page, "stopped 4/5") {
-		t.Errorf("the matrix does not show the YugabyteDB crash distribution:\n%s", page)
-	}
-	if !strings.Contains(page, "completed · 1 of 4 models differ") {
-		t.Error("the matrix does not show the pg_duckdb output difference")
+	for _, want := range []string{
+		`<span class="cell-head">stopped</span><span class="cell-sub">4 of 5 runs</span>`,
+		`<span class="cell-head">differs</span><span class="cell-sub">1 of 4 models</span>`,
+	} {
+		if !strings.Contains(page, want) {
+			t.Errorf("the matrix is missing %s", want)
+		}
 	}
 }
 
@@ -71,7 +73,7 @@ func TestJourneysExemptCellRendersReason(t *testing.T) {
 			for _, c := range r.(map[string]any)["cells"].([]any) {
 				cell := c.(map[string]any)
 				if cell["journey"] == "observability" && cell["subject"] == "pg_clickhouse" {
-					cell["label"], cell["tone"], cell["exempt_reason"], cell["detail"] = "not run", "exempt", reason, reason
+					cell["label"], cell["headline"], cell["tone"], cell["exempt_reason"], cell["detail"] = "not run", "not run", "exempt", reason, reason
 				}
 			}
 		}
@@ -82,20 +84,6 @@ func TestJourneysExemptCellRendersReason(t *testing.T) {
 	}
 	if !strings.Contains(page, `class="cell exempt"`) {
 		t.Error("the exempt cell does not carry the pipeline's exempt tone")
-	}
-}
-
-func TestJourneysSummaryLinesComeFromThePipeline(t *testing.T) {
-	temper.Covers(t, "site.journeys_published")
-	page := read(t, filepath.Join(buildJourneys(t, journeysGolden), journeysReportPage))
-	// Human labels, in the report's subject order, exactly as page.json writes them.
-	for _, want := range []string{"1 of 2 journeys give different output on pg_duckdb.", "1 of 2 journeys stop on YugabyteDB."} {
-		if !strings.Contains(page, want) {
-			t.Errorf("the summary line %q is missing", want)
-		}
-	}
-	if strings.Index(page, "output on pg_duckdb") > strings.Index(page, "stop on YugabyteDB") {
-		t.Error("the summary lines are not in the report's subject order")
 	}
 }
 
@@ -181,27 +169,12 @@ func TestJourneysShowTheGeneratedOutputComparison(t *testing.T) {
 	temper.Covers(t, "site.journeys_published")
 	page := read(t, filepath.Join(buildJourneys(t, journeysGolden), journeysReportPage))
 	for _, want := range []string{
-		"control · 4 models",      // the answer key's own cell
-		"completed · same output", // a subject whose tables match
+		`<span class="cell-head">control</span><span class="cell-sub">4 models</span>`, // the answer key's own cell
+		`<span class="cell-head">same output</span>`,                                   // a subject whose tables match
 		"Outputs compared with Local PostgreSQL: 4 models.",
 	} {
 		if !strings.Contains(page, want) {
 			t.Errorf("the output comparison is missing %q", want)
-		}
-	}
-}
-
-func TestJourneysNotesExplainEveryCellThatIsNotAPass(t *testing.T) {
-	temper.Covers(t, "site.journeys_published")
-	body := reportBody(t, read(t, filepath.Join(buildJourneys(t, journeysGolden), journeysReportPage)))
-	// Visible text, not only a tooltip: where a cell stopped, and which model differs and why.
-	for _, want := range []string{
-		`<ul class="journeys-notes">`,
-		"YugabyteDB · Observability package: stopped at dbt run in 4 of 5 runs",
-		"pg_duckdb · Observability package: public.orders: row",
-	} {
-		if !strings.Contains(body, want) {
-			t.Errorf("the notes are missing %q", want)
 		}
 	}
 }
@@ -243,16 +216,43 @@ func TestJourneysFlagTypeDifferencesApartFromDifferentOutput(t *testing.T) {
 			for _, c := range r.(map[string]any)["cells"].([]any) {
 				cell := c.(map[string]any)
 				if cell["journey"] == "first-project" && cell["subject"] == "pg_clickhouse" {
-					cell["label"], cell["tone"] = "completed · same values · types differ (1 of 4)", "flag"
+					cell["label"], cell["headline"], cell["sub"], cell["tone"] = "completed · same values · types differ (1 of 4)", "same values", "types differ · 1 of 4", "flag"
 				}
 			}
 		}
 	})
 	body := reportBody(t, read(t, filepath.Join(buildJourneys(t, dir), journeysReportPage)))
-	for _, want := range []string{`class="cell flag"`, "Same values, column types differ"} {
+	for _, want := range []string{`class="cell flag"`, `<span class="cell-sub">types differ · 1 of 4</span>`, "Same values, column types differ"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("the report is missing %q", want)
 		}
+	}
+}
+
+func TestJourneysLegendKeepsEachSwatchWithItsWords(t *testing.T) {
+	temper.Covers(t, "site.journeys_published")
+	body := reportBody(t, read(t, filepath.Join(buildJourneys(t, journeysGolden), journeysReportPage)))
+	// Each swatch and its words are one unit, so a line break never separates them.
+	if n := strings.Count(body, `<span class="legend-item"><span class="swatch`); n != 5 {
+		t.Errorf("want 5 legend items, each a swatch with its words; got %d", n)
+	}
+}
+
+func TestJourneysSummaryIsSourceTargetJourneySynopsis(t *testing.T) {
+	temper.Covers(t, "site.journeys_published")
+	body := reportBody(t, read(t, filepath.Join(buildJourneys(t, journeysGolden), journeysReportPage)))
+	for _, want := range []string{
+		`<table class="journeys-summary">`,
+		"<th>Source</th><th>Target</th><th>Journey</th><th>Synopsis</th>",
+		"<td>Local PostgreSQL</td><td>YugabyteDB</td><td>Observability package</td><td>Stopped at dbt run in 4 of 5 runs, with backends crashing</td>",
+		"<td>Local PostgreSQL</td><td>pg_duckdb</td><td>Observability package</td><td>Output differs in 1 table: orders</td>",
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("the summary is missing %s", want)
+		}
+	}
+	if strings.Contains(body, `class="journeys-notes"`) {
+		t.Error("the long per-column notes are still on the page; the summary replaces them")
 	}
 }
 

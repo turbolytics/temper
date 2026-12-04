@@ -63,23 +63,32 @@ def _cell_view(cell, comparable=(), is_control=False) -> dict:
                 flags = r.outputs.get(m, {}).get("types") or []
                 if flags:
                     type_flags.setdefault(m, flags)
+    # label: the full sentence (notes, tooltips, findings); headline + sub: the
+    # cell's face, a short headline over one short line.
     if aggregate is None:
-        label = "not run"
+        label, headline, sub = "not run", "not run", ""
     elif aggregate == "stopped":
-        label = f"stopped {dist['stopped']}/{total}"
+        k = dist["stopped"]
+        label, headline, sub = f"stopped {k}/{total}", "stopped", f"{k} of {total} runs"
     elif aggregate == "wrong result" and differences:
         k = dist["wrong result"]
         label = f"completed · {len(differences)} of {len(comparable)} models differ"
+        headline, sub = "differs", f"{len(differences)} of {len(comparable)} models"
         if k < total:
             label += f" ({k}/{total} runs)"
+            sub += f" · {k} of {total} runs"
     elif aggregate == "wrong result":
-        label = f"wrong result {dist['wrong result']}/{total}"
+        k = dist["wrong result"]
+        label, headline, sub = f"wrong result {k}/{total}", "wrong result", f"{k} of {total} runs"
     elif is_control:
         label = f"control · {_n(len(comparable), 'model')}" if comparable else "control"
+        headline, sub = "control", _n(len(comparable), "model") if comparable else ""
     elif type_flags:
         label = f"completed · same values · types differ ({len(type_flags)} of {len(comparable)})"
+        headline, sub = "same values", f"types differ · {len(type_flags)} of {len(comparable)}"
     else:
         label = "completed · same output" if comparable else "completed"
+        headline, sub = ("same output", "") if comparable else ("completed", "")
     tone = _TONE.get(aggregate, "exempt")
     if aggregate == "passed" and type_flags and not is_control:
         tone = "flag"
@@ -93,6 +102,8 @@ def _cell_view(cell, comparable=(), is_control=False) -> dict:
         "subject": cell.subject,
         "aggregate": aggregate,
         "label": label,
+        "headline": headline,
+        "sub": sub,
         "tone": tone,
         "distribution": dict(dist),
         "total_runs": total,
@@ -242,15 +253,16 @@ def build_page(report, journeys, subjects: Dict, cells: Dict[Tuple[str, str], ob
                 if ref_failed:
                     if view["aggregate"] == "passed":
                         view["label"], view["tone"] = "completed · not compared", "exempt"
+                        view["headline"], view["sub"] = "completed", "not compared"
                     view["detail"] = _join(view["detail"], f"not compared: the reference build {c.reference_ending}")
             elif key in exemptions:
                 view = {"journey": j.id, "subject": sid, "aggregate": None, "label": "not run",
-                        "tone": "exempt", "distribution": {}, "exempt_reason": exemptions[key],
+                        "headline": "not run", "sub": "", "tone": "exempt", "distribution": {}, "exempt_reason": exemptions[key],
                         "detail": exemptions[key]}
             else:
                 missing.append({"journey": j.id, "subject": sid})
                 view = {"journey": j.id, "subject": sid, "aggregate": None, "label": "no result",
-                        "tone": "missing", "distribution": {}, "detail": "no result recorded for this cell"}
+                        "headline": "no result", "sub": "", "tone": "missing", "distribution": {}, "detail": "no result recorded for this cell"}
             if j.id in invalid:
                 view["tone"] = "exempt"  # an invalid journey is never a product finding
             matrix.append(view)
@@ -262,6 +274,38 @@ def build_page(report, journeys, subjects: Dict, cells: Dict[Tuple[str, str], ob
     for c in matrix:
         if c.get("detail"):
             notes.append(f"{label_of(c['subject'])} · {by_journey[c['journey']].name}: {c['detail']}.")
+
+    # The high-level summary: one row per cell that is not a plain pass, naming
+    # the source (answer key), the target and a one-line synopsis. The detail
+    # behind each row stays in the cell's detail and in page.json.
+    def _tables(models):
+        names = sorted(m.split(".", 1)[-1] for m in models)
+        return f"{len(names)} {'table' if len(names) == 1 else 'tables'}: {', '.join(names)}"
+
+    synopsis = [{"source": answer_label or "none", "target": answer_label or "none",
+                 "journey": by_journey[jid].name, "text": f"Invalid: {why}"} for jid, why in invalid.items()]
+    for c in matrix:
+        jid, sid = c["journey"], c["subject"]
+        if jid in invalid:
+            continue
+        key, text = (jid, sid), None
+        if c["aggregate"] is None:
+            text = f"Not run: {c['exempt_reason']}" if c.get("exempt_reason") else "No result"
+        elif c["aggregate"] == "stopped":
+            text = (f"Stopped at {_stopped_at(by_journey[jid], cells[key])} in "
+                    f"{c['distribution']['stopped']} of {c['total_runs']} runs")
+            if c.get("crash_counts"):
+                text += ", with backends crashing"
+        elif c["aggregate"] == "wrong result":
+            text = f"Output differs in {_tables(c['differences'])}" if c.get("differences") else \
+                "Wrong result at a compared step"
+        elif c.get("tone") == "flag":
+            text = f"Same values, column types differ in {_tables(c['type_flags'])}"
+        elif c.get("headline") == "completed" and c.get("sub") == "not compared":
+            text = f"Not compared: the reference build {cells[key].reference_ending}"
+        if text:
+            synopsis.append({"source": answer_label or "none", "target": label_of(sid),
+                             "journey": by_journey[jid].name, "text": text})
 
     # Findings: review.yml says only which cell maps to which issue. Everything
     # the page says about a finding is generated from the results; free text in
@@ -336,6 +380,7 @@ def build_page(report, journeys, subjects: Dict, cells: Dict[Tuple[str, str], ob
         "matrix": matrix,
         "rows": rows,
         "notes": notes,
+        "synopsis": synopsis,
         "missing": missing,
         "findings": findings,
         "summary": {"journeys_total": len(journeys), "by_subject": by_subject, "lines": lines},

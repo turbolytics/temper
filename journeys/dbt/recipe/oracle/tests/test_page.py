@@ -474,3 +474,66 @@ def test_a_value_difference_still_fails_and_names_its_types_too():
     yb = _cell(build_page(report([PG, "yugabyte"]), [jny("j")], SUBJECTS, cells, review={}), "yugabyte")
     assert (yb["aggregate"], yb["tone"], yb["label"]) == ("wrong result", "warn", "completed · 1 of 2 models differ")
     assert "b: b row 1 differs" in yb["detail"] and "amount: double precision vs int" in yb["detail"]
+
+
+def _face(c):
+    return (c["headline"], c["sub"])
+
+
+def test_each_cell_has_a_short_headline_and_a_subline():
+    cells = {
+        ("j", PG): ocell("j", PG, CONTROL),
+        ("j", "yugabyte"): tcell("j", "yugabyte", {"a": (True, []), "b": (True, ["x: double precision vs int"])}),
+    }
+    page = build_page(report([PG, "yugabyte"]), [jny("j")], SUBJECTS, cells, review={})
+    assert _face(_cell(page, PG)) == ("control", "2 models")
+    assert _face(_cell(page, "yugabyte")) == ("same values", "types differ · 1 of 2")
+
+
+def test_headlines_for_same_output_differ_and_stopped():
+    same = {("j", PG): ocell("j", PG, CONTROL), ("j", "yugabyte"): ocell("j", "yugabyte", CONTROL)}
+    assert _face(_cell(build_page(report([PG, "yugabyte"]), [jny("j")], SUBJECTS, same, review={}), "yugabyte")) == ("same output", "")
+    differ = {("j", PG): ocell("j", PG, CONTROL),
+              ("j", "yugabyte"): ocell("j", "yugabyte", [{"a": True, "b": False}] * 2 + [{"a": True, "b": True}] * 3)}
+    assert _face(_cell(build_page(report([PG, "yugabyte"]), [jny("j")], SUBJECTS, differ, review={}), "yugabyte")) == \
+        ("differs", "1 of 2 models · 2 of 5 runs")
+    stopped = {("j", PG): cell("j", PG, COMPLETED), ("j", "yugabyte"): cell("j", "yugabyte", ["stopped at step 1"] * 4 + ["completed"])}
+    assert _face(_cell(build_page(report([PG, "yugabyte"]), [jny("j")], SUBJECTS, stopped, review={}), "yugabyte")) == \
+        ("stopped", "4 of 5 runs")
+
+
+def test_cells_with_no_result_or_not_run_have_headlines_too():
+    review = {"exemptions": [{"journey": "j", "subject": "yugabyte", "reason": "r"}]}
+    page = build_page(report([PG, "yugabyte", "pg_duckdb"]), [jny("j")],
+                      dict(SUBJECTS, pg_duckdb=subj("pg_duckdb")), {("j", PG): cell("j", PG, COMPLETED)}, review)
+    assert _face(_cell(page, "yugabyte")) == ("not run", "")
+    assert _face(_cell(page, "pg_duckdb")) == ("no result", "")
+
+
+def test_the_summary_is_source_target_journey_synopsis():
+    cells = {
+        ("j", PG): ocell("j", PG, CONTROL),
+        ("j", "yugabyte"): tcell("j", "yugabyte", {"public.a": (True, []), "public.b": (True, ["x: double precision vs int"])}),
+    }
+    # tcell keys models as given; CONTROL uses a/b, so build a control with the same keys
+    cells[("j", PG)] = tcell("j", PG, {"public.a": (True, []), "public.b": (True, [])})
+    page = build_page(report([PG, "yugabyte"]), [jny("j")], SUBJECTS, cells, review={})
+    assert page["synopsis"] == [{
+        "source": "Local PostgreSQL", "target": "YugabyteDB", "journey": "J",
+        "text": "Same values, column types differ in 1 table: b",
+    }]
+
+
+def test_the_summary_says_where_a_journey_stopped():
+    cells = {("obs", PG): cell("obs", PG, COMPLETED),
+             ("obs", "yugabyte"): cell("obs", "yugabyte", ["stopped at step 1"] * 5)}
+    page = build_page(report([PG, "yugabyte"]), [jny("obs")], SUBJECTS, cells, review={})
+    assert page["synopsis"] == [{
+        "source": "Local PostgreSQL", "target": "YugabyteDB", "journey": "Obs",
+        "text": "Stopped at dbt run in 5 of 5 runs, with backends crashing",
+    }]
+
+
+def test_a_plain_pass_is_not_in_the_summary():
+    cells = {("j", PG): ocell("j", PG, CONTROL), ("j", "yugabyte"): ocell("j", "yugabyte", CONTROL)}
+    assert build_page(report([PG, "yugabyte"]), [jny("j")], SUBJECTS, cells, review={})["synopsis"] == []
