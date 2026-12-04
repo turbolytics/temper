@@ -182,12 +182,14 @@
     "others_comments": 0
   },
   "https://github.com/duckdb/duckdb/issues/29610": {
-    "state": "open",
-    "state_reason": "reopened",
+    "state": "closed",
+    "state_reason": "completed",
+    "closed": "2026-12-03",
+    "closed_by": "lnkuiper",
     "linked_prs": [
       {
         "ref": "duckdb/duckdb#29635",
-        "state": "open"
+        "state": "merged"
       }
     ],
     "others_comments": 0

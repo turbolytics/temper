@@ -218,10 +218,20 @@ def test_publish_refuses_to_replace_a_foreign_directory(tmp_path):
     assert (dst / "notes.txt").read_text() == "mine"
 
 
-def test_publish_requires_the_review_note(tmp_path):
+def test_a_report_never_shared_with_its_maintainers_publishes(tmp_path):
     src = source(tmp_path)
-    edit(src / "review.yml", "  shared: 2026-11-27\n", "")
-    with pytest.raises(SystemExit, match="review.shared"):
+    edit(src / "review.yml", "review:\n  shared: 2026-11-27\n  where: https://github.com/example/acmedb/discussions/1\n"
+         "  until: 2026-12-04\ndiscussion: https://github.com/example/acmedb/discussions/1\n", "")
+    page.publish(src, tmp_path / "out")
+    p = json.loads((tmp_path / "out" / "page.json").read_text())
+    assert p["review"]["shared"] == "" and p["review"]["where"] == "" and p["discussion"] == ""
+
+
+def test_publish_still_requires_the_summary_line(tmp_path):
+    src = source(tmp_path)
+    s = (src / "review.yml").read_text()
+    (src / "review.yml").write_text("\n".join(l for l in s.splitlines() if not l.startswith("held_up:")) + "\n")
+    with pytest.raises(SystemExit, match="held_up"):
         page.publish(src, tmp_path / "out")
 
 

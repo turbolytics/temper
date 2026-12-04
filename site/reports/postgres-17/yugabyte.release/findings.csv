@@ -1,0 +1,774 @@
+rank,id,type,outcome,feature,statements,test_suite_statements,confirmed,issue,inherited,inherited_from
+1,a22b5df670,crash,Outages,sql.command/SELECT,2,0,Confirmed 10/10,https://github.com/yugabyte/yugabyte-db/issues/36260,,
+2,1be2f29021,crash,Outages,sql.operator/=,2,0,Didn't reproduce alone,,,
+3,4deffe741d,crash,Outages,sql.command/ALTER TABLE,1,0,Didn't reproduce alone,,,
+4,6df78f62b8,crash,Outages,sql.command/SELECT,1,0,Confirmed 10/10,https://github.com/yugabyte/yugabyte-db/issues/36260,,
+5,63e13c29bb,crash,Outages,sql.operator/=,1,0,Didn't reproduce alone,,,
+6,020b3cd581,crash,Outages,sql.operator/=,1,0,Didn't reproduce alone,,,
+7,8c390b7ac6,silent,Wrong or lost data,sql.operator/=,21,15,Couldn't isolate,,,
+8,c6359840bb,silent,Wrong or lost data,sql.function/avg,4,4,Couldn't isolate,,,
+9,2d6f2ec000,silent,Wrong or lost data,sql.function/sum,4,4,Couldn't isolate,,,
+10,8f54d4acc2,silent,Wrong or lost data,sql.command/SELECT,6,3,Confirmed 10/10,,,
+11,f6aa9f38cc,silent,Wrong or lost data,sql.operator/=,6,2,Confirmed 10/10,,,
+12,93aa5deeab,silent,Wrong or lost data,sql.function/array_agg,3,2,Confirmed 10/10,,,PostgreSQL 15.12
+13,5a7a0f84d6,silent,Wrong or lost data,sql.function/avg,2,2,Couldn't isolate,,,
+14,2f726c2a3c,silent,Wrong or lost data,sql.function/jsonb_agg,2,2,Confirmed 10/10,,,
+15,6e533b04ca,silent,Wrong or lost data,sql.function/max,2,2,Couldn't isolate,,,
+16,9a13c2b869,silent,Wrong or lost data,sql.function/max,2,2,Couldn't isolate,,,
+17,56ddff951d,silent,Wrong or lost data,sql.function/pg_options_to_table,2,2,Confirmed 10/10,,,
+18,ade7fd1f6a,silent,Wrong or lost data,sql.function/sum,2,2,Couldn't isolate,,,
+19,cf21e8c723,silent,Wrong or lost data,sql.function/version,2,2,Confirmed 10/10,,,PostgreSQL 15.12
+20,ef91a15643,silent,Wrong or lost data,sql.command/SELECT,96,1,Couldn't isolate,,,
+21,b5838c9607,silent,Wrong or lost data,sql.operator/=,20,1,Couldn't isolate,,,
+22,7a88917321,silent,Wrong or lost data,sql.command/SHOW,2,1,Confirmed 10/10,,,
+23,14e01008d3,silent,Wrong or lost data,sql.function/pg_table_is_visible,2,1,Couldn't isolate,,,
+24,6b6414af35,silent,Wrong or lost data,sql.function/acldefault,1,1,Couldn't isolate,,,
+25,2fd24333b9,silent,Wrong or lost data,sql.function/array_agg,1,1,Couldn't isolate,,,
+26,5f6b664d31,silent,Wrong or lost data,sql.function/col_description,1,1,Couldn't isolate,,,
+27,af7ea425b1,silent,Wrong or lost data,sql.function/current_setting,1,1,Confirmed 10/10,,,PostgreSQL 15.12
+28,bff9421eab,silent,Wrong or lost data,sql.function/row_number,1,1,Confirmed 10/10,,,
+29,8139f13c3d,silent,Wrong or lost data,sql.function/unnest,1,1,Didn't reproduce alone,,,
+30,e805549afa,silent,Wrong or lost data,sql.operator/<>,1,1,Couldn't isolate,,,
+31,ccd616cb97,silent,Wrong or lost data,sql.syntax/ORDER BY,1,1,Couldn't isolate,,,
+32,1fd0041bae,silent,Wrong or lost data,sql.syntax/RETURNING,1,1,Confirmed 10/10,,,
+33,ed41beb537,silent,Wrong or lost data,sql.type/character varying,1,1,Confirmed 10/10,,,PostgreSQL 15.12
+34,c15dc2695b,silent,Wrong or lost data,sql.type/regclass,1,1,Confirmed 10/10,,,
+35,277b59b0fc,silent,Wrong or lost data,sql.type/regproc,1,1,Confirmed 10/10,,,
+36,1d153f15db,silent,Wrong or lost data,sql.command/SELECT,33,0,Couldn't isolate,,,
+37,891692e45e,silent,Wrong or lost data,sql.syntax/ORDER BY,17,0,Couldn't isolate,,,
+38,e1b4a04a76,silent,Wrong or lost data,sql.operator/=,14,0,Couldn't isolate,,,
+39,8c7b4dc01f,silent,Wrong or lost data,sql.syntax/ORDER BY,8,0,Couldn't isolate,,,
+40,bf2c34c553,silent,Wrong or lost data,sql.command/SELECT,7,0,Couldn't isolate,,,
+41,83ad25f088,silent,Wrong or lost data,sql.command/SELECT,4,0,Didn't reproduce alone,,,
+42,5ad84b58b0,silent,Wrong or lost data,sql.operator/=,4,0,Couldn't isolate,,,
+43,550a1b3fa1,silent,Wrong or lost data,sql.type/text,4,0,Couldn't isolate,,,
+44,05b34a95c4,silent,Wrong or lost data,sql.command/SELECT,2,0,Didn't reproduce alone,,,
+45,72ccfb4bf5,silent,Wrong or lost data,sql.syntax/RETURNING,2,0,Confirmed 10/10,https://github.com/yugabyte/yugabyte-db/issues/34440,,
+46,40d1b406bf,silent,Wrong or lost data,sql.type/text,2,0,Confirmed 10/10,,,PostgreSQL 15.12
+47,25ee737f14,silent,Wrong or lost data,sql.operator/=,2,0,Couldn't isolate,,,
+48,5a9833bc17,silent,Wrong or lost data,sql.command/SELECT,1,0,Didn't reproduce alone,,,
+49,3726796bfc,silent,Wrong or lost data,sql.operator/=,1,0,Confirmed 10/10,,,
+50,9ad43f0e33,silent,Wrong or lost data,sql.syntax/ORDER BY,1,0,Couldn't isolate,,,
+51,3bef764970,silent,Wrong or lost data,sql.syntax/ORDER BY,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+52,b83be0e89f,silent,Wrong or lost data,sql.syntax/ORDER BY,1,0,Confirmed 10/10,,,
+53,9077562ba3,silent,Wrong or lost data,sql.syntax/ORDER BY,1,0,Couldn't isolate,,,
+54,df3870eb1a,silent,Wrong or lost data,sql.syntax/VALUES,1,0,Confirmed 10/10,,,
+55,8ddf7055a8,silent,Wrong or lost data,sql.syntax/typecast,1,0,Couldn't isolate,,,
+56,50c151a6bb,silent,Wrong or lost data,sql.type/text,1,0,Couldn't isolate,,,
+57,0d9311f429,wrong_error,App errors,sql.syntax/JSON query function,434,29,Confirmed 10/10,,,PostgreSQL 15.12
+58,37b3c7691c,wrong_error,App errors,sql.syntax/JSON query function,5,5,Confirmed 10/10,,,PostgreSQL 15.12
+59,1fd0b166be,wrong_error,App errors,sql.command/DROP DATABASE,3,3,Couldn't isolate,,,
+60,325797dd48,wrong_error,App errors,sql.command/ALTER TABLE,50,2,Couldn't isolate,,,
+61,4aa4532345,wrong_error,App errors,sql.operator/=,4,2,Confirmed 10/10,,,PostgreSQL 15.12
+62,842d632e1d,wrong_error,App errors,sql.operator/=,2,2,Confirmed 10/10,,,PostgreSQL 15.12
+63,03bbab9ba3,wrong_error,App errors,sql.command/CREATE INDEX,2,2,Couldn't isolate,,,
+64,cba8a01394,wrong_error,App errors,sql.command/SET,5,1,Confirmed 10/10,,,PostgreSQL 15.12
+65,799e113b7d,wrong_error,App errors,sql.command/MERGE,1,1,Confirmed 10/10,,,
+66,bce5fb1be4,wrong_error,App errors,sql.function/sqrt,1,1,Confirmed 10/10,,,
+67,bde0e01efd,wrong_error,App errors,sql.function/current_database,1,1,Confirmed 10/10,,,PostgreSQL 15.12
+68,7de2b88d20,wrong_error,App errors,sql.command/TRUNCATE,1,1,Confirmed 10/10,,,
+69,4148a4cd64,wrong_error,App errors,sql.function/jsonb_path_query,254,0,Confirmed 10/10,,,PostgreSQL 15.12
+70,32f830e790,wrong_error,App errors,sql.command/SELECT,40,0,Confirmed 10/10,,,PostgreSQL 15.12
+71,21ed60faef,wrong_error,App errors,sql.syntax/JSON query function,38,0,Confirmed 10/10,,,PostgreSQL 15.12
+72,e3749e1812,wrong_error,App errors,sql.command/DO,35,0,Couldn't isolate,,,
+73,7c2cf35937,wrong_error,App errors,sql.command/CREATE ROLE,24,0,Couldn't isolate,,,
+74,56400c8025,wrong_error,App errors,sql.type/text,19,0,Couldn't isolate,,,
+75,e34e43fe32,wrong_error,App errors,sql.syntax/JSON constructor,16,0,Confirmed 10/10,,,PostgreSQL 15.12
+76,dddc7aa4a0,wrong_error,App errors,sql.syntax/JSON query function,15,0,Confirmed 10/10,,,PostgreSQL 15.12
+77,abc7060251,wrong_error,App errors,sql.syntax/VALUES,14,0,Confirmed 10/10,,,PostgreSQL 15.12
+78,9e7f7f5d08,wrong_error,App errors,sql.type/regclass,14,0,Couldn't isolate,,,
+79,000657852d,wrong_error,App errors,sql.command/SELECT,14,0,Couldn't isolate,,,
+80,2eb7564ef1,wrong_error,App errors,sql.operator/=,13,0,Didn't reproduce alone,,,
+81,c9d9889fa2,wrong_error,App errors,sql.syntax/ON CONFLICT DO UPDATE,12,0,Confirmed 10/10,,,PostgreSQL 15.12
+82,469e139c40,wrong_error,App errors,sql.command/SELECT,11,0,Couldn't isolate,,,
+83,37f421ffd0,wrong_error,App errors,sql.syntax/VALUES,11,0,Confirmed 10/10,,,PostgreSQL 15.12
+84,0b26915643,wrong_error,App errors,sql.syntax/typecast,11,0,Confirmed 10/10,,,PostgreSQL 15.12
+85,a0ea4576ae,wrong_error,App errors,sql.command/SELECT,10,0,Couldn't isolate,,,
+86,e697ebcb1b,wrong_error,App errors,sql.function/count,9,0,Confirmed 10/10,,,PostgreSQL 15.12
+87,2624470251,wrong_error,App errors,sql.type/text,6,0,Confirmed 10/10,,,PostgreSQL 15.12
+88,1173e4054e,wrong_error,App errors,sql.command/COMMIT,6,0,Couldn't isolate,,,
+89,0f7390f836,wrong_error,App errors,sql.command/ALTER TABLE,6,0,Confirmed 10/10,,,PostgreSQL 15.12
+90,1d80d6be26,wrong_error,App errors,sql.function/count,6,0,Didn't reproduce alone,,,
+91,417515059c,wrong_error,App errors,sql.command/SELECT,5,0,Didn't reproduce alone,,,
+92,5e3b2dcbd2,wrong_error,App errors,sql.operator/=,5,0,Couldn't isolate,,,
+93,316fb1efc2,wrong_error,App errors,sql.command/ALTER TABLE,4,0,Couldn't isolate,,,
+94,17edff86ca,wrong_error,App errors,sql.type/text,4,0,Confirmed 10/10,,,PostgreSQL 15.12
+95,e29c9fa018,wrong_error,App errors,sql.command/UPDATE,4,0,Couldn't isolate,,,
+96,76ecb5fd0f,wrong_error,App errors,sql.command/SELECT,4,0,Confirmed 10/10,,,PostgreSQL 15.12
+97,7d61eabe28,wrong_error,App errors,sql.command/ALTER TABLE,4,0,Couldn't isolate,,,
+98,ffdbf26213,wrong_error,App errors,sql.syntax/VALUES,4,0,Confirmed 10/10,,,PostgreSQL 15.12
+99,11a770d45f,wrong_error,App errors,sql.function/count,4,0,Couldn't isolate,,,
+100,5c2da4798f,wrong_error,App errors,sql.command/SELECT,3,0,Confirmed 10/10,,,
+101,20454d9d6f,wrong_error,App errors,sql.command/ALTER TABLE,3,0,Confirmed 10/10,,,PostgreSQL 15.12
+102,2dcec54d10,wrong_error,App errors,sql.syntax/VALUES,3,0,Confirmed 10/10,,,
+103,792c2be757,wrong_error,App errors,sql.type/character,3,0,Didn't reproduce alone,,,
+104,14d5e590d6,wrong_error,App errors,sql.command/SELECT,3,0,Confirmed 10/10,,,PostgreSQL 15.12
+105,0bb2a74f86,wrong_error,App errors,sql.operator/=,3,0,Confirmed 10/10,,,PostgreSQL 15.12
+106,0dd541ccd5,wrong_error,App errors,sql.command/CREATE TABLE,3,0,Couldn't isolate,,,
+107,cad119e025,wrong_error,App errors,sql.command/CREATE TABLE,2,0,Confirmed 10/10,,,PostgreSQL 15.12
+108,e80166b788,wrong_error,App errors,sql.operator/=,2,0,Confirmed 10/10,,,
+109,59c48ae3aa,wrong_error,App errors,sql.syntax/IS JSON,2,0,Couldn't isolate,,,
+110,b7950e4804,wrong_error,App errors,sql.syntax/VALUES,2,0,Confirmed 10/10,,,PostgreSQL 15.12
+111,6f60a59ac6,wrong_error,App errors,sql.operator/=,2,0,Couldn't isolate,,,
+112,01b781ccf0,wrong_error,App errors,sql.operator/+,2,0,Confirmed 10/10,,,PostgreSQL 15.12
+113,bc3de29f23,wrong_error,App errors,sql.syntax/VALUES,2,0,Didn't reproduce alone,,,
+114,9d8ec783cc,wrong_error,App errors,sql.command/ALTER TABLE,2,0,Couldn't isolate,,,
+115,3ee9b97385,wrong_error,App errors,sql.command/SELECT,2,0,Confirmed 10/10,,,PostgreSQL 15.12
+116,fbb4228d14,wrong_error,App errors,sql.command/SELECT,2,0,Confirmed 10/10,,,PostgreSQL 15.12
+117,5dc32da4e7,wrong_error,App errors,sql.command/SELECT,2,0,Couldn't isolate,,,
+118,c2bae11e8b,wrong_error,App errors,sql.command/ALTER TABLE,2,0,Confirmed 10/10,,,
+119,c70d2a81e3,wrong_error,App errors,sql.function/count,2,0,Didn't reproduce alone,,,
+120,0d30b09fcf,wrong_error,App errors,sql.function/count,2,0,Couldn't isolate,,,
+121,b9143f3fb0,wrong_error,App errors,sql.command/SELECT,2,0,Couldn't isolate,,,
+122,a91151ae98,wrong_error,App errors,sql.command/SELECT,1,0,Couldn't isolate,,,
+123,692fdca9a5,wrong_error,App errors,sql.type/text,1,0,Couldn't isolate,,,
+124,91e0580c95,wrong_error,App errors,sql.syntax/VALUES,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+125,fe74db3ab0,wrong_error,App errors,sql.syntax/VALUES,1,0,Couldn't isolate,,,
+126,bea6f8a0df,wrong_error,App errors,sql.command/ALTER TABLE,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+127,74e0c46836,wrong_error,App errors,sql.command/ALTER TABLE,1,0,Couldn't isolate,,,
+128,87b27b8763,wrong_error,App errors,sql.command/ALTER TABLE,1,0,Confirmed 10/10,,,
+129,a2828cf21c,wrong_error,App errors,sql.command/SELECT,1,0,Confirmed 10/10,,,
+130,2d1579d63a,wrong_error,App errors,sql.command/ALTER TABLE,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+131,aea837302d,wrong_error,App errors,sql.command/ALTER TABLE,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+132,6ca1957b9a,wrong_error,App errors,sql.type/text,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+133,fdd3c7b5ef,wrong_error,App errors,sql.command/SELECT,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+134,1f596df794,wrong_error,App errors,sql.command/ALTER TABLE,1,0,Couldn't isolate,,,
+135,ecc889a730,wrong_error,App errors,sql.command/ALTER TABLE,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+136,a12231c557,wrong_error,App errors,sql.syntax/RETURNING,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+137,1f8e700a6d,wrong_error,App errors,sql.syntax/VALUES,1,0,Didn't reproduce alone,,,
+138,d2de59942e,wrong_error,App errors,sql.command/ALTER TABLE,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+139,24e20f3c26,wrong_error,App errors,sql.command/ALTER TABLE,1,0,Didn't reproduce alone,,,
+140,60101d06a5,wrong_error,App errors,sql.type/text,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+141,4b9908cb4c,wrong_error,App errors,sql.syntax/VALUES,1,0,Couldn't isolate,,,
+142,f48d055466,wrong_error,App errors,sql.syntax/VALUES,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+143,f010cab06c,wrong_error,App errors,sql.command/ALTER TABLE,1,0,Couldn't isolate,,,
+144,d622c98f9d,wrong_error,App errors,sql.command/ALTER TABLE,1,0,Couldn't isolate,,,
+145,21629c703c,wrong_error,App errors,sql.command/INSERT,1,0,Couldn't isolate,,,
+146,1232c2fd34,wrong_error,App errors,sql.operator/=,1,0,Didn't reproduce alone,,,
+147,5b32bd1978,wrong_error,App errors,sql.syntax/typecast,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+148,815fe00119,wrong_error,App errors,sql.command/ALTER TABLE,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+149,1969e1020f,wrong_error,App errors,sql.command/ALTER TABLE,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+150,9826792058,wrong_error,App errors,sql.command/ALTER TABLE,1,0,Couldn't isolate,,,
+151,be4689b003,wrong_error,App errors,sql.command/SELECT,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+152,2cab932078,wrong_error,App errors,sql.syntax/boolean AND/OR/NOT,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+153,1e27d5ceab,wrong_error,App errors,sql.syntax/boolean AND/OR/NOT,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+154,8ee8a5e25a,wrong_error,App errors,sql.syntax/boolean AND/OR/NOT,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+155,138db2aa89,wrong_error,App errors,sql.syntax/boolean AND/OR/NOT,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+156,2167856423,wrong_error,App errors,sql.command/SELECT,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+157,c8b133dec5,wrong_error,App errors,sql.command/SELECT,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+158,7d601759fb,wrong_error,App errors,sql.syntax/RETURNING,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+159,f7cd3350d7,wrong_error,App errors,sql.command/ALTER TABLE,1,0,Couldn't isolate,,,
+160,3ca5eabff9,wrong_error,App errors,sql.command/ALTER TABLE,1,0,Couldn't isolate,,,
+161,3f38ce3614,wrong_error,App errors,sql.command/CREATE TABLE,1,0,Couldn't isolate,,,
+162,afe34ed139,wrong_error,App errors,sql.command/SELECT,1,0,Confirmed 10/10,,,
+163,7b673f7ab6,wrong_error,App errors,sql.type/text,1,0,Couldn't isolate,,,
+164,75b88c408b,wrong_error,App errors,sql.type/text,1,0,Couldn't isolate,,,
+165,c47e16c614,wrong_error,App errors,sql.type/text,1,0,Confirmed 10/10,,,
+166,dac2d73ba7,wrong_error,App errors,sql.type/text,1,0,Confirmed 10/10,,,
+167,1f5e0f329c,wrong_error,App errors,sql.command/CREATE TABLE,1,0,Didn't reproduce alone,,,
+168,0de0ecea3a,wrong_error,App errors,sql.syntax/boolean AND/OR/NOT,1,0,Confirmed 10/10,,,
+169,a5c385e76e,wrong_error,App errors,sql.command/ALTER TABLE,1,0,Couldn't isolate,,,
+170,83c662d5a7,wrong_error,App errors,sql.command/ALTER TABLE,1,0,Confirmed 10/10,,,
+171,e42d1119e3,wrong_error,App errors,sql.command/ALTER TABLE,1,0,Didn't reproduce alone,,,
+172,e1d7fc38e4,crash,Outages,sql.function/generate_series,3,0,Didn't reproduce alone,,,
+173,5d9e4da562,crash,Outages,sql.function/array_agg,2,0,Confirmed 10/10,https://github.com/yugabyte/yugabyte-db/issues/38029,,PostgreSQL 15.12
+174,543418296b,crash,Outages,sql.function/generate_series,2,0,Confirmed 10/10,https://github.com/yugabyte/yugabyte-db/issues/36116,,PostgreSQL 15.12
+175,44df4cfce7,crash,Outages,sql.command/CREATE INDEX,1,0,Confirmed 10/10,https://github.com/yugabyte/yugabyte-db/issues/39101,,
+176,d317b5976e,crash,Outages,sql.type/integer,1,0,Didn't reproduce alone,,,
+177,fe7c798cbc,type,App errors,sql.type/regclass,30,1,Couldn't isolate,,,
+178,d71e3af588,type,App errors,sql.function/pg_get_expr,5,1,Confirmed 10/10,,,PostgreSQL 15.12
+179,d170d8ce17,type,App errors,sql.function/array_agg,1,1,Couldn't isolate,,,
+180,b4bb8a483f,silent,Wrong or lost data,sql.type/regclass,10,0,Couldn't isolate,,,
+181,41317880a3,silent,Wrong or lost data,sql.syntax/set-returning function in FROM,7,0,Couldn't isolate,,,
+182,cb0b837bc7,silent,Wrong or lost data,sql.function/count,6,0,Confirmed 10/10,,,PostgreSQL 15.12
+183,17853e2a54,silent,Wrong or lost data,sql.type/interval,6,0,Couldn't isolate,,,
+184,7257c8d759,silent,Wrong or lost data,sql.type/regclass,6,0,Couldn't isolate,,,
+185,a1fa2f8e63,silent,Wrong or lost data,sql.type/regclass,6,0,Couldn't isolate,,,
+186,5228b1e8e3,silent,Wrong or lost data,sql.function/count,5,0,Couldn't isolate,,,
+187,2f6ca4dd0f,silent,Wrong or lost data,sql.function/obj_description,5,0,Couldn't isolate,,,
+188,e7bdb6ea06,silent,Wrong or lost data,sql.type/timestamp with time zone,5,0,Couldn't isolate,,,
+189,f6ff0bc107,silent,Wrong or lost data,sql.function/count,4,0,Couldn't isolate,,,
+190,c708921112,silent,Wrong or lost data,sql.syntax/set-returning function in FROM,4,0,Couldn't isolate,,,
+191,1442cd16c9,silent,Wrong or lost data,sql.type/oid,4,0,Couldn't isolate,,,
+192,2d6745ef4d,silent,Wrong or lost data,sql.function/generate_series,3,0,Confirmed 10/10,,,PostgreSQL 15.12
+193,06872e9536,silent,Wrong or lost data,sql.type/regclass,3,0,Couldn't isolate,,,
+194,f82ee4fe5d,silent,Wrong or lost data,sql.type/regclass,3,0,Couldn't isolate,,,
+195,d869564d5b,silent,Wrong or lost data,sql.type/timestamp with time zone,3,0,Confirmed 10/10,,,
+196,2bc35eec3e,silent,Wrong or lost data,sql.function/array_agg,2,0,Didn't reproduce alone,,,
+197,2b78324544,silent,Wrong or lost data,sql.function/unnest,2,0,Confirmed 10/10,,,PostgreSQL 15.12
+198,f72b9f0bb4,silent,Wrong or lost data,sql.operator/+,2,0,Confirmed 10/10,https://github.com/yugabyte/yugabyte-db/issues/34440,,
+199,5204de9b62,silent,Wrong or lost data,sql.operator/<>,2,0,Confirmed 10/10,,,
+200,19a5fc6255,silent,Wrong or lost data,sql.operator/>,2,0,Confirmed 10/10,,,
+201,5c2a8dbd7f,silent,Wrong or lost data,sql.operator/>=,2,0,Confirmed 10/10,,,
+202,bb1a67a98a,silent,Wrong or lost data,sql.type/interval,2,0,Confirmed 10/10,,,PostgreSQL 15.12
+203,313f6a8716,silent,Wrong or lost data,sql.type/interval,2,0,Couldn't isolate,,,
+204,03cc8d4899,silent,Wrong or lost data,sql.type/regproc,2,0,Couldn't isolate,,,
+205,63d890ce4a,silent,Wrong or lost data,sql.function/count,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+206,89bd13997f,silent,Wrong or lost data,sql.function/count,1,0,Couldn't isolate,,,
+207,dc22d6397f,silent,Wrong or lost data,sql.function/count,1,0,Couldn't isolate,,,
+208,832fbab4ef,silent,Wrong or lost data,sql.function/count,1,0,Confirmed 10/10,,,
+209,6c113a0ae1,silent,Wrong or lost data,sql.function/obj_description,1,0,Couldn't isolate,,,
+210,d17c44d944,silent,Wrong or lost data,sql.function/obj_description,1,0,Couldn't isolate,,,
+211,527861e1a5,silent,Wrong or lost data,sql.function/obj_description,1,0,Couldn't isolate,,,
+212,97c0a9d6a7,silent,Wrong or lost data,sql.function/pg_get_constraintdef,1,0,Couldn't isolate,,,
+213,69e6508ca4,silent,Wrong or lost data,sql.function/pg_get_constraintdef,1,0,Couldn't isolate,,,
+214,c35a7f39da,silent,Wrong or lost data,sql.operator/+,1,0,Couldn't isolate,,,
+215,1a1e7d283d,silent,Wrong or lost data,sql.operator/<>,1,0,Couldn't isolate,,,
+216,650830e613,silent,Wrong or lost data,sql.operator/>,1,0,Couldn't isolate,,,
+217,9a10c1b2fd,silent,Wrong or lost data,sql.syntax/IN list,1,0,Couldn't isolate,,,
+218,b8dc3d4ef4,silent,Wrong or lost data,sql.syntax/IN list,1,0,Didn't reproduce alone,,,
+219,caf1a5d6a2,silent,Wrong or lost data,sql.syntax/set-returning function in FROM,1,0,Didn't reproduce alone,,,
+220,d9a84ef98c,silent,Wrong or lost data,sql.syntax/set-returning function in FROM,1,0,Didn't reproduce alone,,,
+221,336843c4cf,silent,Wrong or lost data,sql.type/integer,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+222,6b32375614,silent,Wrong or lost data,sql.type/regclass,1,0,Confirmed 10/10,,,
+223,1799b29883,silent,Wrong or lost data,sql.type/regclass,1,0,Confirmed 10/10,,,
+224,45863e2c97,wrong_error,App errors,sql.command/ROLLBACK,37,0,Couldn't isolate,,,
+225,8419166d6d,wrong_error,App errors,sql.type/timestamp with time zone,30,0,Confirmed 10/10,,,PostgreSQL 15.12
+226,bcf9e5d5e0,wrong_error,App errors,sql.type/interval,29,0,Confirmed 10/10,,,PostgreSQL 15.12
+227,96e0300815,wrong_error,App errors,sql.type/interval,22,0,Confirmed 10/10,,,PostgreSQL 15.12
+228,feaf47687e,wrong_error,App errors,sql.command/UPDATE,17,0,Couldn't isolate,,,
+229,df3628054f,wrong_error,App errors,sql.type/bigint,14,0,Confirmed 10/10,,,PostgreSQL 15.12
+230,6360aae9d4,wrong_error,App errors,sql.type/integer,14,0,Confirmed 10/10,,,PostgreSQL 15.12
+231,eba9f2afd2,wrong_error,App errors,sql.type/smallint,14,0,Confirmed 10/10,,,PostgreSQL 15.12
+232,f3c1bd5924,wrong_error,App errors,sql.type/interval,12,0,Confirmed 10/10,,,PostgreSQL 15.12
+233,5bdeff31f3,wrong_error,App errors,sql.syntax/JSON constructor,10,0,Confirmed 10/10,,,PostgreSQL 15.12
+234,4bce2729b9,wrong_error,App errors,sql.command/DEALLOCATE,9,0,Couldn't isolate,,,
+235,4e775a210a,wrong_error,App errors,sql.command/COMMIT,9,0,Confirmed 10/10,,,
+236,a8861d353b,wrong_error,App errors,sql.function/to_char,8,0,Confirmed 10/10,,,PostgreSQL 15.12
+237,e4fc3826be,wrong_error,App errors,sql.type/timestamp with time zone,8,0,Confirmed 10/10,,,PostgreSQL 15.12
+238,5a4e3de2b6,wrong_error,App errors,sql.command/RESET,7,0,Confirmed 10/10,,,PostgreSQL 15.12
+239,c44bbdf2bf,wrong_error,App errors,sql.command/CREATE INDEX,7,0,Confirmed 10/10,,,
+240,83991c5dfd,wrong_error,App errors,sql.command/DROP TABLE,7,0,Couldn't isolate,,,
+241,9bad3e8dae,wrong_error,App errors,sql.command/CREATE INDEX,7,0,Confirmed 10/10,,,
+242,bd85d9f8eb,wrong_error,App errors,sql.type/bigint,6,0,Confirmed 10/10,,,PostgreSQL 15.12
+243,3252b1eca0,wrong_error,App errors,sql.type/integer,6,0,Confirmed 10/10,,,PostgreSQL 15.12
+244,592110eb10,wrong_error,App errors,sql.type/smallint,6,0,Confirmed 10/10,,,PostgreSQL 15.12
+245,4ffdd2bb10,wrong_error,App errors,sql.command/ALTER ROLE,6,0,Confirmed 10/10,,,PostgreSQL 15.12
+246,8b4954d9e1,wrong_error,App errors,sql.operator/<,5,0,Couldn't isolate,,,
+247,1833c8e965,wrong_error,App errors,sql.command/DELETE,5,0,Couldn't isolate,,,
+248,e71c42b927,wrong_error,App errors,sql.command/DELETE,4,0,Confirmed 10/10,,,
+249,ee5108d2fc,wrong_error,App errors,sql.type/integer,4,0,Couldn't isolate,,,
+250,8d92175c25,wrong_error,App errors,sql.command/GRANT,4,0,Confirmed 10/10,,,PostgreSQL 15.12
+251,b0f7c48be7,wrong_error,App errors,sql.type/integer,4,0,Couldn't isolate,,,
+252,9a71db7c09,wrong_error,App errors,sql.command/EXECUTE,3,0,Couldn't isolate,,,
+253,243e7206dc,wrong_error,App errors,sql.command/COMMIT,3,0,Couldn't isolate,,,
+254,e3c664760c,wrong_error,App errors,sql.command/CREATE INDEX,3,0,Confirmed 10/10,,,
+255,f094629174,wrong_error,App errors,sql.type/integer,3,0,Confirmed 10/10,,,PostgreSQL 15.12
+256,f3517d6e1f,wrong_error,App errors,sql.command/COMMIT,3,0,Couldn't isolate,,,
+257,83e1f83245,wrong_error,App errors,sql.command/GRANT,3,0,Confirmed 10/10,,,PostgreSQL 15.12
+258,e3dfee1e4f,wrong_error,App errors,sql.type/integer,2,0,Confirmed 10/10,,,
+259,9cceb1d217,wrong_error,App errors,sql.command/GRANT,2,0,Couldn't isolate,,,
+260,500421cdc1,wrong_error,App errors,sql.command/COMMIT,2,0,Couldn't isolate,,,
+261,4834393da4,wrong_error,App errors,sql.command/UPDATE,2,0,Couldn't isolate,,,
+262,0da459cf71,wrong_error,App errors,sql.operator/<>,2,0,Confirmed 10/10,,,PostgreSQL 15.12
+263,6d2389d239,wrong_error,App errors,sql.command/UPDATE,2,0,Couldn't isolate,,,
+264,e3c8e5e60b,wrong_error,App errors,sql.command/DROP TABLE,2,0,Couldn't isolate,,,
+265,359d8b3540,wrong_error,App errors,sql.type/integer,2,0,Couldn't isolate,,,
+266,1bd98d98cf,wrong_error,App errors,sql.command/DROP TABLE,2,0,Couldn't isolate,,,
+267,a2df8eeade,wrong_error,App errors,sql.type/integer,2,0,Confirmed 10/10,,,PostgreSQL 15.12
+268,99827e322a,wrong_error,App errors,sql.type/regclass,2,0,Couldn't isolate,,,
+269,2bab7d6340,wrong_error,App errors,sql.command/DROP TABLE,2,0,Couldn't isolate,,,
+270,324e5e5a85,wrong_error,App errors,sql.function/count,2,0,Confirmed 10/10,,,PostgreSQL 15.12
+271,528289ac50,wrong_error,App errors,sql.type/bigint,2,0,Couldn't isolate,,,
+272,c812b2eb0c,wrong_error,App errors,sql.function/count,2,0,Confirmed 10/10,,,PostgreSQL 15.12
+273,6aca01c074,wrong_error,App errors,sql.function/count,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+274,18ce10cd25,wrong_error,App errors,sql.command/CREATE INDEX,1,0,Confirmed 10/10,,,
+275,bd71a8f33d,wrong_error,App errors,sql.function/set_config,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+276,3593ec55d8,wrong_error,App errors,sql.command/SET,1,0,Confirmed 10/10,,,
+277,042f6a217c,wrong_error,App errors,sql.command/DELETE,1,0,Couldn't isolate,,,
+278,dd6a279904,wrong_error,App errors,sql.command/SET,1,0,Couldn't isolate,,,
+279,463575627a,wrong_error,App errors,sql.command/UPDATE,1,0,Couldn't isolate,,,
+280,0d043d41c3,wrong_error,App errors,sql.command/EXECUTE,1,0,Couldn't isolate,,,
+281,2b6024c585,wrong_error,App errors,sql.command/EXECUTE,1,0,Couldn't isolate,,,
+282,9a0055c3fa,wrong_error,App errors,sql.type/integer,1,0,Couldn't isolate,,,
+283,f373b291f9,wrong_error,App errors,sql.type/integer,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+284,613e2d6c36,wrong_error,App errors,sql.type/bigint,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+285,b05aa16ccb,wrong_error,App errors,sql.type/integer,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+286,7bd4c7f546,wrong_error,App errors,sql.type/integer,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+287,a17bf4f8db,wrong_error,App errors,sql.type/date,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+288,a59fa6c8b5,wrong_error,App errors,sql.type/timestamp with time zone,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+289,e21f596280,wrong_error,App errors,sql.command/SET,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+290,6d5a091ed6,wrong_error,App errors,sql.command/UPDATE,1,0,Couldn't isolate,,,
+291,8dc0179985,wrong_error,App errors,sql.command/ROLLBACK TO SAVEPOINT,1,0,Couldn't isolate,,,
+292,f5a3a49246,wrong_error,App errors,sql.command/DROP TABLE,1,0,Couldn't isolate,,,
+293,1a8556ad38,wrong_error,App errors,sql.command/DELETE,1,0,Couldn't isolate,,,
+294,310157c55f,wrong_error,App errors,sql.type/integer,1,0,Couldn't isolate,,,
+295,ee1736b091,wrong_error,App errors,sql.command/CREATE INDEX,1,0,Confirmed 10/10,,,
+296,3f5c22a3b7,wrong_error,App errors,sql.command/CREATE INDEX,1,0,Didn't reproduce alone,,,
+297,2d80b79a7f,wrong_error,App errors,sql.function/generate_series,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+298,38b8395560,wrong_error,App errors,sql.type/integer,1,0,Couldn't isolate,,,
+299,0e9dfbb051,wrong_error,App errors,sql.function/count,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+300,7df307416c,wrong_error,App errors,sql.type/character,1,0,Didn't reproduce alone,,,
+301,c82e6c202b,wrong_error,App errors,sql.type/integer,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+302,9a8bb18848,wrong_error,App errors,sql.type/bigint,1,0,Didn't reproduce alone,,,
+303,42386dd7dd,wrong_error,App errors,sql.command/CREATE INDEX,1,0,Couldn't isolate,,,
+304,4ee3d7d069,wrong_error,App errors,sql.command/TRUNCATE,1,0,Couldn't isolate,,,
+305,cafc767a74,wrong_error,App errors,sql.type/character,1,0,Confirmed 10/10,,,
+306,5c3258aa3e,wrong_error,App errors,sql.type/bigint,1,0,Confirmed 10/10,,,
+307,9aba915f7d,wrong_error,App errors,sql.command/CREATE INDEX,1,0,Confirmed 10/10,,,
+308,7d4a5e9562,wrong_error,App errors,sql.type/integer,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+309,ef0fdb03a7,wrong_error,App errors,sql.function/count,1,0,Couldn't isolate,,,
+310,62165e5b56,wrong_error,App errors,sql.operator/+,1,0,Couldn't isolate,,,
+311,71eaf2a8b7,wrong_error,App errors,sql.type/integer,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+312,239a51797b,wrong_error,App errors,sql.command/DROP TABLE,1,0,Couldn't isolate,,,
+313,897898c031,refused,Migration blockers,sql.command/ALTER TABLE,40,15,Confirmed 10/10,,,
+314,abdbb7b81a,refused,Migration blockers,sql.command/CREATE INDEX,59,7,Didn't reproduce alone,,,
+315,7b83cf609b,refused,Migration blockers,sql.syntax/boolean AND/OR/NOT,8,7,Couldn't isolate,,,
+316,507160a0d1,refused,Migration blockers,sql.operator/=,85,4,Confirmed 10/10,,,
+317,c4c5d36f61,refused,Migration blockers,sql.command/CREATE INDEX,8,4,Couldn't isolate,,,
+318,7f94367be2,refused,Migration blockers,sql.command/DROP INDEX,13,3,Confirmed 10/10,,,
+319,966d7b7936,refused,Migration blockers,sql.command/CREATE INDEX,16,2,Confirmed 10/10,,,
+320,30c47ed502,refused,Migration blockers,sql.command/CREATE INDEX,4,2,Didn't reproduce alone,,,
+321,c86dd218a3,refused,Migration blockers,sql.command/DROP VIEW,30,1,Didn't reproduce alone,,,
+322,7c131f07a4,refused,Migration blockers,sql.command/CREATE COLLATION,5,1,Confirmed 10/10,,,
+323,486aef677e,refused,Migration blockers,sql.command/CREATE INDEX,4,1,Couldn't isolate,,,
+324,aea153a002,refused,Migration blockers,sql.command/ALTER TABLE,3,1,Confirmed 10/10,,,
+325,9f3ecae431,refused,Migration blockers,sql.function/lower,1,1,Confirmed 10/10,,,
+326,194f1170dd,refused,Migration blockers,sql.operator/+,30,0,Confirmed 10/10,,,
+327,944132b2cd,refused,Migration blockers,sql.type/text,27,0,Couldn't isolate,,,
+328,54d2405568,refused,Migration blockers,sql.function/count,25,0,Didn't reproduce alone,,,
+329,fd48c2aeb5,refused,Migration blockers,sql.command/ALTER TABLE,23,0,Confirmed 10/10,,,
+330,40c919ed56,refused,Migration blockers,sql.type/integer,16,0,Couldn't isolate,,,
+331,b8fe21040e,refused,Migration blockers,sql.operator/=,15,0,Didn't reproduce alone,,,
+332,5bb88cad29,refused,Migration blockers,sql.type/boolean,10,0,Confirmed 10/10,,,
+333,9ea45c19e4,refused,Migration blockers,sql.syntax/VALUES,8,0,Confirmed 10/10,,,
+334,ee147f1ed7,refused,Migration blockers,sql.function/pg_current_xact_id,7,0,Confirmed 10/10,,,
+335,c9ee246979,refused,Migration blockers,sql.syntax/VALUES,6,0,Confirmed 10/10,,,
+336,5c3fa1d06c,refused,Migration blockers,sql.function/generate_series,6,0,Confirmed 10/10,,,PostgreSQL 15.12
+337,55aab102fe,refused,Migration blockers,sql.command/ALTER TABLE,6,0,Confirmed 10/10,,,
+338,dcb3177543,refused,Migration blockers,sql.command/ALTER TABLE,6,0,Confirmed 10/10,,,
+339,26e6230bc7,refused,Migration blockers,sql.command/SELECT,6,0,Confirmed 10/10,,,
+340,3533f2b009,refused,Migration blockers,sql.command/ALTER TABLE,5,0,Confirmed 10/10,,,
+341,47eb097323,refused,Migration blockers,sql.command/ALTER TABLE,4,0,Couldn't isolate,,,
+342,8efd262556,refused,Migration blockers,sql.command/SELECT,3,0,Didn't reproduce alone,,,
+343,4dc91d1983,refused,Migration blockers,sql.command/ALTER TABLE,3,0,Didn't reproduce alone,,,
+344,6c2507a143,refused,Migration blockers,sql.command/ALTER TABLE,3,0,Couldn't isolate,,,
+345,4cb42c35ae,refused,Migration blockers,sql.command/ALTER TABLE,2,0,Confirmed 10/10,,,PostgreSQL 15.12
+346,e04eebba01,refused,Migration blockers,sql.command/ALTER TABLE,2,0,Confirmed 10/10,,,
+347,3c6a0b787b,refused,Migration blockers,sql.command/ALTER TABLE,2,0,Couldn't isolate,,,
+348,e89611d75a,refused,Migration blockers,sql.command/ALTER TABLE,2,0,Confirmed 10/10,,,
+349,58e3eb96e9,refused,Migration blockers,sql.command/ALTER TABLE,2,0,Confirmed 10/10,,,
+350,f2b87ce229,refused,Migration blockers,sql.command/ALTER TABLE,1,0,Didn't reproduce alone,,,
+351,ed7c810d10,refused,Migration blockers,sql.command/ALTER TABLE,1,0,Didn't reproduce alone,,,
+352,1d45c465f2,refused,Migration blockers,sql.command/ALTER TABLE,1,0,Couldn't isolate,,,
+353,310b25b3b7,refused,Migration blockers,sql.type/text,1,0,Couldn't isolate,,,
+354,29af152360,refused,Migration blockers,sql.type/text,1,0,Couldn't isolate,,,
+355,f6bb372458,refused,Migration blockers,sql.command/ALTER TABLE,1,0,Couldn't isolate,,,
+356,7c01758e0b,refused,Migration blockers,sql.command/ALTER TABLE,1,0,Couldn't isolate,,,
+357,42b7e1c4f8,refused,Migration blockers,sql.command/ALTER TABLE,1,0,Couldn't isolate,,,
+358,18813c2f4b,refused,Migration blockers,sql.command/ALTER TABLE,1,0,Couldn't isolate,,,
+359,f97be8ecb5,refused,Migration blockers,sql.command/ALTER TABLE,1,0,Couldn't isolate,,,
+360,224c189ff7,refused,Migration blockers,sql.operator/=,1,0,Couldn't isolate,,,
+361,893f4fc3d4,refused,Migration blockers,sql.command/MERGE,147,0,Confirmed 10/10,,,
+362,34a44c3412,refused,Migration blockers,sql.command/CREATE INDEX,32,0,Confirmed 10/10,,,
+363,00751e3424,refused,Migration blockers,sql.type/integer,20,0,Confirmed 10/10,,,
+364,4e36e3cb98,refused,Migration blockers,sql.command/CREATE SCHEMA,15,0,Didn't reproduce alone,,,
+365,29a85fd79a,refused,Migration blockers,sql.operator/>,13,0,Didn't reproduce alone,,,
+366,0f40a4632b,refused,Migration blockers,sql.command/CREATE PUBLICATION,11,0,Confirmed 10/10,,,
+367,57532f1cf5,refused,Migration blockers,sql.function/count,10,0,Confirmed 10/10,,,
+368,814bb91a6a,refused,Migration blockers,sql.command/MOVE,8,0,Confirmed 10/10,,,
+369,35ec625b7a,refused,Migration blockers,sql.command/CREATE INDEX,8,0,Didn't reproduce alone,,,
+370,831d37a75f,refused,Migration blockers,sql.command/DO,6,0,Couldn't isolate,,,
+371,eae611cca7,refused,Migration blockers,sql.operator/>,5,0,Confirmed 10/10,,,
+372,c1f3b5fe88,crash,Outages,sql.function/abs,4,0,Didn't reproduce alone,,,
+373,88f65a65f8,refused,Migration blockers,sql.command/CREATE VIEW,2,0,Confirmed 10/10,,,
+374,d9cc10fb92,refused,Migration blockers,sql.type/integer,2,0,Didn't reproduce alone,,,
+375,8f6fd91927,refused,Migration blockers,sql.command/CREATE SCHEMA,2,0,Couldn't isolate,,,
+376,f121e8cbc5,refused,Migration blockers,sql.command/CREATE INDEX,2,0,Confirmed 10/10,,,
+377,d1fec5a104,refused,Migration blockers,sql.type/integer,1,0,Didn't reproduce alone,,,
+378,8740df212a,refused,Migration blockers,sql.type/character varying,1,0,Couldn't isolate,,,
+379,1ea229ef15,refused,Migration blockers,sql.command/CREATE SCHEMA,1,0,Couldn't isolate,,,
+380,3468aa9d92,refused,Migration blockers,sql.command/CREATE INDEX,1,0,Didn't reproduce alone,,,
+381,f4a1d959b9,refused,Migration blockers,sql.command/CREATE SCHEMA,1,0,Didn't reproduce alone,,,
+382,210746c49f,silent,Wrong or lost data,sql.function/pg_get_viewdef,28,0,Couldn't isolate,,,
+383,674d6c0584,silent,Wrong or lost data,sql.command/FETCH,17,0,Confirmed 10/10,,,
+384,5237246afb,silent,Wrong or lost data,sql.function/pg_get_indexdef,15,0,Couldn't isolate,,,
+385,f90aa4984f,silent,Wrong or lost data,sql.command/COPY,12,0,Couldn't isolate,,,
+386,479f1a88bb,silent,Wrong or lost data,sql.command/FETCH,11,0,Couldn't isolate,,,
+387,2dcdf24eef,silent,Wrong or lost data,sql.function/pg_column_compression,11,0,Confirmed 10/10,,,
+388,44af477137,silent,Wrong or lost data,sql.function/pg_get_indexdef,11,0,Couldn't isolate,,,
+389,558d16f4bf,silent,Wrong or lost data,sql.function/first_value,10,0,Couldn't isolate,,,
+390,eb5a041499,silent,Wrong or lost data,sql.syntax/LIKE,10,0,Couldn't isolate,,,
+391,f4976d59ca,silent,Wrong or lost data,sql.function/sum,9,0,Confirmed 10/10,,,
+392,e79f1275f7,silent,Wrong or lost data,sql.function/pg_column_compression,7,0,Couldn't isolate,,,
+393,847c3507fa,silent,Wrong or lost data,sql.operator/^,7,0,Confirmed 10/10,,,PostgreSQL 15.12
+394,c77923cf8e,silent,Wrong or lost data,sql.syntax/LIKE,7,0,Couldn't isolate,,,
+395,a774d296ab,silent,Wrong or lost data,sql.command/COPY,5,0,Confirmed 10/10,,,
+396,0225d99f80,silent,Wrong or lost data,sql.function/date_trunc,5,0,Confirmed 10/10,,,
+397,5f916ec936,silent,Wrong or lost data,sql.function/width_bucket,5,0,Confirmed 10/10,,,PostgreSQL 15.12
+398,399781e934,silent,Wrong or lost data,sql.command/FETCH,4,0,Couldn't isolate,,,
+399,0310ecc74d,silent,Wrong or lost data,sql.function/current_user,4,0,Confirmed 10/10,,,
+400,222a903176,silent,Wrong or lost data,sql.function/date_part,4,0,Couldn't isolate,,,
+401,bb9de82b30,silent,Wrong or lost data,sql.function/isfinite,4,0,Couldn't isolate,,,
+402,384a76c57e,silent,Wrong or lost data,sql.function/to_char,4,0,Couldn't isolate,,,
+403,1dd765c716,silent,Wrong or lost data,sql.type/regrole,4,0,Couldn't isolate,,,
+404,52b9dca86d,silent,Wrong or lost data,sql.function/first_value,3,0,Confirmed 10/10,,,
+405,9f5ab71337,silent,Wrong or lost data,sql.function/last_value,3,0,Confirmed 10/10,,,
+406,da1b3e0b25,silent,Wrong or lost data,sql.function/pg_relation_size,3,0,Couldn't isolate,,,
+407,af8578b056,silent,Wrong or lost data,sql.function/pg_relation_size,3,0,Couldn't isolate,,,
+408,c2b60cf0d5,silent,Wrong or lost data,sql.operator/<=,3,0,Confirmed 10/10,https://github.com/yugabyte/yugabyte-db/issues/34440,,
+409,b6a86bdb22,silent,Wrong or lost data,sql.operator/<=,3,0,Confirmed 10/10,,,
+410,4433eb12ab,silent,Wrong or lost data,sql.syntax/COLLATE,3,0,Couldn't isolate,,,
+411,78625cbb93,silent,Wrong or lost data,sql.syntax/LIKE,3,0,Confirmed 10/10,,,PostgreSQL 15.12
+412,125dafc58f,silent,Wrong or lost data,sql.type/regtype,3,0,Couldn't isolate,,,
+413,3514261e18,silent,Wrong or lost data,sql.function/age,2,0,Confirmed 10/10,,,PostgreSQL 15.12
+414,f18b7fac9e,silent,Wrong or lost data,sql.function/jsonb_set_lax,2,0,Confirmed 10/10,,,PostgreSQL 15.12
+415,734712ae0d,silent,Wrong or lost data,sql.function/normalize,2,0,Confirmed 10/10,,,PostgreSQL 15.12
+416,5fb2d5f977,silent,Wrong or lost data,sql.function/pg_describe_object,2,0,Couldn't isolate,,,
+417,bb8af319b0,silent,Wrong or lost data,sql.function/pg_describe_object,2,0,Couldn't isolate,,,
+418,38828df1b9,silent,Wrong or lost data,sql.function/pg_get_indexdef,2,0,Couldn't isolate,,,
+419,7073af2a9b,silent,Wrong or lost data,sql.function/pg_partition_tree,2,0,Couldn't isolate,,,
+420,09b6326451,silent,Wrong or lost data,sql.function/pg_typeof,2,0,Confirmed 10/10,,,PostgreSQL 15.12
+421,ff364cad2a,silent,Wrong or lost data,sql.function/pg_typeof,2,0,Couldn't isolate,,,
+422,9b35db9757,silent,Wrong or lost data,sql.function/phraseto_tsquery,2,0,Confirmed 10/10,,,PostgreSQL 15.12
+423,cf3433e93d,silent,Wrong or lost data,sql.function/rtrim,2,0,Couldn't isolate,,,
+424,80d0832de5,silent,Wrong or lost data,sql.function/to_char,2,0,Didn't reproduce alone,,,
+425,b8b0744588,silent,Wrong or lost data,sql.operator/-,2,0,Couldn't isolate,,,
+426,26ec040526,silent,Wrong or lost data,sql.operator/<,2,0,Confirmed 10/10,,,
+427,9a710e5511,silent,Wrong or lost data,sql.type/regtype,2,0,Couldn't isolate,,,
+428,5adc4cb06d,silent,Wrong or lost data,sql.operator/~,2,0,Couldn't isolate,,,
+429,613a7573a1,silent,Wrong or lost data,sql.command/FETCH,1,0,Confirmed 10/10,,,
+430,508a7dc7ef,silent,Wrong or lost data,sql.command/TABLE,1,0,Couldn't isolate,,,
+431,7abf4a8c16,silent,Wrong or lost data,sql.command/TABLE,1,0,Couldn't isolate,,,
+432,c604d3bc08,silent,Wrong or lost data,sql.function/array_lower,1,0,Confirmed 10/10,,,
+433,6d7dbe4b11,silent,Wrong or lost data,sql.function/ceil,1,0,Confirmed 10/10,,,
+434,71a2c44a26,silent,Wrong or lost data,sql.function/date_part,1,0,Couldn't isolate,,,
+435,0bdd0f0149,silent,Wrong or lost data,sql.function/date_part,1,0,Couldn't isolate,,,
+436,086bc743c7,silent,Wrong or lost data,sql.function/date_trunc,1,0,Couldn't isolate,,,
+437,5014f03ce6,silent,Wrong or lost data,sql.function/extract,1,0,Couldn't isolate,,,
+438,8a0587ec73,silent,Wrong or lost data,sql.function/extract,1,0,Couldn't isolate,,,
+439,f78931a6fe,silent,Wrong or lost data,sql.function/has_function_privilege,1,0,Couldn't isolate,,,
+440,f94d3bad1d,silent,Wrong or lost data,sql.function/json_populate_recordset,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+441,667086f3ed,silent,Wrong or lost data,sql.function/jsonb_pretty,1,0,Couldn't isolate,,,
+442,5986301eff,silent,Wrong or lost data,sql.function/lag,1,0,Couldn't isolate,,,
+443,b576577bb2,silent,Wrong or lost data,sql.function/last_value,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+444,7e4ab306a9,silent,Wrong or lost data,sql.function/left,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+445,10ccacbe97,silent,Wrong or lost data,sql.function/length,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+446,ea807bad35,silent,Wrong or lost data,sql.function/pg_filenode_relation,1,0,Couldn't isolate,,,
+447,c0bdd4b351,silent,Wrong or lost data,sql.function/pg_get_userbyid,1,0,Couldn't isolate,,,
+448,38b3762b40,silent,Wrong or lost data,sql.function/pg_index_has_property|sql.function/pg_indexam_has_property,1,0,Couldn't isolate,,,
+449,a9e9a60c97,silent,Wrong or lost data,sql.function/pg_indexam_has_property,1,0,Confirmed 10/10,,,
+450,114cf31ddd,silent,Wrong or lost data,sql.function/pg_listening_channels,1,0,Couldn't isolate,,,
+451,7980884193,silent,Wrong or lost data,sql.function/pg_ls_dir,1,0,Confirmed 10/10,,,
+452,70b4d06e26,silent,Wrong or lost data,sql.function/pg_relation_size,1,0,Confirmed 10/10,,,
+453,2e4b92c5a0,silent,Wrong or lost data,sql.function/pg_settings_get_flags,1,0,Didn't reproduce alone,,,
+454,aad57f3573,silent,Wrong or lost data,sql.function/pg_statistics_obj_is_visible,1,0,Couldn't isolate,,,
+455,240f553eb2,silent,Wrong or lost data,sql.function/pg_tablespace_location,1,0,Couldn't isolate,,,
+456,21ecd7ea99,silent,Wrong or lost data,sql.function/pg_xact_status,1,0,Confirmed 10/10,,,
+457,9405efd514,silent,Wrong or lost data,sql.function/power,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+458,d1a11b3b90,silent,Wrong or lost data,sql.function/regexp_replace,1,0,Couldn't isolate,,,
+459,e3d1fd9361,silent,Wrong or lost data,sql.function/row_to_json,1,0,Couldn't isolate,,,
+460,9154e29472,silent,Wrong or lost data,sql.function/scale,1,0,Couldn't isolate,,,
+461,b8d34bdfb1,silent,Wrong or lost data,sql.function/starts_with,1,0,Couldn't isolate,,,
+462,9e8c516cb8,silent,Wrong or lost data,sql.function/sum,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+463,b1fa007c40,silent,Wrong or lost data,sql.function/to_tsquery,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+464,991dbfa644,silent,Wrong or lost data,sql.function/ts_headline,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+465,ee10c4ad7d,silent,Wrong or lost data,sql.function/ts_lexize,1,0,Couldn't isolate,,,
+466,6d8e047a43,silent,Wrong or lost data,sql.function/txid_status,1,0,Confirmed 10/10,,,
+467,6bbe6ec5ff,silent,Wrong or lost data,sql.operator/*,1,0,Couldn't isolate,,,
+468,bd0133cacf,silent,Wrong or lost data,sql.operator/-,1,0,Couldn't isolate,,,
+469,83152b53b5,silent,Wrong or lost data,sql.operator/<,1,0,Confirmed 10/10,,,
+470,8be5f35d51,silent,Wrong or lost data,sql.operator/~,1,0,Couldn't isolate,,,
+471,83226ec285,silent,Wrong or lost data,sql.operator/~,1,0,Couldn't isolate,,,
+472,d1dc0ff944,silent,Wrong or lost data,sql.syntax/IN subquery,1,0,Couldn't isolate,,,
+473,384f3d9516,silent,Wrong or lost data,sql.type/regnamespace,1,0,Confirmed 10/10,,,
+474,de6361cfdb,silent,Wrong or lost data,sql.type/regprocedure,1,0,Couldn't isolate,,,
+475,059853ba38,silent,Wrong or lost data,sql.type/regrole,1,0,Didn't reproduce alone,,,
+476,64d16e2eb0,silent,Wrong or lost data,sql.type/regtype,1,0,Confirmed 10/10,,,
+477,3584b02866,wrong_error,App errors,sql.function/pg_input_is_valid,89,0,Confirmed 10/10,,,PostgreSQL 15.12
+478,5efa41cb63,wrong_error,App errors,sql.function/pg_input_error_info,76,0,Confirmed 10/10,,,PostgreSQL 15.12
+479,5235030066,wrong_error,App errors,sql.function/jsonb_path_query,63,0,Confirmed 10/10,,,PostgreSQL 15.12
+480,2cf0a5ad02,wrong_error,App errors,sql.function/jsonb_path_query,43,0,Confirmed 10/10,,,PostgreSQL 15.12
+481,4161ec9442,wrong_error,App errors,sql.command/MERGE,39,0,Confirmed 10/10,,,
+482,6e216344c4,wrong_error,App errors,sql.function/jsonb_path_query,33,0,Confirmed 10/10,,,PostgreSQL 15.12
+483,ba36ce55ef,wrong_error,App errors,sql.command/MERGE,26,0,Couldn't isolate,,,
+484,74acfd290d,wrong_error,App errors,sql.syntax/JSON query function,22,0,Confirmed 10/10,,,PostgreSQL 15.12
+485,1c781460be,wrong_error,App errors,sql.syntax/JSON query function,18,0,Confirmed 10/10,,,PostgreSQL 15.12
+486,5113089de9,wrong_error,App errors,sql.function/first_value,15,0,Couldn't isolate,,,
+487,530fcdfe68,wrong_error,App errors,sql.command/CREATE SUBSCRIPTION,14,0,Confirmed 10/10,,,
+488,03d6180490,wrong_error,App errors,sql.syntax/JSON query function,10,0,Confirmed 10/10,,,PostgreSQL 15.12
+489,b560d7c570,wrong_error,App errors,sql.syntax/JSON query function,10,0,Confirmed 10/10,,,PostgreSQL 15.12
+490,8978e60a35,wrong_error,App errors,sql.command/DROP ROLE,8,0,Couldn't isolate,,,
+491,8d8f8e1f58,wrong_error,App errors,sql.type/boolean,8,0,Couldn't isolate,,,
+492,ee71cdd74a,wrong_error,App errors,sql.command/DROP ROLE,8,0,Didn't reproduce alone,,,
+493,1738322b75,wrong_error,App errors,sql.command/VACUUM,8,0,Confirmed 10/10,,,PostgreSQL 15.12
+494,fcc9020ec7,wrong_error,App errors,sql.function/pg_input_is_valid,8,0,Couldn't isolate,,,
+495,2a3ee1c761,wrong_error,App errors,sql.command/SET SESSION AUTHORIZATION,7,0,Confirmed 10/10,,,PostgreSQL 15.12
+496,7cf3339823,wrong_error,App errors,sql.function/pg_input_error_info,7,0,Couldn't isolate,,,
+497,8cbf0fb000,wrong_error,App errors,sql.command/COPY,6,0,Confirmed 10/10,,,PostgreSQL 15.12
+498,7e64e02ed7,wrong_error,App errors,sql.syntax/JSON query function,6,0,Confirmed 10/10,,,PostgreSQL 15.12
+499,dc4d312bb0,wrong_error,App errors,sql.function/age,6,0,Confirmed 10/10,,,PostgreSQL 15.12
+500,066ede4691,wrong_error,App errors,sql.type/boolean,6,0,Couldn't isolate,,,
+501,f15bfc37b9,wrong_error,App errors,sql.function/to_regtypemod,6,0,Confirmed 10/10,,,PostgreSQL 15.12
+502,7c1e397542,wrong_error,App errors,sql.function/first_value,5,0,Couldn't isolate,,,
+503,4fe2833677,wrong_error,App errors,sql.function/first_value,5,0,Couldn't isolate,,,
+504,eb1cda8421,wrong_error,App errors,sql.command/COPY,5,0,Confirmed 10/10,,,PostgreSQL 15.12
+505,d9fddc08a0,wrong_error,App errors,sql.function/jsonb_path_query,5,0,Confirmed 10/10,,,PostgreSQL 15.12
+506,6b813af5c5,wrong_error,App errors,sql.syntax/TABLESAMPLE,5,0,Confirmed 10/10,,,
+507,c519f772b3,wrong_error,App errors,sql.command/LOCK,5,0,Confirmed 10/10,,,
+508,30d8d1e142,wrong_error,App errors,sql.command/CREATE SUBSCRIPTION,5,0,Confirmed 10/10,,,
+509,fbdcb2de7b,wrong_error,App errors,sql.syntax/JSON_TABLE,5,0,Confirmed 10/10,,,PostgreSQL 15.12
+510,9d38b08290,wrong_error,App errors,sql.command/COPY,4,0,Confirmed 10/10,,,PostgreSQL 15.12
+511,6eca1258e6,wrong_error,App errors,sql.function/to_timestamp,4,0,Confirmed 10/10,,,PostgreSQL 15.12
+512,5e65adff4f,wrong_error,App errors,sql.operator//,4,0,Confirmed 10/10,,,
+513,64e706a2d0,wrong_error,App errors,sql.syntax/JSON constructor,4,0,Confirmed 10/10,,,PostgreSQL 15.12
+514,8ece7e0601,wrong_error,App errors,sql.syntax/JSON query function,4,0,Confirmed 10/10,,,PostgreSQL 15.12
+515,b6b436b8dd,wrong_error,App errors,sql.syntax/JSON query function,4,0,Confirmed 10/10,,,PostgreSQL 15.12
+516,1fee49fd46,wrong_error,App errors,sql.command/REINDEX,4,0,Confirmed 10/10,,,
+517,70e067a23d,wrong_error,App errors,sql.type/inet,4,0,Confirmed 10/10,,,
+518,baeb3f4391,wrong_error,App errors,sql.command/REINDEX,4,0,Confirmed 10/10,,,
+519,e8f2d3460c,wrong_error,App errors,sql.command/REINDEX,4,0,Couldn't isolate,,,
+520,22a1aa6877,wrong_error,App errors,sql.syntax/JSON query function,4,0,Couldn't isolate,,,
+521,82988055b1,wrong_error,App errors,sql.command/MERGE,4,0,Couldn't isolate,,,
+522,a59caddb06,wrong_error,App errors,sql.command/DROP ROLE,4,0,Couldn't isolate,,,
+523,b78c5aeab4,wrong_error,App errors,sql.command/COPY,4,0,Confirmed 10/10,,,PostgreSQL 15.12
+524,d375e21af5,wrong_error,App errors,sql.function/to_bin,4,0,Confirmed 10/10,,,PostgreSQL 15.12
+525,0a737244f4,wrong_error,App errors,sql.function/to_oct,4,0,Confirmed 10/10,,,PostgreSQL 15.12
+526,efc2e2a679,wrong_error,App errors,sql.function/json_build_object,3,0,Confirmed 10/10,,,PostgreSQL 15.12
+527,dd6c15d32d,wrong_error,App errors,sql.command/ALTER PUBLICATION,3,0,Couldn't isolate,,,
+528,634c942381,wrong_error,App errors,sql.command/VACUUM,3,0,Confirmed 10/10,,,PostgreSQL 15.12
+529,9bd9501fe1,wrong_error,App errors,sql.syntax/JSON query function,3,0,Confirmed 10/10,,,PostgreSQL 15.12
+530,f4f0c1999c,wrong_error,App errors,sql.command/DO,3,0,Couldn't isolate,,,
+531,18a44730c8,wrong_error,App errors,sql.command/FETCH,3,0,Confirmed 10/10,,,PostgreSQL 15.12
+532,1073212803,wrong_error,App errors,sql.syntax/JSON query function,3,0,Confirmed 10/10,,,PostgreSQL 15.12
+533,93416196e5,wrong_error,App errors,sql.command/REINDEX,3,0,Couldn't isolate,,,
+534,ce744bc6ca,wrong_error,App errors,sql.command/REINDEX,3,0,Confirmed 10/10,,,
+535,fa487512ca,wrong_error,App errors,sql.command/ALTER SUBSCRIPTION,3,0,Couldn't isolate,,,
+536,18df610a64,wrong_error,App errors,sql.type/inet,3,0,Couldn't isolate,,,
+537,74bd4e1c94,wrong_error,App errors,sql.command/MERGE,3,0,Confirmed 10/10,,,
+538,b6a07a1a8a,wrong_error,App errors,sql.command/ALTER PUBLICATION,3,0,Couldn't isolate,,,
+539,de8efaa070,wrong_error,App errors,sql.command/MERGE,3,0,Confirmed 10/10,,,
+540,a18f160d0a,wrong_error,App errors,sql.command/COPY,3,0,Confirmed 10/10,,,PostgreSQL 15.12
+541,9a50eb52f6,wrong_error,App errors,sql.command/ALTER INDEX,3,0,Couldn't isolate,,,
+542,9c7f9f1690,wrong_error,App errors,sql.command/DROP SCHEMA,3,0,Couldn't isolate,,,
+543,ece7f3ca4f,wrong_error,App errors,sql.command/ALTER GROUP,3,0,Confirmed 10/10,,,PostgreSQL 15.12
+544,be6900abdb,wrong_error,App errors,sql.function/to_regrole,3,0,Confirmed 10/10,,,PostgreSQL 15.12
+545,9ef253b944,wrong_error,App errors,sql.function/pg_split_walfile_name,3,0,Confirmed 10/10,,,PostgreSQL 15.12
+546,0127ea7cb1,wrong_error,App errors,sql.function/pg_index_column_has_property,3,0,Couldn't isolate,,,
+547,2de5248eba,wrong_error,App errors,sql.command/CREATE COLLATION,3,0,Confirmed 10/10,,,PostgreSQL 15.12
+548,e8237510c3,wrong_error,App errors,sql.command/COPY,2,0,Confirmed 10/10,,,PostgreSQL 15.12
+549,90f20e0abb,wrong_error,App errors,sql.command/VACUUM,2,0,Confirmed 10/10,,,PostgreSQL 15.12
+550,71e6846cb8,wrong_error,App errors,sql.command/MERGE,2,0,Couldn't isolate,,,
+551,c264f2870f,wrong_error,App errors,sql.syntax/JSON query function,2,0,Confirmed 10/10,,,PostgreSQL 15.12
+552,3949a5e348,wrong_error,App errors,sql.syntax/JSON constructor,2,0,Confirmed 10/10,,,PostgreSQL 15.12
+553,17256727ee,wrong_error,App errors,sql.command/CREATE PUBLICATION,2,0,Confirmed 10/10,,,
+554,f25ddc8601,wrong_error,App errors,sql.syntax/JSON query function,2,0,Confirmed 10/10,,,PostgreSQL 15.12
+555,68b4dab5ba,wrong_error,App errors,sql.command/FETCH,2,0,Couldn't isolate,,,
+556,19411d2852,wrong_error,App errors,sql.command/ALTER DOMAIN,2,0,Couldn't isolate,,,
+557,73987d4c14,wrong_error,App errors,sql.command/ALTER DOMAIN,2,0,Couldn't isolate,,,
+558,3a045e9d07,wrong_error,App errors,sql.command/REINDEX,2,0,Couldn't isolate,,,
+559,00a6939916,wrong_error,App errors,sql.command/MERGE,2,0,Couldn't isolate,,,
+560,cf6337a30c,wrong_error,App errors,sql.command/ALTER SUBSCRIPTION,2,0,Couldn't isolate,,,
+561,04173a5ed1,wrong_error,App errors,sql.command/MERGE,2,0,Couldn't isolate,,,
+562,1c4f19fb32,wrong_error,App errors,sql.command/CLUSTER,2,0,Confirmed 10/10,,,
+563,6629ee2539,wrong_error,App errors,sql.command/CREATE STATISTICS,2,0,Couldn't isolate,,,
+564,51c57b0c18,wrong_error,App errors,sql.command/COPY,2,0,Confirmed 10/10,,,PostgreSQL 15.12
+565,5344216a84,wrong_error,App errors,sql.function/pg_input_error_info,2,0,Confirmed 10/10,,,PostgreSQL 15.12
+566,d5ceff28a7,wrong_error,App errors,sql.command/ALTER INDEX,2,0,Couldn't isolate,,,
+567,213561c96d,wrong_error,App errors,sql.command/CREATE COLLATION,2,0,Confirmed 10/10,,,PostgreSQL 15.12
+568,0b64ab0337,wrong_error,App errors,sql.command/ALTER SUBSCRIPTION,2,0,Couldn't isolate,,,
+569,f12b2f0da9,wrong_error,App errors,sql.command/ALTER SUBSCRIPTION,2,0,Couldn't isolate,,,
+570,e98a1f6af6,wrong_error,App errors,sql.command/FETCH,2,0,Couldn't isolate,,,
+571,81320e49cf,wrong_error,App errors,sql.type/double precision,2,0,Confirmed 10/10,,,PostgreSQL 15.12
+572,9a62abbb0c,wrong_error,App errors,sql.function/jsonb_path_query,2,0,Confirmed 10/10,,,PostgreSQL 15.12
+573,dce442b19a,wrong_error,App errors,sql.command/CREATE ROLE,2,0,Confirmed 10/10,,,PostgreSQL 15.12
+574,eee65a13ec,wrong_error,App errors,sql.command/ANALYZE,2,0,Confirmed 10/10,,,PostgreSQL 15.12
+575,c10a557ea2,wrong_error,App errors,sql.command/DO,2,0,Confirmed 10/10,,,PostgreSQL 15.12
+576,6ac706f812,wrong_error,App errors,sql.function/any_value,2,0,Confirmed 10/10,,,PostgreSQL 15.12
+577,34c75e3eb7,wrong_error,App errors,sql.function/jsonb_populate_record_valid,2,0,Confirmed 10/10,,,PostgreSQL 15.12
+578,5cdc6b7990,wrong_error,App errors,sql.function/jsonb_populate_record_valid,2,0,Confirmed 10/10,,,PostgreSQL 15.12
+579,202b71d4ad,wrong_error,App errors,sql.function/jsonb_populate_record_valid,2,0,Confirmed 10/10,,,PostgreSQL 15.12
+580,637bba65aa,wrong_error,App errors,sql.function/jsonb_populate_record_valid,2,0,Confirmed 10/10,,,PostgreSQL 15.12
+581,85e5b641ad,wrong_error,App errors,sql.function/jsonb_populate_record_valid,2,0,Confirmed 10/10,,,PostgreSQL 15.12
+582,1bc7d182ce,wrong_error,App errors,sql.function/to_bin,2,0,Confirmed 10/10,,,PostgreSQL 15.12
+583,1321920e05,wrong_error,App errors,sql.function/to_oct,2,0,Confirmed 10/10,,,PostgreSQL 15.12
+584,5a5cd9f90e,wrong_error,App errors,sql.function/unicode_assigned,2,0,Confirmed 10/10,,,PostgreSQL 15.12
+585,f126a3148a,wrong_error,App errors,sql.command/DROP SCHEMA,2,0,Couldn't isolate,,,
+586,e5324bce83,wrong_error,App errors,sql.syntax/ON CONFLICT DO UPDATE,2,0,Confirmed 10/10,,,PostgreSQL 15.12
+587,4c89e4074a,wrong_error,App errors,sql.command/CREATE SUBSCRIPTION,1,0,Confirmed 10/10,,,
+588,86517b4b18,wrong_error,App errors,sql.command/REINDEX,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+589,e44aa52f39,wrong_error,App errors,sql.function/pg_input_error_info,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+590,442f7f748c,wrong_error,App errors,sql.command/MERGE,1,0,Confirmed 10/10,,,
+591,b21b471a93,wrong_error,App errors,sql.command/COPY,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+592,fca23ba8b4,wrong_error,App errors,sql.function/json_object_agg,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+593,48505fd37b,wrong_error,App errors,sql.syntax/JSON query function,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+594,481bdd3167,wrong_error,App errors,sql.syntax/JSON query function,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+595,645d08d0ee,wrong_error,App errors,sql.function/pg_input_error_info,1,0,Couldn't isolate,,,
+596,d8fc82a84a,wrong_error,App errors,sql.type/point,1,0,Couldn't isolate,,,
+597,d5bc181aa9,wrong_error,App errors,sql.syntax/IS JSON,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+598,2be795f588,wrong_error,App errors,sql.command/ALTER SUBSCRIPTION,1,0,Couldn't isolate,,,
+599,b5022f9fac,wrong_error,App errors,sql.command/COPY,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+600,51758d4fe6,wrong_error,App errors,sql.command/COPY,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+601,182a935347,wrong_error,App errors,sql.command/CREATE SUBSCRIPTION,1,0,Confirmed 10/10,,,
+602,e5b072462c,wrong_error,App errors,sql.command/REINDEX,1,0,Couldn't isolate,,,
+603,67ad59a52e,wrong_error,App errors,sql.command/ALTER SUBSCRIPTION,1,0,Couldn't isolate,,,
+604,534c1bff0b,wrong_error,App errors,sql.syntax/JSON constructor,1,0,Couldn't isolate,,,
+605,67dfa7886a,wrong_error,App errors,sql.function/pg_input_error_info,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+606,c33a3b7415,wrong_error,App errors,sql.function/pg_split_walfile_name,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+607,db2bd9c9ca,wrong_error,App errors,sql.syntax/TABLESAMPLE,1,0,Confirmed 10/10,,,
+608,668a5292bb,wrong_error,App errors,sql.function/json_object_agg_unique,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+609,3c51040f24,wrong_error,App errors,sql.syntax/JSON query function,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+610,4ed849f46d,wrong_error,App errors,sql.command/COPY,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+611,116a869a01,wrong_error,App errors,sql.command/DO,1,0,Couldn't isolate,,,
+612,c28efdb3bd,wrong_error,App errors,sql.operator/*,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+613,998e43a14f,wrong_error,App errors,sql.command/ALTER DOMAIN,1,0,Couldn't isolate,,,
+614,451233867c,wrong_error,App errors,sql.command/MERGE,1,0,Confirmed 10/10,,,
+615,4cd9d5b308,wrong_error,App errors,sql.command/MERGE,1,0,Couldn't isolate,,,
+616,03f6299641,wrong_error,App errors,sql.command/CREATE SUBSCRIPTION,1,0,Confirmed 10/10,,,
+617,dfae0decc6,wrong_error,App errors,sql.command/DROP INDEX,1,0,Confirmed 10/10,,,
+618,02fd4d068f,wrong_error,App errors,sql.command/DROP SUBSCRIPTION,1,0,Couldn't isolate,,,
+619,9c3586fe6f,wrong_error,App errors,sql.command/REINDEX,1,0,Confirmed 10/10,,,
+620,7b6cd6c8b8,wrong_error,App errors,sql.command/REINDEX,1,0,Couldn't isolate,,,
+621,2b0e2bc88e,wrong_error,App errors,sql.command/LOCK,1,0,"Intermittent, 9/10",,,
+622,a8d9a22bd9,wrong_error,App errors,sql.command/ALTER CONVERSION,1,0,Couldn't isolate,,,
+623,5680bb8f3e,wrong_error,App errors,sql.command/ALTER CONVERSION,1,0,Couldn't isolate,,,
+624,ecedc5dbec,wrong_error,App errors,sql.command/ALTER LANGUAGE,1,0,Couldn't isolate,,,
+625,043a8e3b15,wrong_error,App errors,sql.command/ALTER OPERATOR CLASS,1,0,Couldn't isolate,,,
+626,5a6b6ae1cd,wrong_error,App errors,sql.command/ALTER OPERATOR CLASS,1,0,Couldn't isolate,,,
+627,26b3058f42,wrong_error,App errors,sql.command/ALTER SUBSCRIPTION,1,0,Couldn't isolate,,,
+628,6664458306,wrong_error,App errors,sql.command/CREATE PUBLICATION,1,0,Confirmed 10/10,,,
+629,d97fe33230,wrong_error,App errors,sql.command/REINDEX,1,0,Couldn't isolate,,,
+630,c53d952163,wrong_error,App errors,sql.command/MERGE,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+631,19386d9dea,wrong_error,App errors,sql.command/ALTER TEXT SEARCH DICTIONARY,1,0,Couldn't isolate,,,
+632,475a8eebf3,wrong_error,App errors,sql.command/MERGE,1,0,Confirmed 10/10,,,
+633,a3a220fce4,wrong_error,App errors,sql.command/MERGE,1,0,Couldn't isolate,,,
+634,5535cdf8a7,wrong_error,App errors,sql.command/ALTER SUBSCRIPTION,1,0,Couldn't isolate,,,
+635,129a2e1090,wrong_error,App errors,sql.operator/*,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+636,b1c84eeacb,wrong_error,App errors,sql.command/MERGE,1,0,Couldn't isolate,,,
+637,14076015dd,wrong_error,App errors,sql.command/MERGE,1,0,Confirmed 10/10,,,
+638,4c3affb91f,wrong_error,App errors,sql.syntax/JSON query function,1,0,Couldn't isolate,,,
+639,d6e61510cf,wrong_error,App errors,sql.command/ALTER TYPE,1,0,Couldn't isolate,,,
+640,3f08658df4,wrong_error,App errors,sql.syntax/JSON query function,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+641,900f02282a,wrong_error,App errors,sql.command/MERGE,1,0,Confirmed 10/10,,,
+642,66d948aec8,wrong_error,App errors,sql.command/MERGE,1,0,Couldn't isolate,,,
+643,7575b8cb29,wrong_error,App errors,sql.type/boolean,1,0,Confirmed 10/10,,,
+644,f11d8718e2,wrong_error,App errors,sql.syntax/JSON_TABLE,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+645,bb3b45414f,wrong_error,App errors,sql.command/ALTER RULE,1,0,Confirmed 10/10,,,
+646,69895d1345,wrong_error,App errors,sql.command/ALTER RULE,1,0,Couldn't isolate,,,
+647,faa3e705d0,wrong_error,App errors,sql.command/CREATE TABLESPACE,1,0,Didn't reproduce alone,,,
+648,fd43bc9ca2,wrong_error,App errors,sql.syntax/MERGE RETURNING,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+649,85223d3ce0,wrong_error,App errors,sql.command/MERGE,1,0,Couldn't isolate,,,
+650,2a0106c728,wrong_error,App errors,sql.syntax/ARRAY constructor,1,0,Couldn't isolate,,,
+651,08f542ea54,wrong_error,App errors,sql.command/FETCH,1,0,Confirmed 10/10,,,
+652,c5612ef24d,wrong_error,App errors,sql.command/FETCH,1,0,Couldn't isolate,,,
+653,63f38f6ff2,wrong_error,App errors,sql.command/DROP TABLESPACE,1,0,Couldn't isolate,,,
+654,0be6591114,wrong_error,App errors,sql.operator/*,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+655,7d99a7bc7f,wrong_error,App errors,sql.syntax/ON CONFLICT DO UPDATE,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+656,8eb1893ca9,wrong_error,App errors,sql.command/REINDEX,1,0,Couldn't isolate,,,
+657,67fd4d4eea,wrong_error,App errors,sql.command/CREATE TABLESPACE,1,0,Confirmed 10/10,,,
+658,838f8c07fb,wrong_error,App errors,sql.command/ANALYZE,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+659,05849041fe,wrong_error,App errors,sql.type/timestamp without time zone,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+660,3e8a22d8e3,wrong_error,App errors,sql.function/pg_size_bytes,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+661,3db79db245,wrong_error,App errors,sql.function/makeaclitem,1,0,Couldn't isolate,,,
+662,ecd9c72039,wrong_error,App errors,sql.command/DROP SCHEMA,1,0,Couldn't isolate,,,
+663,a0fb127acd,wrong_error,App errors,sql.command/DROP SCHEMA,1,0,Couldn't isolate,,,
+664,ebd313a5ae,wrong_error,App errors,sql.command/DROP TYPE,1,0,Couldn't isolate,,,
+665,b6e6a61526,wrong_error,App errors,sql.command/REFRESH MATERIALIZED VIEW,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+666,ee9385b957,wrong_error,App errors,sql.command/CREATE ROLE,1,0,Confirmed 10/10,,,
+667,a3e6f5bc9e,wrong_error,App errors,sql.command/REASSIGN OWNED,1,0,Couldn't isolate,,,
+668,e006f1c6a0,wrong_error,App errors,sql.command/CREATE COLLATION,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+669,c112bda2d0,wrong_error,App errors,sql.command/CREATE EVENT TRIGGER,1,0,Couldn't isolate,,,
+670,ae480a9de3,wrong_error,App errors,sql.syntax/field selection,1,0,Couldn't isolate,,,
+671,ea531a1001,wrong_error,App errors,sql.command/ALTER TYPE,1,0,Couldn't isolate,,,
+672,3759e906bf,wrong_error,App errors,sql.command/ALTER LARGE OBJECT,1,0,Couldn't isolate,,,
+673,53ee8e8fd1,wrong_error,App errors,sql.command/CREATE ROLE,1,0,"Intermittent, 1/10",,,
+674,a38d1f125e,wrong_error,App errors,sql.command/CREATE ROLE,1,0,Didn't reproduce alone,,,
+675,23023eaf4c,wrong_error,App errors,sql.type/boolean,1,0,Didn't reproduce alone,,,
+676,1baf4ba730,wrong_error,App errors,sql.command/CREATE FUNCTION,1,0,Couldn't isolate,,,
+677,bc2b6b0885,wrong_error,App errors,sql.syntax/ARRAY constructor,1,0,Confirmed 10/10,,,
+678,5f96987a96,wrong_error,App errors,sql.syntax/ARRAY constructor,1,0,Confirmed 10/10,,,
+679,e658f69c9c,wrong_error,App errors,sql.syntax/ROW constructor,1,0,Couldn't isolate,,,
+680,4f10b98d70,wrong_error,App errors,sql.function/any_value,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+681,51f5acc39c,wrong_error,App errors,sql.function/any_value,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+682,04fe966ad2,wrong_error,App errors,sql.function/date_add,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+683,7ab8532f05,wrong_error,App errors,sql.function/date_add,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+684,7a044ba673,wrong_error,App errors,sql.function/date_subtract,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+685,6c4f4b1275,wrong_error,App errors,sql.function/date_subtract,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+686,fbb71cf76a,wrong_error,App errors,sql.function/erf|sql.function/erfc,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+687,fd8e79a8f1,wrong_error,App errors,sql.function/erf,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+688,6878f38a53,wrong_error,App errors,sql.syntax/JSON query function,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+689,45727e9f60,wrong_error,App errors,sql.function/pg_input_error_info|sql.function/pg_input_is_valid,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+690,517b514ee2,wrong_error,App errors,sql.function/pg_input_error_info,1,0,Couldn't isolate,,,
+691,e03878a0d8,wrong_error,App errors,sql.function/pg_read_binary_file,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+692,de439106ec,wrong_error,App errors,sql.function/pg_read_file,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+693,b7c33ef7cd,wrong_error,App errors,sql.function/unicode_version,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+694,b16e654f4f,wrong_error,App errors,sql.command/DO,1,0,Couldn't isolate,,,
+695,5ecf2583fc,wrong_error,App errors,sql.command/CREATE SEQUENCE,1,0,Couldn't isolate,,,
+696,e6ba845b30,wrong_error,App errors,sql.command/REFRESH MATERIALIZED VIEW,1,0,Couldn't isolate,,,
+697,9c5599c80a,wrong_error,App errors,sql.operator/<,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+698,3fc218aea6,wrong_error,App errors,sql.command/DROP FUNCTION,1,0,Couldn't isolate,,,
+699,091b88585e,wrong_error,App errors,sql.function/pg_describe_object,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+700,95d26fed4a,wrong_error,App errors,sql.function/sum,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+701,5c8581661a,wrong_error,App errors,sql.command/CREATE COLLATION,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+702,c97fab15e9,wrong_error,App errors,sql.command/CREATE COLLATION,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+703,366b7db638,wrong_error,App errors,sql.command/CREATE PUBLICATION,1,0,Confirmed 10/10,,,
+704,b3671d79bf,refused,Migration blockers,sql.command/REINDEX,70,0,Didn't reproduce alone,,,
+705,56f712e6ff,refused,Migration blockers,sql.command/FETCH,67,0,Didn't reproduce alone,,,
+706,9a8c7ecffe,refused,Migration blockers,sql.command/CREATE TRIGGER,64,0,Couldn't isolate,,,
+707,e0fe28e7f0,refused,Migration blockers,sql.command/CREATE PUBLICATION,36,0,Didn't reproduce alone,,,
+708,4e45343113,refused,Migration blockers,sql.command/ALTER SUBSCRIPTION,30,0,Didn't reproduce alone,,,
+709,2b96042ee1,refused,Migration blockers,sql.command/CLUSTER,25,0,Confirmed 10/10,,,
+710,7dbdb8f86a,refused,Migration blockers,sql.command/LOCK,15,0,Didn't reproduce alone,,,
+711,cc5a0d8df4,refused,Migration blockers,sql.command/FETCH,15,0,Didn't reproduce alone,,,
+712,1350300f86,refused,Migration blockers,sql.command/DROP SUBSCRIPTION,11,0,Didn't reproduce alone,,,
+713,78b0ede172,refused,Migration blockers,sql.command/REINDEX,11,0,Confirmed 10/10,,,
+714,8852ec37ee,refused,Migration blockers,sql.command/PREPARE TRANSACTION,11,0,Didn't reproduce alone,,,
+715,fbfc31cbd7,refused,Migration blockers,sql.command/CREATE SUBSCRIPTION,10,0,Confirmed 10/10,,,
+716,f91f0a2af6,refused,Migration blockers,sql.command/CREATE TABLE AS,10,0,Didn't reproduce alone,,,
+717,8377a3d36b,refused,Migration blockers,sql.command/LOCK,10,0,Didn't reproduce alone,,,
+718,721263e687,refused,Migration blockers,sql.command/FETCH,10,0,Confirmed 10/10,,,
+719,48aabf52b3,refused,Migration blockers,sql.command/ALTER DOMAIN,9,0,Didn't reproduce alone,,,
+720,88638321e0,refused,Migration blockers,sql.command/CREATE TRIGGER,9,0,Couldn't isolate,,,
+721,0a902f7b27,refused,Migration blockers,sql.command/LOCK,8,0,Didn't reproduce alone,,,
+722,73df4e8f3b,refused,Migration blockers,sql.function/to_timestamp,8,0,Confirmed 10/10,,,PostgreSQL 15.12
+723,1b7c6a8930,refused,Migration blockers,sql.command/DROP CONVERSION,7,0,Didn't reproduce alone,,,
+724,6f0144d055,refused,Migration blockers,sql.command/ALTER TYPE,7,0,Didn't reproduce alone,,,
+725,fbe40a1658,refused,Migration blockers,sql.command/CREATE CONVERSION,7,0,Couldn't isolate,,,
+726,21f6db2faa,refused,Migration blockers,sql.command/FETCH,5,0,Didn't reproduce alone,,,
+727,159e128eb2,refused,Migration blockers,sql.command/DO,5,0,Couldn't isolate,,,
+728,85e68c08cf,refused,Migration blockers,sql.command/FETCH,4,0,Didn't reproduce alone,,,
+729,94778a2bec,refused,Migration blockers,sql.type/inet,4,0,Confirmed 10/10,,,
+730,7a8ee2a42e,refused,Migration blockers,sql.command/DO,4,0,Couldn't isolate,,,
+731,6d407d5af1,refused,Migration blockers,sql.command/LOCK,3,0,Didn't reproduce alone,,,
+732,268f59d04a,refused,Migration blockers,sql.command/FETCH,3,0,Didn't reproduce alone,,,
+733,f31aea9f4c,refused,Migration blockers,sql.command/ALTER MATERIALIZED VIEW,3,0,Didn't reproduce alone,,,
+734,6f33fe0d32,refused,Migration blockers,sql.command/ALTER CONVERSION,2,0,Didn't reproduce alone,,,
+735,a8e791c67f,refused,Migration blockers,sql.command/ALTER CONVERSION,2,0,Didn't reproduce alone,,,
+736,8d1a515fa3,refused,Migration blockers,sql.command/ALTER DOMAIN,2,0,Didn't reproduce alone,,,
+737,ce2ca0827b,refused,Migration blockers,sql.command/ALTER DOMAIN,2,0,Didn't reproduce alone,,,
+738,a5973c50d5,refused,Migration blockers,sql.command/ALTER OPERATOR CLASS,2,0,Didn't reproduce alone,,,
+739,6b985a2d60,refused,Migration blockers,sql.command/ALTER OPERATOR CLASS,2,0,Didn't reproduce alone,,,
+740,04162b6aa0,refused,Migration blockers,sql.command/ALTER RULE,2,0,Confirmed 10/10,,,
+741,d0f72d3cd4,refused,Migration blockers,sql.command/ALTER TEXT SEARCH DICTIONARY,2,0,Didn't reproduce alone,,,
+742,06e821ed70,refused,Migration blockers,sql.command/LOCK,2,0,Confirmed 10/10,,,
+743,ad73020bc1,refused,Migration blockers,sql.command/LOCK,2,0,Didn't reproduce alone,,,
+744,16ae96f18f,refused,Migration blockers,sql.command/LOCK,2,0,Didn't reproduce alone,,,
+745,c5df6d0cfb,refused,Migration blockers,sql.command/LOCK,2,0,Didn't reproduce alone,,,
+746,82990fbe59,refused,Migration blockers,sql.command/CREATE EVENT TRIGGER,2,0,Didn't reproduce alone,,,
+747,4efbf1293d,refused,Migration blockers,sql.command/ALTER TYPE,2,0,Couldn't isolate,,,
+748,5552fcdfd3,refused,Migration blockers,sql.command/CREATE FUNCTION,2,0,Confirmed 10/10,,,
+749,fb988fe12d,refused,Migration blockers,sql.command/ALTER TYPE,2,0,Couldn't isolate,,,
+750,ebf46b9866,refused,Migration blockers,sql.command/REINDEX,2,0,Couldn't isolate,,,
+751,2c4cc10590,refused,Migration blockers,sql.command/ALTER DATABASE,1,0,Didn't reproduce alone,,,
+752,cb4d926a39,refused,Migration blockers,sql.command/ALTER DOMAIN,1,0,Didn't reproduce alone,,,
+753,6453ea9df3,refused,Migration blockers,sql.command/ALTER DOMAIN,1,0,Didn't reproduce alone,,,
+754,6d5f260602,refused,Migration blockers,sql.command/ALTER DOMAIN,1,0,Didn't reproduce alone,,,
+755,055f99e8c4,refused,Migration blockers,sql.command/ALTER LANGUAGE,1,0,Didn't reproduce alone,,,
+756,650688f1db,refused,Migration blockers,sql.command/ALTER FOREIGN TABLE,1,0,Didn't reproduce alone,,,
+757,8a4da95303,refused,Migration blockers,sql.command/CREATE TRANSFORM,1,0,Confirmed 10/10,,,
+758,35f62695ce,refused,Migration blockers,sql.command/LOAD,1,0,Confirmed 10/10,,,
+759,3ddf586372,refused,Migration blockers,sql.command/ALTER TYPE,1,0,Didn't reproduce alone,,,
+760,7fbd404dcb,refused,Migration blockers,sql.operator/*,1,0,Confirmed 10/10,,,PostgreSQL 15.12
+761,73baec67a5,refused,Migration blockers,sql.type/circle,1,0,Didn't reproduce alone,,,
+762,d02cf5c268,refused,Migration blockers,sql.command/ALTER TYPE,1,0,Couldn't isolate,,,
+763,b89d27a0a1,refused,Migration blockers,sql.command/ALTER TYPE,1,0,Couldn't isolate,,,
+764,d5d23fb476,refused,Migration blockers,sql.command/ALTER TYPE,1,0,Couldn't isolate,,,
+765,a2b64325a8,refused,Migration blockers,sql.command/ALTER TYPE,1,0,Couldn't isolate,,,
+766,b8a645b6f2,refused,Migration blockers,sql.command/CREATE TRIGGER,1,0,Couldn't isolate,,,
+767,6d5a074502,refused,Migration blockers,sql.command/CREATE TRIGGER,1,0,Didn't reproduce alone,,,
+768,c0c744aa16,refused,Migration blockers,sql.command/CREATE TRIGGER,1,0,Couldn't isolate,,,
+769,2156ec049e,refused,Migration blockers,sql.type/boolean,1,0,Didn't reproduce alone,,,
+770,f4cfb72096,refused,Migration blockers,sql.command/CREATE TRIGGER,1,0,Didn't reproduce alone,,,
+771,099a475ef1,refused,Migration blockers,sql.command/PREPARE TRANSACTION,1,0,Couldn't isolate,,,
+772,8d908b9724,refused,Migration blockers,sql.command/ALTER TABLESPACE,1,0,Couldn't isolate,,,
+773,339d8a6214,refused,Migration blockers,sql.command/CREATE CONVERSION,1,0,Confirmed 10/10,,,
