@@ -3,7 +3,7 @@
 TEMPER  := go run ./cmd/temper
 EXAMPLE := examples/inventory
 
-.PHONY: test evidence matrix check-matrix example example-matrix compat-postgres check-compat-postgres isolate-compat-postgres confirm-compat-postgres inherit-compat-postgres pdf-compat-report publish-compat-report correctness-clickhouse check-correctness-clickhouse site serve-site refresh-projects findings-check og-image
+.PHONY: test evidence matrix check-matrix example example-matrix compat-postgres check-compat-postgres isolate-compat-postgres confirm-compat-postgres inherit-compat-postgres pdf-compat-report publish-compat-report correctness-clickhouse check-correctness-clickhouse journeys-dbt publish-journeys-report check-journeys-dbt site serve-site refresh-projects findings-check og-image
 
 test:
 	go vet ./...
@@ -149,6 +149,39 @@ correctness-clickhouse:
 check-correctness-clickhouse:
 	$(TEMPER) --root $(CH) check
 	@if [ -n "$(RESULTS)" ]; then $(TEMPER) --root $(CH) matrix --check --all-levels --out $(abspath $(RESULTS))/clickhouse || test $$? -eq 1; fi
+
+# dbt onboarding journeys. journeys/dbt holds the method only; its results (the
+# per-run ledger and the generated page.json) go to the private results repo.
+#   make journeys-dbt RESULTS=../compat-results
+# Each journey runs with real dbt against PostgreSQL 17 and each subject,
+# JOURNEYS_K times on fresh state. The oracle drives dbt in the pinned runner
+# container; it names its own Compose project per subject and tears it down.
+JOURNEYS         := journeys/dbt
+JOURNEYS_SUBJECTS := pg_duckdb pg_clickhouse yugabyte
+JOURNEYS_REPORT  ?= dbt-postgres
+JOURNEYS_K       ?= 5
+journeys-dbt:
+	@test -n "$(RESULTS)" || { echo "set RESULTS to a checkout of the private results repository"; exit 2; }
+	docker compose -f $(JOURNEYS)/compose.yml build runner
+	for j in $$(ls $(JOURNEYS)/journeys | sed 's/\.yml$$//'); do \
+	  for s in postgres.local $(JOURNEYS_SUBJECTS); do \
+	    k=$(JOURNEYS_K); case $$s in *.remote|snowflake|bigquery|redshift|motherduck) k=2;; esac; \
+	    sh $(JOURNEYS)/recipe/run.sh $$j $$s $$k $(abspath $(RESULTS))/dbt || true; \
+	  done; \
+	done
+
+# Publish one journeys report: oracle page reads the private ledger + review.yml
+# and writes the page under site/journeys/<report>/. Commit the snapshot in a PR.
+#   make publish-journeys-report REPORT=dbt-postgres RESULTS=../compat-results
+publish-journeys-report:
+	@test -n "$(RESULTS)" || { echo "set RESULTS to a checkout of the private results repository"; exit 2; }
+	mkdir -p site/journeys
+	docker compose -f $(JOURNEYS)/compose.yml run --rm --no-deps \
+		-v $(abspath $(RESULTS))/dbt:/results:ro -v $(CURDIR)/site/journeys:/site-journeys \
+		oracle page --report $(JOURNEYS_REPORT) --root /journeys --results /results --out /site-journeys/$(JOURNEYS_REPORT)
+
+check-journeys-dbt:
+	cd $(JOURNEYS)/recipe/oracle && ./oracle pytest -q
 
 # The website, for a local preview. Analytics is off.
 site:

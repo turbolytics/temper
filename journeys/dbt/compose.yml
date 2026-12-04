@@ -32,6 +32,16 @@ services:
     command: [bin/yugabyted, start, --background=false, --tserver_flags=ysql_enable_auth=false]
     healthcheck: {test: [CMD-SHELL, "postgres/bin/pg_isready -h $$(hostname) -p 5433"], interval: 5s, retries: 60}
 
+  # The oracle: builds page.json from the ledger + review.yml + a report
+  # manifest. Reads the project (/journeys) and the private results (/results),
+  # writes the published page under /site-journeys. Computes no live runs.
+  oracle:
+    build: {context: ./recipe/oracle, dockerfile: Dockerfile}
+    working_dir: /oracle
+    volumes:
+      - ./recipe/oracle:/oracle
+      - .:/journeys:ro
+
   runner:
     build: {context: ., dockerfile: recipe/runner/Dockerfile}
     # dbt-core 1.12.8 + dbt-postgres 1.11.0, with the journey projects at pinned

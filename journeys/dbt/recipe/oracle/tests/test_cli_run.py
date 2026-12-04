@@ -58,6 +58,16 @@ def _root(tmp_path):
     return str(tmp_path)
 
 
+def test_project_dir_derived_from_journey_source():
+    from journeys.cli_run import project_dir_for
+    from journeys.load import Journey
+
+    j = Journey(id="x", name="x", source="https://github.com/dbt-labs/jaffle-shop-classic", commit="a", phases=[])
+    assert project_dir_for(j) == "/projects/jaffle-shop-classic"
+    j2 = Journey(id="y", name="y", source="https://github.com/dbt-labs/jaffle-shop.git", commit="a", phases=[])
+    assert project_dir_for(j2) == "/projects/jaffle-shop"
+
+
 def test_cli_run_writes_ledger_path(tmp_path):
     root = _root(tmp_path)
     out = str(tmp_path / "results")

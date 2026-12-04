@@ -16,12 +16,25 @@ from journeys.subjects import load_subject
 DEFAULT_ROOT = os.path.normpath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
 
 
-def _default_io(root: str, out: str):
+def project_dir_for(journey) -> str:
+    """Where the runner image checked this journey's project out.
+
+    Each journey names its own source repo; the runner clones each to
+    /projects/<repo-name>. Derived from the journey, never hardcoded, so a new
+    journey against a different project needs no oracle change.
+    """
+    name = journey.source.rstrip("/").rsplit("/", 1)[-1]
+    if name.endswith(".git"):
+        name = name[:-4]
+    return "/projects/" + name
+
+
+def _default_io(root: str, out: str, journey):
     from journeys.runner_io import DockerRunnerIO
 
     return DockerRunnerIO(
         compose_file=os.path.join(root, "compose.yml"),
-        project_dir="/projects/jaffle-shop-classic",
+        project_dir=project_dir_for(journey),
         profiles_dir="/runner",
         log_dir=os.path.join(out, "logs"),
     )
@@ -42,7 +55,7 @@ def main(argv, io=None) -> int:
     reference = load_subject(os.path.join(args.root, "subjects", args.reference + ".yml"))
 
     if io is None:
-        io = _default_io(args.root, args.out)
+        io = _default_io(args.root, args.out, journey)
 
     cell = run_cell(journey, subject, reference, args.k, io)
 
