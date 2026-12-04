@@ -1656,7 +1656,7 @@
     {
       "aggregate": "stopped",
       "crash_counts": [],
-      "detail": "",
+      "detail": "stopped at dbt run in 5 of 5 runs",
       "differences": {},
       "distribution": {
         "stopped": 5
@@ -3656,7 +3656,7 @@
         1,
         1
       ],
-      "detail": "",
+      "detail": "stopped at dbt build in 5 of 5 runs (crash signals per run: 1, 1)",
       "differences": {},
       "distribution": {
         "stopped": 5
@@ -7218,7 +7218,7 @@
         11,
         11
       ],
-      "detail": "",
+      "detail": "stopped at dbt run --select elementary in 5 of 5 runs (crash signals per run: 13, 10, 11, 11, 11)",
       "differences": {},
       "distribution": {
         "stopped": 5
@@ -9279,6 +9279,12 @@
     }
   ],
   "method": "1.0.0",
+  "missing": [],
+  "notes": [
+    "YugabyteDB \u00b7 A first dbt project: stopped at dbt run in 5 of 5 runs.",
+    "YugabyteDB \u00b7 Project build with dbt packages: stopped at dbt build in 5 of 5 runs (crash signals per run: 1, 1).",
+    "YugabyteDB \u00b7 Add an observability package: stopped at dbt run --select elementary in 5 of 5 runs (crash signals per run: 13, 10, 11, 11, 11)."
+  ],
   "page_version": "journeys-1",
   "report_id": "dbt-postgres",
   "rows": [
@@ -10331,7 +10337,7 @@
         {
           "aggregate": "stopped",
           "crash_counts": [],
-          "detail": "",
+          "detail": "stopped at dbt run in 5 of 5 runs",
           "differences": {},
           "distribution": {
             "stopped": 5
@@ -12338,7 +12344,7 @@
             1,
             1
           ],
-          "detail": "",
+          "detail": "stopped at dbt build in 5 of 5 runs (crash signals per run: 1, 1)",
           "differences": {},
           "distribution": {
             "stopped": 5
@@ -15907,7 +15913,7 @@
             11,
             11
           ],
-          "detail": "",
+          "detail": "stopped at dbt run --select elementary in 5 of 5 runs (crash signals per run: 13, 10, 11, 11, 11)",
           "differences": {},
           "distribution": {
             "stopped": 5
