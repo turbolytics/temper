@@ -66,6 +66,8 @@ def test_project_dir_derived_from_journey_source():
     assert project_dir_for(j) == "/projects/jaffle-shop-classic"
     j2 = Journey(id="y", name="y", source="https://github.com/dbt-labs/jaffle-shop.git", commit="a", phases=[])
     assert project_dir_for(j2) == "/projects/jaffle-shop"
+    j3 = Journey(id="z", name="z", source="https://github.com/dbt-labs/jaffle-shop-classic", commit="a", phases=[], project="jaffle-elementary")
+    assert project_dir_for(j3) == "/projects/jaffle-elementary"
 
 
 def test_cli_run_writes_ledger_path(tmp_path):

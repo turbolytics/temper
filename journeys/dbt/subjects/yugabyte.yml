@@ -4,5 +4,7 @@ label: YugabyteDB
 # layer. Default flags.
 adapter: dbt-postgres
 image: yugabytedb/yugabyte:2026.1.3.1-b6@sha256:d54820693f80a94c4ccf0ff10a86a34bc0065811c02412e62ed3686ec59d2cf0
-connect: {via: compose, service: yugabyte}
+# YugabyteDB's YSQL listens on 5433, user yugabyte, no password (auth disabled),
+# maintenance database "yugabyte".
+connect: {via: compose, service: yugabyte, port: 5433, user: yugabyte, password: "", dbname: yugabyte}
 fresh: {new_database: true}

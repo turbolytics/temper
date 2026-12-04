@@ -23,6 +23,8 @@ def project_dir_for(journey) -> str:
     /projects/<repo-name>. Derived from the journey, never hardcoded, so a new
     journey against a different project needs no oracle change.
     """
+    if journey.project:
+        return "/projects/" + journey.project
     name = journey.source.rstrip("/").rsplit("/", 1)[-1]
     if name.endswith(".git"):
         name = name[:-4]

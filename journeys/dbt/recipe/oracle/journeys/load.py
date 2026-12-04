@@ -37,6 +37,9 @@ class Journey:
     source: str
     commit: str
     phases: List[Phase] = field(default_factory=list)
+    # Where the runner checked this journey's project out, when it is not the
+    # source repo's basename (e.g. a source project plus an added package).
+    project: Optional[str] = None
 
 
 def _step(phase_id: str, raw: dict) -> Step:
@@ -68,4 +71,5 @@ def load_journey(path: str) -> Journey:
         source=doc["source"],
         commit=doc["commit"],
         phases=phases,
+        project=doc.get("project"),
     )

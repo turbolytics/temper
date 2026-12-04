@@ -11,6 +11,21 @@ RUN pip install --no-cache-dir "dbt-core==1.12.8" "dbt-postgres==1.11.0" "psycop
 WORKDIR /projects
 RUN git clone https://github.com/dbt-labs/jaffle-shop-classic.git \
     && git -C jaffle-shop-classic checkout fd7bfacae4f497ff044a6a0275268676bf1b64c3
+RUN git clone https://github.com/dbt-labs/jaffle-shop.git \
+    && git -C jaffle-shop checkout 7be2c5838dbdeca8e915d4e46db70e910753d7f6
+# The observability journey: jaffle-shop-classic plus Elementary's dbt package,
+# per Elementary's quickstart (packages.yml + the elementary schema). Kept as a
+# separate project dir so the plain first-project journey stays untouched.
+RUN cp -r jaffle-shop-classic jaffle-elementary \
+    && printf 'packages:\n  - package: elementary-data/elementary\n    version: 0.26.1\n' > jaffle-elementary/packages.yml \
+    && python3 - <<'PY'
+import yaml
+p = "/projects/jaffle-elementary/dbt_project.yml"
+d = yaml.safe_load(open(p))
+d.setdefault("models", {})["elementary"] = {"+schema": "elementary"}
+d["flags"] = {"require_explicit_package_overrides_for_builtin_materializations": False}
+yaml.safe_dump(d, open(p, "w"), sort_keys=False)
+PY
 
 # The oracle and the method (journeys, subjects, reports) it loads with --root.
 COPY recipe/oracle /oracle

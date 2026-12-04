@@ -71,3 +71,10 @@ def test_answer_key_optional(tmp_path):
     j = load_journey(write(tmp_path, VALID))
     assert j.phases[0].steps[0].answer_key is None
     assert j.phases[2].steps[0].answer_key == ["customers", "orders"]
+
+
+def test_project_optional(tmp_path):
+    j = load_journey(write(tmp_path, VALID))
+    assert j.project is None
+    j2 = load_journey(write(tmp_path, VALID + "    project: jaffle-elementary\n"))
+    assert j2.project == "jaffle-elementary"

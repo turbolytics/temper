@@ -1,0 +1,46 @@
+id: observability
+name: Add an observability package
+# Elementary is a popular dbt observability package. Its quickstart adds the
+# package to a project and builds its models with `dbt run --select elementary`,
+# which creates ~30 models at once. Run on top of the first dbt project.
+source: https://github.com/dbt-labs/jaffle-shop-classic
+commit: fd7bfacae4f497ff044a6a0275268676bf1b64c3
+project: jaffle-elementary
+phases:
+  - id: connect
+    steps:
+      - cmd: [dbt, debug]
+        quote: "$ dbt debug"
+        source: https://docs.elementary-data.com/quickstart
+        read: 2026-12-04
+  - id: deps
+    steps:
+      - cmd: [dbt, deps]
+        quote: "dbt deps"
+        source: https://docs.elementary-data.com/quickstart
+        read: 2026-12-04
+  - id: load
+    steps:
+      - cmd: [dbt, seed]
+        quote: "dbt seed"
+        source: https://docs.elementary-data.com/quickstart
+        read: 2026-12-04
+  - id: observability
+    steps:
+      - cmd: [dbt, run, --select, elementary]
+        quote: "dbt run --select elementary"
+        source: https://docs.elementary-data.com/quickstart
+        read: 2026-12-04
+  - id: build
+    steps:
+      - cmd: [dbt, run]
+        quote: "$ dbt run"
+        source: https://docs.elementary-data.com/quickstart
+        read: 2026-12-04
+        answer_key: [customers, orders]
+  - id: test
+    steps:
+      - cmd: [dbt, test]
+        quote: "$ dbt test"
+        source: https://docs.elementary-data.com/quickstart
+        read: 2026-12-04

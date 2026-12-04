@@ -36,13 +36,25 @@ def dbt_cmd(cmd: List[str], profiles_dir: str, project_dir: str) -> List[str]:
     return list(cmd) + ["--profiles-dir", profiles_dir, "--project-dir", project_dir]
 
 
-def _conn(host, dbname, port=5432, user="postgres", password="postgres"):
+def _conn(host, dbname, port, user, password):
     import psycopg
 
+    pw = f" password={password}" if password else ""
     return psycopg.connect(
-        f"host={host} port={port} dbname={dbname} user={user} password={password}",
-        autocommit=True,
+        f"host={host} port={port} dbname={dbname} user={user}{pw}", autocommit=True
     )
+
+
+def _cp(subj):
+    """A subject's connection parameters, with PostgreSQL defaults."""
+    c = subj.connect
+    return {
+        "host": c.get("service", subj.id),
+        "port": int(c.get("port", 5432)),
+        "user": c.get("user", "postgres"),
+        "password": c.get("password", "postgres"),
+        "maintdb": c.get("dbname", "postgres"),  # the db to connect to for CREATE DATABASE
+    }
 
 
 def _oid_type(oid) -> str:
@@ -68,12 +80,6 @@ class LocalRunnerIO:
         self._db = None
         self._ref_db = None
 
-    def _host(self, subj):
-        return subj.connect.get("service", subj.id)
-
-    def _port(self, subj):
-        return int(subj.connect.get("port", 5432))
-
     def _profile_name(self) -> str:
         # dbt resolves the profile named in the project's dbt_project.yml.
         import yaml
@@ -81,7 +87,7 @@ class LocalRunnerIO:
         with open(os.path.join(self.project_dir, "dbt_project.yml")) as fh:
             return yaml.safe_load(fh).get("profile", "default")
 
-    def _write_profile(self, host, dbname, port):
+    def _write_profile(self, cp, dbname):
         os.makedirs(self.profiles_dir, exist_ok=True)
         with open(os.path.join(self.profiles_dir, "profiles.yml"), "w") as fh:
             fh.write(
@@ -90,10 +96,10 @@ class LocalRunnerIO:
                 "  outputs:\n"
                 "    subject:\n"
                 "      type: postgres\n"
-                f"      host: {host}\n"
-                f"      port: {port}\n"
-                "      user: postgres\n"
-                "      password: postgres\n"
+                f"      host: {cp['host']}\n"
+                f"      port: {cp['port']}\n"
+                f"      user: {cp['user']}\n"
+                f"      password: \"{cp['password']}\"\n"
                 f"      dbname: {dbname}\n"
                 "      schema: public\n"
                 f"      threads: {self.threads}\n"
@@ -101,9 +107,10 @@ class LocalRunnerIO:
 
     def fresh(self, subject) -> None:
         self._db = "j_" + uuid.uuid4().hex[:8]
-        with _conn(self._host(subject), "postgres", self._port(subject)) as c:
+        cp = _cp(subject)
+        with _conn(cp["host"], cp["maintdb"], cp["port"], cp["user"], cp["password"]) as c:
             c.execute(f'CREATE DATABASE "{self._db}"')
-        self._write_profile(self._host(subject), self._db, self._port(subject))
+        self._write_profile(cp, self._db)
 
     def exec_step(self, subject, step, index):
         from journeys.run import StepExec
@@ -121,8 +128,9 @@ class LocalRunnerIO:
             evidence["crash"] = True
         return StepExec(exit_code=proc.returncode, crash_count=crashes, evidence=evidence)
 
-    def _table(self, host, dbname, port, name) -> Table:
-        with _conn(host, dbname, port) as c, c.cursor() as cur:
+    def _table(self, subj, dbname, name) -> Table:
+        cp = _cp(subj)
+        with _conn(cp["host"], dbname, cp["port"], cp["user"], cp["password"]) as c, c.cursor() as cur:
             cur.execute(f'SELECT * FROM "{name}"')
             columns = [d.name for d in cur.description]
             types = {d.name: _oid_type(d.type_code) for d in cur.description}
@@ -130,9 +138,9 @@ class LocalRunnerIO:
         return Table(columns=columns, types=types, rows=rows)
 
     def fetch_table(self, subject, name: str) -> Table:
-        return self._table(self._host(subject), self._db, self._port(subject), name)
+        return self._table(subject, self._db, name)
 
     def reference_table(self, reference, journey, name: str) -> Table:
         # When the subject is the reference, the answer key is the db just built.
-        db = self._db if self._host(reference) == self._host(self.subject) else self._ref_db
-        return self._table(self._host(reference), db, self._port(reference), name)
+        same = _cp(reference)["host"] == _cp(self.subject)["host"]
+        return self._table(reference, self._db if same else self._ref_db, name)

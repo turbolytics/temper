@@ -1,0 +1,33 @@
+id: project-build
+name: Project build with dbt packages
+# dbt-labs' current jaffle-shop demo (the dbt 1.x branch; pip install dbt now
+# gives dbt 2, which refuses the postgres adapter). Installs dbt_utils, dbt_date
+# and dbt-audit-helper, seeds the sample data, then builds and tests.
+source: https://github.com/dbt-labs/jaffle-shop
+commit: 7be2c5838dbdeca8e915d4e46db70e910753d7f6
+phases:
+  - id: connect
+    steps:
+      - cmd: [dbt, debug]
+        quote: "$ dbt debug"
+        source: https://github.com/dbt-labs/jaffle-shop/tree/jaffle-shop-old#-load-the-data
+        read: 2026-12-04
+  - id: deps
+    steps:
+      - cmd: [dbt, deps]
+        quote: "run a `dbt deps` ... This will install the dbt packages configured in the `packages.yml` file."
+        source: https://github.com/dbt-labs/jaffle-shop/tree/jaffle-shop-old#-load-the-data
+        read: 2026-12-04
+  - id: load
+    steps:
+      - cmd: [dbt, seed, --full-refresh, --vars, '{"load_source_data": true}']
+        quote: "dbt seed --full-refresh --vars '{\"load_source_data\": true}'"
+        source: https://github.com/dbt-labs/jaffle-shop/tree/jaffle-shop-old#-load-the-data
+        read: 2026-12-04
+  - id: build
+    steps:
+      - cmd: [dbt, build]
+        quote: "Run a `dbt build` to build the project."
+        source: https://github.com/dbt-labs/jaffle-shop/tree/jaffle-shop-old#-build-the-project
+        read: 2026-12-04
+        answer_key: [customers, orders]
