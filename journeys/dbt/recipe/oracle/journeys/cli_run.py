@@ -29,14 +29,16 @@ def project_dir_for(journey) -> str:
     return "/projects/" + name
 
 
-def _default_io(root: str, out: str, journey):
-    from journeys.runner_io import DockerRunnerIO
+def _default_io(out: str, journey, subject, reference):
+    from journeys.runner_io import LocalRunnerIO
 
-    return DockerRunnerIO(
-        compose_file=os.path.join(root, "compose.yml"),
+    return LocalRunnerIO(
+        subject=subject,
+        reference=reference,
         project_dir=project_dir_for(journey),
         profiles_dir="/runner",
         log_dir=os.path.join(out, "logs"),
+        threads=int(os.environ.get("DBT_THREADS", "4")),
     )
 
 
@@ -55,7 +57,7 @@ def main(argv, io=None) -> int:
     reference = load_subject(os.path.join(args.root, "subjects", args.reference + ".yml"))
 
     if io is None:
-        io = _default_io(args.root, args.out, journey)
+        io = _default_io(args.out, journey, subject, reference)
 
     cell = run_cell(journey, subject, reference, args.k, io)
 

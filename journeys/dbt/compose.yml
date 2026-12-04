@@ -44,9 +44,7 @@ services:
 
   runner:
     build: {context: ., dockerfile: recipe/runner/Dockerfile}
-    # dbt-core 1.12.8 + dbt-postgres 1.11.0, with the journey projects at pinned
-    # commits. DBT_TARGET_HOST / DBT_TARGET_DB select the subject and database.
+    # dbt-core 1.12.8 + dbt-postgres 1.11.0 + the oracle, on the network. The
+    # oracle reaches each subject by service name and drives dbt locally.
     environment:
-      DBT_TARGET_HOST: ${DBT_TARGET_HOST:-postgres_local}
-      DBT_TARGET_DB: ${DBT_TARGET_DB:-postgres}
-    entrypoint: ["/runner/entrypoint.sh"]
+      DBT_THREADS: ${DBT_THREADS:-4}
