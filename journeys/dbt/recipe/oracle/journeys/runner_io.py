@@ -77,9 +77,14 @@ def run_with_timeout(cmd: List[str], timeout: float):
         return -9, out or "", True
 
 
-def dbt_cmd(cmd: List[str], profiles_dir: str, project_dir: str) -> List[str]:
-    """A journey step's dbt command with the profiles and project dirs pinned."""
-    return list(cmd) + ["--profiles-dir", profiles_dir, "--project-dir", project_dir]
+def dbt_cmd(cmd: List[str], profiles_dir: str, project_dir: str, dbt_bin: str = "dbt") -> List[str]:
+    """A journey step's dbt command, run with the subject's dbt, with the profiles
+    and project dirs pinned. The journey quotes the command as `dbt ...`; only the
+    executable changes."""
+    cmd = list(cmd)
+    if cmd and cmd[0] == "dbt":
+        cmd[0] = dbt_bin
+    return cmd + ["--profiles-dir", profiles_dir, "--project-dir", project_dir]
 
 
 def _conn(cp, dbname):
@@ -103,7 +108,9 @@ def _cp(subj):
     c = subj.connect
     secret_env = c.get("secret_env")
     return {
-        "host": c.get("host") or c.get("service", subj.id),
+        # host_env: a host kept out of the repository (it may carry an account id)
+        "host": (os.environ.get(c["host_env"], "") if c.get("host_env") else None)
+        or c.get("host") or c.get("service", subj.id),
         "port": int(c.get("port", 5432)),
         "user": c.get("user", "postgres"),
         "password": os.environ.get(secret_env, "") if secret_env else c.get("password", "postgres"),
@@ -172,6 +179,10 @@ def profile_yaml(name: str, adapter: str, threads: int, **f) -> str:
 
     if adapter == "dbt-duckdb":
         out = {"type": "duckdb", "path": f["path"], "schema": f["schema"], "threads": threads}
+    elif adapter == "dbt-redshift":
+        password = "{{ env_var('%s') }}" % f["password_env"] if f.get("password_env") else f["password"]
+        out = {"type": "redshift", "host": f["host"], "port": f["port"], "user": f["user"],
+               "password": password, "dbname": f["dbname"], "schema": f["schema"], "threads": threads}
     else:
         password = "{{ env_var('%s') }}" % f["password_env"] if f.get("password_env") else f["password"]
         out = {"type": "postgres", "host": f["host"], "port": f["port"], "user": f["user"],
@@ -314,7 +325,7 @@ class LocalRunnerIO:
     def exec_step(self, subject, step, index):
         from journeys.run import StepExec
 
-        cmd = dbt_cmd(step.cmd, self.profiles_dir, self.project_dir)
+        cmd = dbt_cmd(step.cmd, self.profiles_dir, self.project_dir, getattr(subject, "dbt_bin", "dbt"))
         # Not every command writes run_results.json (debug, deps); never read a stale one.
         try:
             os.remove(os.path.join(self.project_dir, "target", "run_results.json"))
@@ -402,7 +413,17 @@ class LocalRunnerIO:
     def end_run(self, subject) -> None:
         """Remove what a run left on a shared database: its own schemas, j_<id> and
         j_<id>_*, and nothing else."""
-        loc = self._loc(subject, self._db)
+        if self._db and self._db != self._ref_db:
+            self._drop_schemas(subject, self._db)
+
+    def teardown(self) -> None:
+        """After the cell: remove the reference build's schemas, ref_<id> and
+        ref_<id>_*, when the answer key is a shared database."""
+        if self._ref_db:
+            self._drop_schemas(self.reference, self._ref_db)
+
+    def _drop_schemas(self, subj, run: str) -> None:
+        loc = self._loc(subj, run)
         if not loc["shared"]:
             return
         if loc["kind"] == "duck":
@@ -410,14 +431,16 @@ class LocalRunnerIO:
             try:
                 for (schema,) in con.execute(
                     "select schema_name from information_schema.schemata where catalog_name = current_database() "
-                    "and (schema_name = ? or starts_with(schema_name, ?))", [self._db, self._db + "_"]).fetchall():
+                    "and (schema_name = ? or starts_with(schema_name, ?))", [run, run + "_"]).fetchall():
                     con.execute(f'DROP SCHEMA IF EXISTS "{schema}" CASCADE')
             finally:
                 con.close()
             return
         with _conn(loc["cp"], loc["dbname"]) as c:
             schemas = [r[0] for r in c.execute(
+                # left(), not starts_with(): Redshift has no starts_with()
                 "select schema_name from information_schema.schemata "
-                "where schema_name = %s or starts_with(schema_name, %s)", [self._db, self._db + "_"]).fetchall()]
+                "where schema_name = %s or left(schema_name, %s) = %s",
+                [run, len(run) + 1, run + "_"]).fetchall()]
             for schema in schemas:
                 c.execute(f'DROP SCHEMA IF EXISTS "{schema}" CASCADE')

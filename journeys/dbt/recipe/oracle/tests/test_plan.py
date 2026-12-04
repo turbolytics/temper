@@ -42,3 +42,10 @@ def test_plan_names_the_compose_services_a_report_needs(tmp_path):
 
 def test_plan_names_the_secrets_a_report_needs_by_variable_only(tmp_path):
     assert plan.secret_envs(_root(tmp_path), "hosted-report") == ["HOSTED_TOKEN"]
+
+
+def test_plan_passes_a_host_variable_along_with_the_secret(tmp_path):
+    root = _root(tmp_path)
+    (tmp_path / "proj" / "subjects" / "hosted.yml").write_text(
+        "id: hosted\nadapter: dbt-redshift\nconnect: {via: hosted, host_env: HOSTED_HOST, secret_env: HOSTED_TOKEN, shared: true}\n")
+    assert plan.secret_envs(root, "hosted-report") == ["HOSTED_TOKEN", "HOSTED_HOST"]

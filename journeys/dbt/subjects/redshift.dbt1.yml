@@ -1,0 +1,20 @@
+id: redshift.dbt1
+label: Redshift · dbt v1 (1.12.8)
+# Amazon Redshift Serverless through dbt-core 1.12.8 + dbt-redshift 1.11.2, the
+# path dbt's Redshift quickstart takes. The answer key of the dbt-redshift report.
+# The host is read from REDSHIFT_HOST (it carries an AWS account id, so it stays
+# out of the repository) and the password from REDSHIFT_PASSWORD via dbt's
+# env_var(); neither is written to a profile, log or ledger. Only database
+# temper_dbt; a fresh schema per run, dropped when the run ends.
+adapter: dbt-redshift
+connect:
+  via: hosted
+  host_env: REDSHIFT_HOST
+  port: 5439
+  user: admin
+  dbname: temper_dbt
+  shared: true
+  secret_env: REDSHIFT_PASSWORD
+  sslmode: require
+fresh: {new_schema: true}
+teardown: {drop_schema: true}

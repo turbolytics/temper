@@ -92,8 +92,10 @@ def main(argv, io=None) -> int:
         except Exception as e:
             reference_ending = f"stopped: {(str(e).splitlines() or [type(e).__name__])[0][:200]}"
 
-    run_cell(journey, subject, reference, args.k, io, reference_ending=reference_ending,
-             on_run=lambda cell: write_ledger(cell, ledger, redact=redact))
-    if hasattr(io, "teardown"):
-        io.teardown()
+    try:
+        run_cell(journey, subject, reference, args.k, io, reference_ending=reference_ending,
+                 on_run=lambda cell: write_ledger(cell, ledger, redact=redact))
+    finally:
+        if hasattr(io, "teardown"):
+            io.teardown()  # even when the cell fails: a shared answer key keeps no ref_ schema
     return 0

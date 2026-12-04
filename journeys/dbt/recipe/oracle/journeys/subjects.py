@@ -21,6 +21,9 @@ class Subject:
     fresh: dict = field(default_factory=dict)
     teardown: Optional[dict] = None
     dbt_core: Optional[str] = None
+    # The dbt executable this subject runs with: "dbt" (v1, on PATH) unless the
+    # subject names another, e.g. dbt v2 in its own environment.
+    dbt_bin: str = "dbt"
 
 
 def load_subject(path: str) -> Subject:
@@ -34,4 +37,5 @@ def load_subject(path: str) -> Subject:
         fresh=doc.get("fresh", {}),
         teardown=doc.get("teardown"),
         dbt_core=doc.get("dbt_core"),
+        dbt_bin=doc.get("dbt_bin", "dbt"),
     )

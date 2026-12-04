@@ -201,3 +201,61 @@ def test_the_crash_signal_definition_names_every_counted_marker():
     assert text.startswith("Crash signals are lines in dbt's output that say")
     for m in CRASH_MARKERS:
         assert f"“{m.pattern}”" in text
+
+
+def test_dbt_cmd_runs_the_subjects_dbt():
+    cmd = dbt_cmd(["dbt", "run", "--select", "x"], profiles_dir="/p", project_dir="/j", dbt_bin="/opt/dbt2/bin/dbt")
+    assert cmd[:4] == ["/opt/dbt2/bin/dbt", "run", "--select", "x"]
+    assert dbt_cmd(["dbt", "run"], profiles_dir="/p", project_dir="/j")[0] == "dbt"
+
+
+def test_redshift_profile_reads_the_password_from_the_environment():
+    import yaml
+    from journeys.runner_io import profile_yaml
+    rs = yaml.safe_load(profile_yaml("jaffle_shop", "dbt-redshift", host="h.example", port=5439, user="admin",
+                                     password="secret", password_env="REDSHIFT_PASSWORD", dbname="temper_dbt",
+                                     schema="j_1", threads=4))
+    out = rs["jaffle_shop"]["outputs"]["subject"]
+    assert out == {"type": "redshift", "host": "h.example", "port": 5439, "user": "admin",
+                   "password": "{{ env_var('REDSHIFT_PASSWORD') }}", "dbname": "temper_dbt", "schema": "j_1",
+                   "threads": 4}
+
+
+def test_a_hosted_subject_can_read_its_host_from_the_environment(monkeypatch):
+    from journeys.runner_io import _cp
+    from journeys.subjects import Subject
+    monkeypatch.setenv("RS_HOST", "wg.example.com")
+    s = Subject(id="rs", adapter="dbt-redshift", label="rs",
+                connect={"via": "hosted", "host_env": "RS_HOST", "port": 5439, "user": "admin", "dbname": "d"})
+    assert (_cp(s)["host"], _cp(s)["port"]) == ("wg.example.com", 5439)
+
+
+def test_teardown_sql_avoids_functions_redshift_lacks():
+    import inspect
+    from journeys.runner_io import LocalRunnerIO
+    src = inspect.getsource(LocalRunnerIO._drop_schemas)
+    pg_part = src[src.index("with _conn("):]
+    assert "starts_with(schema_name" not in pg_part  # Redshift has no starts_with(); left() works on both
+    assert "left(schema_name" in pg_part
+
+
+def test_teardown_drops_the_reference_builds_schemas_on_a_shared_database(tmp_path):
+    """A shared answer key (one database for every run) must not keep a ref_ schema per cell."""
+    import duckdb
+    from journeys.runner_io import LocalRunnerIO
+    from journeys.subjects import Subject
+    db = str(tmp_path / "shared.duckdb")
+    con = duckdb.connect(db)
+    for s in ("ref_abc", "ref_abc_elementary", "ref_abcd", "keep_me"):
+        con.execute(f'CREATE SCHEMA "{s}"')
+    con.close()
+    ref = Subject(id="shared", adapter="dbt-duckdb", label="s", connect={"via": "duckdb", "path": db, "shared": True})
+    io = LocalRunnerIO(ref, ref, project_dir=str(tmp_path), profiles_dir=str(tmp_path), log_dir=str(tmp_path))
+    io._ref_db = "ref_abc"
+    io.teardown()
+    con = duckdb.connect(db)
+    left = {r[0] for r in con.execute("select schema_name from information_schema.schemata "
+                                      "where catalog_name = current_database()").fetchall()}
+    con.close()
+    assert "ref_abc" not in left and "ref_abc_elementary" not in left
+    assert {"ref_abcd", "keep_me"} <= left  # only this cell's reference schemas go

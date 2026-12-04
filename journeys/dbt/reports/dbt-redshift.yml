@@ -1,0 +1,18 @@
+id: dbt-redshift
+title: dbt v1 and dbt v2 on Amazon Redshift
+# One warehouse, two dbt versions. dbt v1 on Redshift is the answer key, so a
+# difference in the v2 column is a difference between dbt versions, never a
+# Redshift dialect quirk. The claim: does a new user's first hour on Redshift
+# build the same tables on dbt v2 as on dbt v1?
+answer_key: redshift.dbt1
+subjects:
+  - redshift.dbt1
+  - redshift.dbt2
+# In the order a new analyst meets them: a first project, a real project with
+# packages, an observability package, then two core dbt features.
+journeys:
+  - first-project
+  - project-build
+  - observability
+  - incremental
+  - snapshots
