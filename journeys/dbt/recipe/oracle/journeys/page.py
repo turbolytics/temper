@@ -1,0 +1,373 @@
+"""`oracle page` — fold the ledger, review.yml and a report manifest into one
+page.json. The site renders this and computes nothing.
+
+    oracle page --report dbt-postgres --root <project> --results <dir> --out <site-dir>
+"""
+import argparse
+import json
+import os
+from collections import Counter
+from typing import Dict, List, Tuple
+
+PAGE_VERSION = "journeys-1"
+
+# Worst-first severity of a per-run bucket.
+_RANK = {"passed": 0, "wrong result": 1, "stopped": 2}
+
+
+def _differs(run, comparable):
+    """The comparable models this run's output does not match the reference on."""
+    return [m for m in comparable if not run.outputs.get(m, {}).get("equal", False)]
+
+
+def _bucket(run, comparable) -> str:
+    if run.ending.startswith("stopped"):
+        return "stopped"
+    if run.ending == "completed with wrong results" or _differs(run, comparable):
+        return "wrong result"
+    return "passed"
+
+
+_TONE = {"passed": "pass", "wrong result": "warn", "stopped": "fail"}
+
+
+def control_models(cell):
+    """(comparable, not comparable) models, from the answer key's own runs.
+
+    Each answer-key run is compared with a separate reference build, so a model
+    that ever differs there changes between builds of the same database: it is
+    the negative control's noise and is not compared on any subject.
+    """
+    if cell is None:
+        return [], []
+    done = [r for r in cell.runs if r.ending.startswith("completed") and r.outputs]
+    models = set().union(*[set(r.outputs) for r in done]) if done else set()
+    unstable = {m for m in models if any(not r.outputs.get(m, {}).get("equal", False) for r in done)}
+    return sorted(models - unstable), sorted(unstable)
+
+
+def _cell_view(cell, comparable=(), is_control=False) -> dict:
+    comparable = list(comparable)
+    buckets = [_bucket(r, comparable) for r in cell.runs]
+    dist = Counter(buckets)
+    aggregate = max(dist, key=lambda b: _RANK[b]) if dist else None
+    total = len(cell.runs)
+    differences = {}
+    for r in cell.runs:
+        if r.ending.startswith("completed"):
+            for m in _differs(r, comparable):
+                differences.setdefault(m, r.outputs.get(m, {}).get("difference") or "not compared")
+    if aggregate is None:
+        label = "not run"
+    elif aggregate == "stopped":
+        label = f"stopped {dist['stopped']}/{total}"
+    elif aggregate == "wrong result" and differences:
+        k = dist["wrong result"]
+        label = f"completed · {len(differences)} of {len(comparable)} models differ"
+        if k < total:
+            label += f" ({k}/{total} runs)"
+    elif aggregate == "wrong result":
+        label = f"wrong result {dist['wrong result']}/{total}"
+    elif is_control:
+        label = f"control · {_n(len(comparable), 'model')}" if comparable else "control"
+    else:
+        label = "completed · same output" if comparable else "completed"
+    crashes = [r.crash_count for r in cell.runs if r.crash_count]
+    return {
+        "journey": cell.journey,
+        "subject": cell.subject,
+        "aggregate": aggregate,
+        "label": label,
+        "tone": _TONE.get(aggregate, "exempt"),
+        "distribution": dict(dist),
+        "total_runs": total,
+        "crash_counts": crashes,
+        "models_compared": len(comparable),
+        "models_differ": sorted(differences),
+        "differences": differences,
+        "detail": "; ".join(f"{m}: {d}" for m, d in sorted(differences.items())),
+        "runs": [
+            {
+                "ending": r.ending,
+                "crash_count": r.crash_count,
+                "step_outcomes": r.step_outcomes,
+                "evidence": r.evidence,
+                "outputs": r.outputs,
+            }
+            for r in cell.runs
+        ],
+    }
+
+
+def _n(n: int, word: str) -> str:
+    return f"{n} {word}" + ("" if n == 1 else "s")
+
+
+def _step_view(phase_id, st, answer_label) -> dict:
+    compared = None
+    if st.answer_key and answer_label:
+        compared = f"Compared with {answer_label}: {', '.join(st.answer_key)}."
+    return {
+        "phase": phase_id,
+        "cmd": " ".join(st.cmd),
+        "does": st.does,
+        "compared": compared,
+        "quote": st.quote,
+        "source": st.source,
+        "read": st.read,
+        "answer_key": st.answer_key,
+    }
+
+
+def _outputs_line(answer_label, comparable, unstable):
+    if not answer_label or not (comparable or unstable):
+        return None
+    text = f"Outputs compared with {answer_label}: {_n(len(comparable), 'model')}."
+    if unstable:
+        one = len(unstable) == 1
+        text += (f" {len(unstable)} {'changes' if one else 'change'} between {answer_label} runs"
+                 f" and {'is' if one else 'are'} not compared: {', '.join(unstable)}.")
+    return text
+
+
+def _journey_view(j, invalid, answer_label, control=((), ())) -> dict:
+    return {
+        "id": j.id,
+        "name": j.name,
+        "why": j.why,
+        "outputs": _outputs_line(answer_label, list(control[0]), list(control[1])),
+        "source": j.source,
+        "invalid": j.id in invalid,
+        "phases": [
+            {"id": ph.id, "steps": [_step_view(ph.id, st, answer_label) for st in ph.steps]}
+            for ph in j.phases
+        ],
+        # The walkthrough table: every step in order, each naming its phase.
+        "steps": [_step_view(ph.id, st, answer_label) for ph in j.phases for st in ph.steps],
+    }
+
+
+def _stopped_at(journey, cell):
+    """The command of the step where most stopped runs stopped, or None."""
+    steps = [st for ph in journey.phases for st in ph.steps]
+    at = Counter(
+        int(r.ending.rsplit(" ", 1)[-1])
+        for r in cell.runs
+        if r.ending.startswith("stopped at step ")
+    )
+    if not at:
+        return None
+    n = at.most_common(1)[0][0]
+    return " ".join(steps[n - 1].cmd) if 0 < n <= len(steps) else None
+
+
+def _lead(journeys, report, cells, answer_label) -> str:
+    text = f"{_n(len(journeys), 'journey')} on {_n(len(report.subjects), 'database')}"
+    runs = sorted({len(c.runs) for c in cells.values()})
+    if len(runs) == 1:
+        text += f", {_n(runs[0], 'run')} each on fresh state"
+    elif runs:
+        text += f", {runs[0]} to {_n(runs[-1], 'run')} each on fresh state"
+    text += "."
+    if answer_label:
+        return text + f" {answer_label} is the answer key."
+    return text + " No row-level answer key: a step passes when it completes."
+
+
+def _broke(aggregate) -> bool:
+    return aggregate in ("stopped", "wrong result")
+
+
+def _ref_failed(cell) -> bool:
+    return cell is not None and bool(cell.reference_ending) and not cell.reference_ending.startswith("completed")
+
+
+def _join(*parts) -> str:
+    return "; ".join(p for p in parts if p)
+
+
+def build_page(report, journeys, subjects: Dict, cells: Dict[Tuple[str, str], object], review: dict,
+               method: str = None) -> dict:
+    review = review or {}
+    answer_key = report.answer_key
+    answer_label = subjects[answer_key].label if answer_key in subjects else None
+    by_journey = {j.id: j for j in journeys}
+    label_of = lambda sid: subjects[sid].label if sid in subjects else sid
+    exemptions = {(e["journey"], e["subject"]): e["reason"] for e in review.get("exemptions", [])}
+
+    # A journey is invalid when the answer key ran it and did not complete, or
+    # when the answer key's own reference build did not complete (there is then
+    # nothing trustworthy to compare with). Not yet run is never invalid.
+    control = {j.id: control_models(cells.get((j.id, answer_key))) for j in journeys}
+    invalid = {}
+    for j in journeys:
+        key_cell = cells.get((j.id, answer_key))
+        if key_cell is None:
+            continue
+        if _ref_failed(key_cell):
+            invalid[j.id] = f"the answer key's reference build {key_cell.reference_ending}"
+        elif _cell_view(key_cell, control[j.id][0], True)["aggregate"] != "passed":
+            invalid[j.id] = "did not complete on the answer key"
+
+    matrix, missing = [], []
+    for j in journeys:
+        for sid in report.subjects:
+            key = (j.id, sid)
+            if key in cells:
+                c = cells[key]
+                ref_failed = sid != answer_key and _ref_failed(c)
+                view = _cell_view(c, [] if ref_failed else control[j.id][0], sid == answer_key)
+                if view["aggregate"] == "stopped":
+                    crashes = view["crash_counts"]
+                    view["detail"] = _join(
+                        f"stopped at {_stopped_at(j, c)} in {view['distribution']['stopped']} of {view['total_runs']} runs"
+                        + (f" (crash signals per run: {', '.join(map(str, crashes))})" if crashes else ""),
+                        view["detail"])
+                if ref_failed:
+                    if view["aggregate"] == "passed":
+                        view["label"], view["tone"] = "completed · not compared", "exempt"
+                    view["detail"] = _join(view["detail"], f"not compared: the reference build {c.reference_ending}")
+            elif key in exemptions:
+                view = {"journey": j.id, "subject": sid, "aggregate": None, "label": "not run",
+                        "tone": "exempt", "distribution": {}, "exempt_reason": exemptions[key],
+                        "detail": exemptions[key]}
+            else:
+                missing.append({"journey": j.id, "subject": sid})
+                view = {"journey": j.id, "subject": sid, "aggregate": None, "label": "no result",
+                        "tone": "missing", "distribution": {}, "detail": "no result recorded for this cell"}
+            if j.id in invalid:
+                view["tone"] = "exempt"  # an invalid journey is never a product finding
+            matrix.append(view)
+
+    by_cell = {(c["journey"], c["subject"]): c for c in matrix}
+
+    # Every cell that is not a plain pass explains itself, as visible text.
+    notes = [f"{by_journey[jid].name}: invalid, {why}." for jid, why in invalid.items()]
+    for c in matrix:
+        if c.get("detail"):
+            notes.append(f"{label_of(c['subject'])} · {by_journey[c['journey']].name}: {c['detail']}.")
+
+    # Findings: review.yml says only which cell maps to which issue. Everything
+    # the page says about a finding is generated from the results; free text in
+    # review.yml never reaches the page.
+    findings = []
+    for f in review.get("findings", []):
+        if f["journey"] in invalid or f["journey"] not in by_journey:
+            continue
+        key = (f["journey"], f["subject"])
+        c = by_cell.get(key, {})
+        if not _broke(c.get("aggregate")):
+            continue  # the results decide: a cell that did not break shows no issue
+        findings.append({
+            "journey": f["journey"],
+            "subject": f["subject"],
+            "journey_name": by_journey[f["journey"]].name,
+            "subject_label": label_of(f["subject"]),
+            "issue": f.get("issue"),
+            "aggregate": c.get("aggregate"),
+            "label": c.get("label"),
+            "crash_counts": c.get("crash_counts", []),
+            "stopped_at": _stopped_at(by_journey[f["journey"]], cells[key]) if key in cells else None,
+        })
+
+    by_subject = {}
+    lines = []
+    for sid in report.subjects:
+        broke = sum(
+            1 for j in journeys
+            if j.id not in invalid and _broke(by_cell[(j.id, sid)].get("aggregate"))
+        )
+        by_subject[sid] = {"broke": broke}
+        # A stop and a different output are different claims; never lump them as "break".
+        for agg, verb_one, verb_many in (("stopped", "stops", "stop"),
+                                         ("wrong result", "gives different output", "give different output")):
+            n = sum(1 for j in journeys
+                    if j.id not in invalid and by_cell[(j.id, sid)].get("aggregate") == agg)
+            if n:
+                journeys_word = "journey" if len(journeys) == 1 else "journeys"
+                verb = verb_one if n == 1 and len(journeys) == 1 else verb_many
+                lines.append(f"{n} of {len(journeys)} {journeys_word} {verb} on {label_of(sid)}.")
+
+    rows = [
+        {
+            "id": j.id,
+            "name": j.name,
+            "invalid": j.id in invalid,
+            "cells": [by_cell[(j.id, sid)] for sid in report.subjects],
+        }
+        for j in journeys
+    ]
+
+    return {
+        "page_version": PAGE_VERSION,
+        "report_id": report.id,
+        "title": report.title,
+        "answer_key": answer_key,
+        "answer_key_label": answer_label,
+        "method": method,
+        "lead": _lead(journeys, report, cells, answer_label),
+        "subjects": [{"id": sid, "label": label_of(sid)} for sid in report.subjects],
+        "journeys": [_journey_view(j, invalid, answer_label, control[j.id]) for j in journeys],
+        "matrix": matrix,
+        "rows": rows,
+        "notes": notes,
+        "missing": missing,
+        "findings": findings,
+        "summary": {"journeys_total": len(journeys), "by_subject": by_subject, "lines": lines},
+    }
+
+
+def _load_inputs(root: str, results: str, report_id: str):
+    import yaml
+
+    from journeys.load import load_journey
+    from journeys.reports import load_report
+    from journeys.run import read_ledger
+    from journeys.subjects import load_subject
+
+    report = load_report(os.path.join(root, "reports", report_id + ".yml"))
+    subjects = {sid: load_subject(os.path.join(root, "subjects", sid + ".yml")) for sid in report.subjects}
+    jdir = os.path.join(root, "journeys")
+    ids = report.journeys or [f[:-4] for f in sorted(os.listdir(jdir)) if f.endswith(".yml")]
+    journeys = [load_journey(os.path.join(jdir, jid + ".yml")) for jid in ids]
+    cells = {}
+    for j in journeys:
+        for sid in report.subjects:
+            path = os.path.join(results, "ledger", f"{j.id}.{sid}", "runs.jsonl")
+            if os.path.exists(path):
+                cells[(j.id, sid)] = read_ledger(path)
+    review_path = os.path.join(results, "review.yml")
+    review = {}
+    if os.path.exists(review_path):
+        with open(review_path) as fh:
+            review = yaml.safe_load(fh) or {}
+    return report, journeys, subjects, cells, review
+
+
+def main(argv) -> int:
+    ap = argparse.ArgumentParser(prog="oracle page")
+    ap.add_argument("--report", required=True)
+    ap.add_argument("--root", default=os.path.normpath(os.path.join(os.path.dirname(__file__), "..", "..", "..")))
+    ap.add_argument("--results", required=True)
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--partial", action="store_true",
+                    help="allow cells with no result (a preview while runs are still going)")
+    args = ap.parse_args(argv)
+    report, journeys, subjects, cells, review = _load_inputs(args.root, args.results, args.report)
+    method = None
+    method_path = os.path.join(args.root, "METHOD")
+    if os.path.exists(method_path):
+        with open(method_path) as fh:
+            method = fh.read().strip()
+    page = build_page(report, journeys, subjects, cells, review, method=method)
+    if page["missing"] and not args.partial:
+        import sys
+
+        cells_txt = ", ".join(f"{m['journey']} x {m['subject']}" for m in page["missing"])
+        print(f"oracle page: no result for {cells_txt}; rerun them, declare an exemption, "
+              f"or pass --partial for a preview", file=sys.stderr)
+        return 1
+    os.makedirs(args.out, exist_ok=True)
+    with open(os.path.join(args.out, "page.json"), "w") as fh:
+        json.dump(page, fh, indent=2, sort_keys=True)
+    return 0

@@ -1,0 +1,9 @@
+id: pg_duckdb
+label: pg_duckdb
+# pg_duckdb 1.2.2 on PostgreSQL 17.12, queries forced onto DuckDB with
+# duckdb.force_execution (the configuration a user adopts pg_duckdb for).
+adapter: dbt-postgres
+image: pgduckdb/pgduckdb:17-v1.2.2@sha256:d016d755c242b8c4b56aa55f0ab5bd3c4f230e5b164e26c358906c6de4922862
+connect: {via: compose, service: pg_duckdb}
+settings: {duckdb.force_execution: true}
+fresh: {new_database: true}

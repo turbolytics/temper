@@ -1,0 +1,16 @@
+temper: "0.1"
+project: journeys-dbt
+
+# dbt onboarding journeys as a third test path, beside compatibility and
+# correctness. A journey is an ordered list of steps mined once from a vendor's
+# own tutorial or a popular tool's quickstart, each step carrying attribution.
+# The real dbt runs live against the product; the product is the system under
+# test. Each journey runs K times on fresh state, and the outcome distribution
+# is recorded.
+#
+# This folder is the method only. Results go to a private repository:
+#   make journeys-dbt RESULTS=<results>
+# See README.md and docs/superpowers/specs/2026-12-03-journeys-design.md.
+levels:
+  - name: journeys
+    description: Each committed journey runs with real dbt against PostgreSQL 17 and each subject, K times on fresh state, and the per-step outcomes are recorded and compared.

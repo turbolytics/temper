@@ -1,0 +1,31 @@
+id: snapshots
+name: Snapshots (SCD type 2)
+why: >
+  Snapshots are dbt's built-in way to record how rows change over time, the
+  "slowly changing dimension" every warehouse needs. dbt's docs teach them as a
+  core feature. This journey adds one to the first dbt project.
+source: https://docs.getdbt.com/docs/build/snapshots
+commit: fd7bfacae4f497ff044a6a0275268676bf1b64c3
+project: jaffle-snapshots
+phases:
+  - id: connect
+    steps:
+      - cmd: [dbt, debug]
+        does: Checks that dbt can reach the database. Nothing is created yet.
+        quote: "$ dbt debug"
+        source: https://docs.getdbt.com/docs/build/snapshots
+        read: 2026-12-04
+  - id: load
+    steps:
+      - cmd: [dbt, seed]
+        does: Loads the raw orders CSV into a table.
+        quote: "$ dbt seed"
+        source: https://docs.getdbt.com/docs/build/snapshots
+        read: 2026-12-04
+  - id: snapshot
+    steps:
+      - cmd: [dbt, snapshot]
+        does: Takes the first snapshot. dbt copies every order into a snapshots table with dbt_valid_from and dbt_valid_to columns, so later changes can be tracked.
+        quote: "$ dbt snapshot"
+        source: https://docs.getdbt.com/docs/build/snapshots#configuring-snapshots
+        read: 2026-12-04

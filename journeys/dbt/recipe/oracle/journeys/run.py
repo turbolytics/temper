@@ -1,0 +1,200 @@
+"""Run a journey K times against a subject and record the ledger.
+
+This module is pure orchestration over an injected ``RunnerIO`` seam: the seam
+talks to Docker and dbt, this module decides outcomes. A crash is data, never an
+exception: a step that drops its backend records ``stopped`` with a crash count,
+and anything the seam raises (a server still recovering, a refused connection,
+an unreadable table) is recorded as evidence on the run instead of losing the
+cell.
+"""
+import json
+from dataclasses import dataclass, field
+from typing import Callable, Dict, List, Optional
+
+from journeys import normalize
+from journeys.compare import Comparison, compare_tables
+from journeys.verdict import NOT_REACHED, STOPPED, journey_outcome, step_outcome
+
+
+@dataclass
+class StepExec:
+    """What the seam reports for one executed step."""
+
+    exit_code: int
+    crash_count: int = 0
+    evidence: Optional[dict] = None
+
+
+@dataclass
+class RunResult:
+    step_outcomes: List[Optional[str]]
+    ending: str
+    crash_count: int = 0
+    # Per step index, plus "compare" when comparing outputs failed.
+    evidence: Dict = field(default_factory=dict)
+    # Every model dbt built, compared with the reference build:
+    # {"schema.table": {"equal": bool, "difference": str | None, "rule": str | None}}.
+    # Recorded only for a run that completed.
+    outputs: Dict[str, dict] = field(default_factory=dict)
+
+
+@dataclass
+class CellResult:
+    journey: str
+    subject: str
+    reference: str
+    runs: List[RunResult] = field(default_factory=list)
+    # How the reference build ended ("completed", "stopped at step 3: ...");
+    # None when no reference build ran.
+    reference_ending: Optional[str] = None
+
+
+def _flat_steps(journey):
+    return [st for ph in journey.phases for st in ph.steps]
+
+
+def _first_line(e: Exception) -> str:
+    return (str(e).splitlines() or [type(e).__name__])[0][:300]
+
+
+def _one_run(journey, subject, reference, io) -> RunResult:
+    steps = _flat_steps(journey)
+    try:
+        try:
+            io.fresh(subject)
+        except Exception as e:
+            return RunResult(
+                step_outcomes=[STOPPED] + [NOT_REACHED] * (len(steps) - 1),
+                ending="stopped at step 1",
+                evidence={0: {"error": f"could not start a fresh run: {_first_line(e)}"}},
+            )
+        outcomes: List[Optional[str]] = []
+        evidence: Dict = {}
+        crash_count = 0
+        stopped = False
+        for idx, st in enumerate(steps):
+            if stopped:
+                outcomes.append(None)
+                continue
+            try:
+                ex = io.exec_step(subject, st, idx)
+            except Exception as e:
+                ex = StepExec(exit_code=-1, evidence={"error": _first_line(e)})
+            crash_count += ex.crash_count
+            if ex.evidence:
+                evidence[idx] = ex.evidence
+            comparison = None
+            if ex.exit_code == 0 and st.answer_key:
+                for name in st.answer_key:
+                    try:
+                        comparison = compare_tables(
+                            io.fetch_table(subject, name),
+                            io.reference_table(reference, journey, name),
+                            normalize.RULE_NAMES,
+                        )
+                    except Exception as e:
+                        comparison = Comparison(equal=False, difference=f"could not read: {_first_line(e)}")
+                    if not comparison.equal:
+                        break
+            outcome = step_outcome(ex.exit_code, comparison)
+            outcomes.append(outcome)
+            if outcome == STOPPED:
+                stopped = True
+        jr = journey_outcome(outcomes)
+        outputs = {}
+        if jr.ending.startswith("completed") and hasattr(io, "compare_outputs"):
+            try:
+                outputs = io.compare_outputs(subject)
+            except Exception as e:
+                evidence["compare"] = {"error": f"could not compare outputs: {_first_line(e)}"}
+        return RunResult(
+            step_outcomes=jr.steps, ending=jr.ending, crash_count=crash_count, evidence=evidence,
+            outputs=outputs,
+        )
+    finally:
+        if hasattr(io, "end_run"):
+            try:
+                io.end_run(subject)
+            except Exception:
+                pass  # cleanup must never cost the run's result
+
+
+def run_cell(journey, subject, reference, k: int, io,
+             on_run: Optional[Callable[["CellResult"], None]] = None,
+             reference_ending: Optional[str] = None) -> CellResult:
+    """Run K times. ``on_run`` gets the cell after each run, so a ledger can be
+    written as the cell goes and an interrupted cell keeps the runs it finished."""
+    cell = CellResult(journey=journey.id, subject=subject.id, reference=reference.id,
+                      reference_ending=reference_ending)
+    for _ in range(k):
+        cell.runs.append(_one_run(journey, subject, reference, io))
+        if on_run:
+            on_run(cell)
+    return cell
+
+
+def _redact(obj, secrets):
+    if not secrets:
+        return obj
+    if isinstance(obj, str):
+        for s in secrets:
+            if s:
+                obj = obj.replace(s, "***REDACTED***")
+        return obj
+    if isinstance(obj, dict):
+        return {k: _redact(v, secrets) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [_redact(v, secrets) for v in obj]
+    return obj
+
+
+def redact_text(text: str, secrets: Optional[List[str]]) -> str:
+    """A log's text with every secret value replaced."""
+    return _redact(text, [s for s in (secrets or []) if s])
+
+
+def write_ledger(cell: CellResult, path: str, redact: Optional[List[str]] = None) -> None:
+    lines = []
+    for run in cell.runs:
+        row = {
+            "journey": cell.journey,
+            "subject": cell.subject,
+            "reference": cell.reference,
+            "reference_ending": cell.reference_ending,
+            "step_outcomes": run.step_outcomes,
+            "ending": run.ending,
+            "crash_count": run.crash_count,
+            "evidence": run.evidence,
+            "outputs": run.outputs,
+        }
+        lines.append(json.dumps(_redact(row, redact or [])))
+    with open(path, "w") as fh:
+        fh.write("\n".join(lines) + ("\n" if lines else ""))
+
+
+def _evidence_key(k: str):
+    return int(k) if k.isdigit() else k
+
+
+def read_ledger(path: str) -> CellResult:
+    runs = []
+    journey = subject = reference = reference_ending = None
+    with open(path) as fh:
+        for line in fh:
+            line = line.strip()
+            if not line:
+                continue
+            row = json.loads(line)
+            journey, subject, reference = row["journey"], row["subject"], row["reference"]
+            reference_ending = row.get("reference_ending")
+            runs.append(
+                RunResult(
+                    step_outcomes=row["step_outcomes"],
+                    ending=row["ending"],
+                    crash_count=row["crash_count"],
+                    evidence={_evidence_key(k): v for k, v in row.get("evidence", {}).items()},
+                    outputs=row.get("outputs", {}),
+                )
+            )
+    return CellResult(journey=journey, subject=subject, reference=reference, runs=runs,
+                      reference_ending=reference_ending)

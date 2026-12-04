@@ -1,0 +1,38 @@
+id: incremental
+name: Incremental models
+why: >
+  Incremental models are how dbt keeps a large table fresh without rebuilding
+  it on every run. dbt's docs teach them to every user whose tables outgrow a
+  full rebuild. This journey adds one to the first dbt project.
+source: https://docs.getdbt.com/docs/build/incremental-models
+commit: fd7bfacae4f497ff044a6a0275268676bf1b64c3
+project: jaffle-incremental
+phases:
+  - id: connect
+    steps:
+      - cmd: [dbt, debug]
+        does: Checks that dbt can reach the database. Nothing is created yet.
+        quote: "$ dbt debug"
+        source: https://docs.getdbt.com/docs/build/incremental-models
+        read: 2026-12-04
+  - id: load
+    steps:
+      - cmd: [dbt, seed]
+        does: Loads the raw orders CSV into a table.
+        quote: "$ dbt seed"
+        source: https://docs.getdbt.com/docs/build/incremental-models
+        read: 2026-12-04
+  - id: build
+    steps:
+      - cmd: [dbt, run, --select, orders_incremental]
+        does: First run. The incremental model has no table yet, so dbt builds it in full from raw orders.
+        quote: "dbt run"
+        source: https://docs.getdbt.com/docs/build/incremental-models#understand-the-is_incremental-macro
+        read: 2026-12-04
+  - id: incremental
+    steps:
+      - cmd: [dbt, run, --select, orders_incremental]
+        does: Second run. The table now exists, so dbt adds only rows newer than the latest order_date already in it.
+        quote: "dbt run"
+        source: https://docs.getdbt.com/docs/build/incremental-models#how-incremental-models-work-in-dbt
+        read: 2026-12-04

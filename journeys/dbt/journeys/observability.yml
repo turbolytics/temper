@@ -1,0 +1,53 @@
+id: observability
+name: Add an observability package
+why: >
+  Elementary is one of the most widely installed dbt packages. Its quickstart is
+  how a team adds data observability to a working project. Its first build
+  creates about 30 tables at once, so it is often a new database's first real
+  concurrent workload.
+source: https://github.com/dbt-labs/jaffle-shop-classic
+commit: fd7bfacae4f497ff044a6a0275268676bf1b64c3
+project: jaffle-elementary
+phases:
+  - id: connect
+    steps:
+      - cmd: [dbt, debug]
+        does: Checks that dbt can reach the database. Nothing is created yet.
+        quote: "$ dbt debug"
+        source: https://docs.elementary-data.com/quickstart
+        read: 2026-12-04
+  - id: deps
+    steps:
+      - cmd: [dbt, deps]
+        does: Installs Elementary's dbt package, which the quickstart adds to packages.yml.
+        quote: "dbt deps"
+        source: https://docs.elementary-data.com/quickstart
+        read: 2026-12-04
+  - id: load
+    steps:
+      - cmd: [dbt, seed]
+        does: Loads the jaffle shop CSVs into raw tables.
+        quote: "dbt seed"
+        source: https://docs.elementary-data.com/quickstart
+        read: 2026-12-04
+  - id: observability
+    steps:
+      - cmd: [dbt, run, --select, elementary]
+        does: Builds Elementary's own models, about 30 tables that hold test results, run results and model metadata, several at a time.
+        quote: "dbt run --select elementary"
+        source: https://docs.elementary-data.com/quickstart
+        read: 2026-12-04
+  - id: build
+    steps:
+      - cmd: [dbt, run]
+        does: Builds the project's own models, staging then customers and orders.
+        quote: "$ dbt run"
+        source: https://docs.elementary-data.com/quickstart
+        read: 2026-12-04
+  - id: test
+    steps:
+      - cmd: [dbt, test]
+        does: Runs the project's data tests. Elementary records every result in its tables.
+        quote: "$ dbt test"
+        source: https://docs.elementary-data.com/quickstart
+        read: 2026-12-04

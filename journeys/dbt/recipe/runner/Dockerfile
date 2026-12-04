@@ -1,0 +1,49 @@
+# The runner: dbt-core 1.x + the postgres adapter + the journeys oracle, on one
+# image. The oracle runs here, inside the Compose network, so it reaches each
+# subject by its service name and drives dbt as a local subprocess. dbt 2
+# refuses the postgres adapter, so the version is pinned to 1.x.
+FROM python:3.12-slim
+RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates postgresql-client \
+    && rm -rf /var/lib/apt/lists/*
+RUN pip install --no-cache-dir "dbt-core==1.12.8" "dbt-postgres==1.11.0" "psycopg[binary]==3.3.9" "PyYAML==6.0.3"
+# dbt-duckdb for DuckDB subjects, local or shared. DuckDB is pinned, so two
+# DuckDB subjects run the same engine and version drift cannot look like a finding.
+RUN pip install --no-cache-dir "dbt-duckdb==1.11.1" "duckdb==2.0.1" \
+    && python -c "import duckdb; duckdb.connect().execute('INSTALL motherduck')"
+
+# The journey projects, pinned by commit. One clone per journey source.
+WORKDIR /projects
+RUN git clone https://github.com/dbt-labs/jaffle-shop-classic.git \
+    && git -C jaffle-shop-classic checkout fd7bfacae4f497ff044a6a0275268676bf1b64c3
+RUN git clone https://github.com/dbt-labs/jaffle-shop.git \
+    && git -C jaffle-shop checkout 7be2c5838dbdeca8e915d4e46db70e910753d7f6
+# The observability journey: jaffle-shop-classic plus Elementary's dbt package,
+# per Elementary's quickstart (packages.yml + the elementary schema). Kept as a
+# separate project dir so the plain first-project journey stays untouched.
+RUN cp -r jaffle-shop-classic jaffle-elementary \
+    && printf 'packages:\n  - package: elementary-data/elementary\n    version: 0.26.1\n' > jaffle-elementary/packages.yml \
+    && python3 - <<'PY'
+import yaml
+p = "/projects/jaffle-elementary/dbt_project.yml"
+d = yaml.safe_load(open(p))
+d.setdefault("models", {})["elementary"] = {"+schema": "elementary"}
+d["flags"] = {"require_explicit_package_overrides_for_builtin_materializations": False}
+yaml.safe_dump(d, open(p, "w"), sort_keys=False)
+PY
+# The incremental-models and snapshots journeys: jaffle-shop-classic plus one
+# added model / snapshot, per dbt's docs.
+COPY recipe/overlays/incremental /tmp/overlay-incremental
+COPY recipe/overlays/snapshots /tmp/overlay-snapshots
+RUN cp -r jaffle-shop-classic jaffle-incremental && cp -r /tmp/overlay-incremental/. jaffle-incremental/ \
+    && cp -r jaffle-shop-classic jaffle-snapshots && cp -r /tmp/overlay-snapshots/. jaffle-snapshots/
+
+# The oracle and the method (journeys, subjects, reports) it loads with --root.
+COPY recipe/oracle /oracle
+COPY journeys /journeys/journeys
+COPY subjects /journeys/subjects
+COPY reports /journeys/reports
+
+RUN mkdir -p /runner
+ENV PYTHONPATH=/oracle PYTHONDONTWRITEBYTECODE=1 DBT_PROFILES_DIR=/runner
+WORKDIR /oracle
+ENTRYPOINT ["/oracle/oracle"]

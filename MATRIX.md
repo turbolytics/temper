@@ -2,9 +2,9 @@
 <!-- temper matrix format: 3 -->
 # temper matrix
 
-**30 features and 23 invariants on 2 subjects, at levels `unit` and `integration`.**
+**31 features and 23 invariants on 2 subjects, at levels `unit` and `integration`.**
 
-✅ 73 covered · ❌ 0 failing · ⬜ 0 missing · ☑️ 0 exempt · ⛔ 0 unsupported · ⏳ 0 unenforced
+✅ 74 covered · ❌ 0 failing · ⬜ 0 missing · ☑️ 0 exempt · ⛔ 0 unsupported · ⏳ 0 unenforced
 
 Each cell is one claim in `temper/` at one level. It is covered when a test that ran
 at that level passed and none failed: a skip proves nothing, and a pass never hides
@@ -48,6 +48,7 @@ What the system does. Each feature is proven at the levels it requires.
 | `site.home` | The home page sells results, not the tool. It leads with the value to a vendor (breaking into new markets and ecosystems, with customers getting value from the tool and not hunting down issues) and what a visitor gets, names the same three kinds of test as the Capabilities page, shows the featured findings from findings.csv with their live status, offers a call, and never shows an install command or a declaration walkthrough. | ✅ | — |
 | `site.compatibility` | Builds the Compatibility pages: the method behind Temper's compatibility matrices (at /compatibility/method/), led by what a report gives a technical leader, with the method in one paragraph, and the full PostgreSQL 17 feature inventory generated from compat/postgres with each member linked to its source. The test applications' names, versions and the weights rule come from compat/postgres/corpus/apps.json, which the pipeline writes. They name no system under test. | ✅ | — |
 | `site.compatibility_published` | Renders each published compatibility report from the page.json the results pipeline writes (oracle page): as a data page for a founder or a product lead: the scope, the top findings (each card links to its row in the findings table), how the product sits in that surface, what a difference means for an app (each kind with one finding from the results as its example: the statement and both answers), then every finding in one searchable table, each row with its own anchor. The closing note says where the maintainers saw the report when page.json names it; otherwise it says only when the report ran and where to send a correction. The site computes nothing: every count, label, order and filter comes from page.json. | ✅ | — |
+| `site.journeys_published` | Renders a published onboarding-journeys report from the page.json the results pipeline writes (oracle page): a matrix of journeys against Postgres-compatible subjects with PostgreSQL as the answer key, each cell showing the outcome and the distribution over repeated runs; a per-journey view of its phases and steps, each step with the command as the tutorial prints it, the source link and the date read; and every finding linked to the vendor issue it maps to. The site computes nothing: every count, label and outcome comes from page.json. | ✅ | — |
 | `site.compatibility_offer` | The Compatibility page is one short page for a buyer: what is checked, the one line every report opens with (filled from each published report, blank when there is none), why to trust it, and a button that opens an email asking for the product, the Postgres version it targets and a reply address. It links to the method page and the inventory. | ✅ | — |
 | `site.reading_measure` | Prose on every page shares one right edge: each paragraph and list placed directly in a page or in a top-level section stops at the same reading width, and the larger lead text stops there too. | ✅ | — |
 | `cli.scenarios_run` | Runs runner-temper scenarios against a Docker Compose topology, injecting named faults on a seeded schedule, and records one verdict per check as evidence. | ✅ | ✅ |

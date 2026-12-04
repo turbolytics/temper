@@ -1,0 +1,16 @@
+id: dbt-motherduck
+title: dbt onboarding on MotherDuck
+# Local PostgreSQL is the one control for every column. Local DuckDB separates
+# DuckDB's SQL dialect from MotherDuck's service: if MotherDuck matches local
+# DuckDB and both differ from PostgreSQL, that is dialect, not the service.
+answer_key: postgres.local
+subjects:
+  - postgres.local
+  - duckdb.local
+  - pg_duckdb
+  - motherduck
+  - motherduck.pg
+journeys:
+  - first-project
+  - incremental
+  - snapshots

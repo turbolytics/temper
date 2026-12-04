@@ -1,0 +1,6 @@
+id: duckdb.local
+label: Local DuckDB 2.0.1
+# DuckDB 2.0.1 in the runner, through dbt-duckdb. A fresh database file per run.
+adapter: dbt-duckdb
+connect: {via: file}
+fresh: {new_file: true}

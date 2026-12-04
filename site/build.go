@@ -28,6 +28,9 @@ type Options struct {
 	// Reports holds the published compatibility report snapshots, as
 	// postgres-17/<subject>/. Empty means site/reports under Root.
 	Reports string
+	// Journeys holds the published onboarding-journeys reports, one
+	// subdirectory per report. Empty means site/journeys under Root.
+	Journeys string
 }
 
 // config is site/config.json. The PostHog project key is public by design.
@@ -61,10 +64,11 @@ type page struct {
 	Inventory   inventory // the compatibility pages' PostgreSQL inventory and pins
 	// ReportRequest is the compatibility button's email: it asks for the
 	// product, the Postgres version it targets and a reply address.
-	ReportRequest template.URL
-	Reports       []pageData  // every published compatibility report, for the index
-	StudyCards    []studyCard // the Case Studies page: audits, then published reports
-	Report        pageData    // the report a compat-report.html page shows
+	ReportRequest  template.URL
+	Reports        []pageData   // every published compatibility report, for the index
+	StudyCards     []studyCard  // the Case Studies page: audits, then published reports
+	Report         pageData     // the report a compat-report.html page shows
+	JourneysReport journeysPage // the report a journeys-report.html page shows
 }
 
 // reportRequest is a mailto with its subject and body already filled in.
@@ -195,6 +199,14 @@ func Build(opts Options) error {
 	if err != nil {
 		return err
 	}
+	journeysDir := opts.Journeys
+	if journeysDir == "" {
+		journeysDir = filepath.Join(opts.Root, "site", "journeys")
+	}
+	journeysReports, err := loadJourneysReports(journeysDir)
+	if err != nil {
+		return err
+	}
 	base := page{Inventory: inv, CaseStudies: caseStudies, Snippet: snippet, Home: h, SiteURL: cfg.SiteURL, GoogleCode: cfg.GoogleVerification,
 		CSS: "style.css?v=" + contentHash(css), ReportRequest: reportRequest, Reports: reports,
 		StudyCards: studyCards(caseStudies, reports)}
@@ -248,6 +260,15 @@ func Build(opts Options) error {
 			}
 		}
 	}
+	byPathJ := map[string]journeysPage{}
+	for _, r := range journeysReports {
+		path := "journeys/" + r.ReportID + "/"
+		byPathJ[path+"index.html"] = r
+		out = append(out, struct{ path, tmpl, title, rel, url, description string }{
+			path + "index.html", "journeys-report.html",
+			r.Title + " · Temper by Turbolytics", "../../", path,
+			r.Lead}) // the description is the report's own generated lead, never site copy
+	}
 	for _, o := range out {
 		p := base
 		p.Title, p.Base = o.title, o.rel
@@ -257,6 +278,8 @@ func Build(opts Options) error {
 			p.Projects = grouped
 		case "compat-report.html":
 			p.Report = byPath[o.path]
+		case "journeys-report.html":
+			p.JourneysReport = byPathJ[o.path]
 		case "tutorial.html":
 			doc, err := matrixDoc(matrix)
 			if err != nil {

@@ -1,0 +1,70 @@
+{{define "content"}}
+{{with .JourneysReport}}
+<div class="report">
+<p class="eyebrow">Onboarding journeys</p>
+<h1>{{.Title}}</h1>
+<p class="lead">{{.Lead}}</p>
+<p class="note">Method version {{.Method}} · Report {{.ReportID}}</p>
+
+<section class="panel" id="matrix">
+<h2>The matrix</h2>
+<p>A cell shows the worst outcome across a journey's runs on that database, and how many runs ended that way. A completed run's output tables are compared with the answer key's, model by model.</p>
+<div class="journeys-grid">
+<table class="journeys-matrix">
+<thead><tr><th class="journey-col">Journey</th>{{range .Subjects}}<th>{{.Label}}</th>{{end}}</tr></thead>
+<tbody>
+{{range .Rows}}
+<tr>
+<th scope="row"><a href="#{{.ID}}">{{.Name}}</a>{{if .Invalid}} <span class="muted small">(invalid: did not complete on the answer key)</span>{{end}}</th>
+{{range .Cells}}<td class="cell {{.Tone}}" title="{{.Detail}}">{{.Label}}</td>{{end}}
+</tr>
+{{end}}
+</tbody>
+</table>
+</div>
+<p class="journeys-legend"><span class="swatch pass"></span>Completed <span class="swatch fail"></span>Broke: stopped, or output differs from the answer key <span class="swatch exempt"></span>Not run or not compared <span class="swatch missing"></span>No result</p>
+{{if .Summary.Lines}}<p class="muted small">{{range .Summary.Lines}}{{.}} {{end}}</p>{{end}}
+{{if .Notes}}<ul class="journeys-notes">{{range .Notes}}<li>{{.}}</li>{{end}}</ul>{{end}}
+</section>
+
+{{if .Findings}}
+<section class="panel" id="findings">
+<h2>Linked issues</h2>
+<div class="cards">
+{{range .Findings}}
+<div class="card">
+<p class="type">{{.SubjectLabel}} · {{.JourneyName}}</p>
+<p class="big">{{.Label}}{{if .StoppedAt}} at <code>{{.StoppedAt}}</code>{{end}}</p>
+{{if .CrashCounts}}<p class="muted small">Crash signals in the logs, per run: {{range $i, $c := .CrashCounts}}{{if $i}}, {{end}}{{$c}}{{end}}</p>{{end}}
+{{if .Issue}}<p class="muted small"><a href="{{.Issue}}" target="_blank" rel="noopener">{{.Issue}}</a></p>{{end}}
+</div>
+{{end}}
+</div>
+</section>
+{{end}}
+
+<section class="panel" id="journeys">
+<h2>The journeys</h2>
+{{range .Journeys}}
+<div class="journey" id="{{.ID}}">
+<h3>{{.Name}}</h3>
+{{if .Why}}<p class="journey-why">{{.Why}}</p>{{end}}
+{{if .Outputs}}<p class="journey-outputs">{{.Outputs}}</p>{{end}}
+<p class="journey-source">Source: <a href="{{.Source}}" target="_blank" rel="noopener">{{.Source}}</a></p>
+<table class="journey-steps">
+<thead><tr><th>Step</th><th>What it does</th></tr></thead>
+<tbody>
+{{range .Steps}}
+<tr>
+<td class="step-cmd"><span class="phase">{{.Phase}}</span><code>{{.Cmd}}</code></td>
+<td class="step-does">{{.Does}}{{if .Compared}}<span class="compared">{{.Compared}}</span>{{end}}<span class="attribution">Quoted: “{{.Quote}}” · <a href="{{.Source}}" target="_blank" rel="noopener">source</a>, read {{.Read}}</span></td>
+</tr>
+{{end}}
+</tbody>
+</table>
+</div>
+{{end}}
+</section>
+</div>
+{{end}}
+{{end}}

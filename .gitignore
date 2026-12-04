@@ -3,3 +3,6 @@
 
 # The website build (make site)
 /site/_build/
+
+# Credentials for hosted subjects (a subject reads one from its secret_env). Never committed.
+.*-token
