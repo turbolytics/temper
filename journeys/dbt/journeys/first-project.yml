@@ -24,7 +24,7 @@ phases:
   - id: build
     steps:
       - cmd: [dbt, run]
-        does: Builds the models. Staging models clean up the raw tables, then the customers and orders tables are built from them. We compare those two tables with PostgreSQL's.
+        does: Builds the models. Staging models clean up the raw tables, then the customers and orders tables are built from them.
         quote: "$ dbt run"
         source: https://github.com/dbt-labs/jaffle-shop-classic#running-this-project
         read: 2026-12-03

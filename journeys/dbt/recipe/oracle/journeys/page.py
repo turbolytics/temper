@@ -57,11 +57,19 @@ def _cell_view(cell) -> dict:
     }
 
 
-def _step_view(phase_id, st) -> dict:
+def _n(n: int, word: str) -> str:
+    return f"{n} {word}" + ("" if n == 1 else "s")
+
+
+def _step_view(phase_id, st, answer_label) -> dict:
+    compared = None
+    if st.answer_key and answer_label:
+        compared = f"Compared with {answer_label}: {', '.join(st.answer_key)}."
     return {
         "phase": phase_id,
         "cmd": " ".join(st.cmd),
         "does": st.does,
+        "compared": compared,
         "quote": st.quote,
         "source": st.source,
         "read": st.read,
@@ -69,7 +77,7 @@ def _step_view(phase_id, st) -> dict:
     }
 
 
-def _journey_view(j, invalid) -> dict:
+def _journey_view(j, invalid, answer_label) -> dict:
     return {
         "id": j.id,
         "name": j.name,
@@ -77,20 +85,50 @@ def _journey_view(j, invalid) -> dict:
         "source": j.source,
         "invalid": j.id in invalid,
         "phases": [
-            {"id": ph.id, "steps": [_step_view(ph.id, st) for st in ph.steps]}
+            {"id": ph.id, "steps": [_step_view(ph.id, st, answer_label) for st in ph.steps]}
             for ph in j.phases
         ],
         # The walkthrough table: every step in order, each naming its phase.
-        "steps": [_step_view(ph.id, st) for ph in j.phases for st in ph.steps],
+        "steps": [_step_view(ph.id, st, answer_label) for ph in j.phases for st in ph.steps],
     }
+
+
+def _stopped_at(journey, cell):
+    """The command of the step where most stopped runs stopped, or None."""
+    steps = [st for ph in journey.phases for st in ph.steps]
+    at = Counter(
+        int(r.ending.rsplit(" ", 1)[-1])
+        for r in cell.runs
+        if r.ending.startswith("stopped at step ")
+    )
+    if not at:
+        return None
+    n = at.most_common(1)[0][0]
+    return " ".join(steps[n - 1].cmd) if 0 < n <= len(steps) else None
+
+
+def _lead(journeys, report, cells, answer_label) -> str:
+    text = f"{_n(len(journeys), 'journey')} on {_n(len(report.subjects), 'database')}"
+    runs = sorted({len(c.runs) for c in cells.values()})
+    if len(runs) == 1:
+        text += f", {_n(runs[0], 'run')} each on fresh state"
+    elif runs:
+        text += f", {runs[0]} to {_n(runs[-1], 'run')} each on fresh state"
+    text += "."
+    if answer_label:
+        return text + f" {answer_label} is the answer key."
+    return text + " No row-level answer key: a step passes when it completes."
 
 
 def _broke(aggregate) -> bool:
     return aggregate in ("stopped", "wrong result")
 
 
-def build_page(report, journeys, subjects: Dict, cells: Dict[Tuple[str, str], object], review: dict) -> dict:
+def build_page(report, journeys, subjects: Dict, cells: Dict[Tuple[str, str], object], review: dict,
+               method: str = None) -> dict:
     review = review or {}
+    answer_label = subjects[report.answer_key].label if report.answer_key in subjects else None
+    by_journey = {j.id: j for j in journeys}
     exemptions = {(e["journey"], e["subject"]): e["reason"] for e in review.get("exemptions", [])}
 
     # Which journeys are invalid: the answer key ran them and did not complete.
@@ -121,19 +159,25 @@ def build_page(report, journeys, subjects: Dict, cells: Dict[Tuple[str, str], ob
 
     by_cell = {(c["journey"], c["subject"]): c for c in matrix}
 
-    # Findings: only for valid journeys, from the hand-written review mapping.
+    # Findings: review.yml says only which cell maps to which issue. Everything
+    # the page says about a finding is generated from the results; free text in
+    # review.yml never reaches the page.
     findings = []
     for f in review.get("findings", []):
-        if f["journey"] in invalid:
+        if f["journey"] in invalid or f["journey"] not in by_journey:
             continue
-        c = by_cell.get((f["journey"], f["subject"]), {})
+        key = (f["journey"], f["subject"])
+        c = by_cell.get(key, {})
         findings.append({
             "journey": f["journey"],
             "subject": f["subject"],
+            "journey_name": by_journey[f["journey"]].name,
+            "subject_label": subjects[f["subject"]].label if f["subject"] in subjects else f["subject"],
             "issue": f.get("issue"),
-            "note": f.get("note"),
             "aggregate": c.get("aggregate"),
+            "label": c.get("label"),
             "crash_counts": c.get("crash_counts", []),
+            "stopped_at": _stopped_at(by_journey[f["journey"]], cells[key]) if key in cells else None,
         })
 
     by_subject = {}
@@ -162,10 +206,11 @@ def build_page(report, journeys, subjects: Dict, cells: Dict[Tuple[str, str], ob
         "report_id": report.id,
         "title": report.title,
         "answer_key": answer_key,
-        "method": review.get("method"),
-        "review": review.get("narrative"),
+        "answer_key_label": answer_label,
+        "method": method,
+        "lead": _lead(journeys, report, cells, answer_label),
         "subjects": [{"id": sid, "label": subjects[sid].label} for sid in report.subjects],
-        "journeys": [_journey_view(j, invalid) for j in journeys],
+        "journeys": [_journey_view(j, invalid, answer_label) for j in journeys],
         "matrix": matrix,
         "rows": rows,
         "findings": findings,
@@ -208,7 +253,12 @@ def main(argv) -> int:
     ap.add_argument("--out", required=True)
     args = ap.parse_args(argv)
     report, journeys, subjects, cells, review = _load_inputs(args.root, args.results, args.report)
-    page = build_page(report, journeys, subjects, cells, review)
+    method = None
+    method_path = os.path.join(args.root, "METHOD")
+    if os.path.exists(method_path):
+        with open(method_path) as fh:
+            method = fh.read().strip()
+    page = build_page(report, journeys, subjects, cells, review, method=method)
     os.makedirs(args.out, exist_ok=True)
     with open(os.path.join(args.out, "page.json"), "w") as fh:
         json.dump(page, fh, indent=2, sort_keys=True)

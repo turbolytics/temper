@@ -1,5 +1,6 @@
 {
   "answer_key": "postgres.local",
+  "answer_key_label": "Local PostgreSQL",
   "findings": [
     {
       "aggregate": "stopped",
@@ -11,16 +12,22 @@
       ],
       "issue": "https://github.com/yugabyte/yugabyte-db/issues/34630",
       "journey": "observability",
-      "note": "Concurrent CTAS-with-subquery under catalog churn crashes the backend during dbt run.",
-      "subject": "yugabyte"
+      "journey_name": "Observability package",
+      "label": "stopped 4/5",
+      "stopped_at": "dbt run",
+      "subject": "yugabyte",
+      "subject_label": "YugabyteDB"
     },
     {
       "aggregate": "wrong result",
       "crash_counts": [],
       "issue": "https://github.com/duckdb/pg_duckdb/issues/1098",
       "journey": "observability",
-      "note": "force_execution computes money columns as float; the project's own data test fails.",
-      "subject": "pg_duckdb"
+      "journey_name": "Observability package",
+      "label": "wrong result 5/5",
+      "stopped_at": null,
+      "subject": "pg_duckdb",
+      "subject_label": "pg_duckdb"
     }
   ],
   "journeys": [
@@ -35,6 +42,7 @@
             {
               "answer_key": null,
               "cmd": "dbt debug",
+              "compared": null,
               "does": "Checks that dbt can reach the database.",
               "phase": "connect",
               "quote": "$ dbt debug",
@@ -49,6 +57,7 @@
             {
               "answer_key": null,
               "cmd": "dbt seed",
+              "compared": null,
               "does": "Loads the project's CSV files into raw tables.",
               "phase": "load",
               "quote": "$ dbt seed",
@@ -66,6 +75,7 @@
                 "orders"
               ],
               "cmd": "dbt run",
+              "compared": "Compared with Local PostgreSQL: customers, orders.",
               "does": "Builds the models.",
               "phase": "build",
               "quote": "$ dbt run",
@@ -80,6 +90,7 @@
             {
               "answer_key": null,
               "cmd": "dbt test",
+              "compared": null,
               "does": "Runs the data tests.",
               "phase": "test",
               "quote": "$ dbt test",
@@ -94,6 +105,7 @@
         {
           "answer_key": null,
           "cmd": "dbt debug",
+          "compared": null,
           "does": "Checks that dbt can reach the database.",
           "phase": "connect",
           "quote": "$ dbt debug",
@@ -103,6 +115,7 @@
         {
           "answer_key": null,
           "cmd": "dbt seed",
+          "compared": null,
           "does": "Loads the project's CSV files into raw tables.",
           "phase": "load",
           "quote": "$ dbt seed",
@@ -115,6 +128,7 @@
             "orders"
           ],
           "cmd": "dbt run",
+          "compared": "Compared with Local PostgreSQL: customers, orders.",
           "does": "Builds the models.",
           "phase": "build",
           "quote": "$ dbt run",
@@ -124,6 +138,7 @@
         {
           "answer_key": null,
           "cmd": "dbt test",
+          "compared": null,
           "does": "Runs the data tests.",
           "phase": "test",
           "quote": "$ dbt test",
@@ -144,6 +159,7 @@
             {
               "answer_key": null,
               "cmd": "dbt debug",
+              "compared": null,
               "does": "Checks that dbt can reach the database.",
               "phase": "connect",
               "quote": "$ dbt debug",
@@ -158,6 +174,7 @@
             {
               "answer_key": null,
               "cmd": "dbt seed",
+              "compared": null,
               "does": "Loads the project's CSV files into raw tables.",
               "phase": "load",
               "quote": "$ dbt seed",
@@ -175,6 +192,7 @@
                 "orders"
               ],
               "cmd": "dbt run",
+              "compared": "Compared with Local PostgreSQL: customers, orders.",
               "does": "Builds the models.",
               "phase": "build",
               "quote": "$ dbt run",
@@ -189,6 +207,7 @@
             {
               "answer_key": null,
               "cmd": "dbt test",
+              "compared": null,
               "does": "Runs the data tests.",
               "phase": "test",
               "quote": "$ dbt test",
@@ -203,6 +222,7 @@
         {
           "answer_key": null,
           "cmd": "dbt debug",
+          "compared": null,
           "does": "Checks that dbt can reach the database.",
           "phase": "connect",
           "quote": "$ dbt debug",
@@ -212,6 +232,7 @@
         {
           "answer_key": null,
           "cmd": "dbt seed",
+          "compared": null,
           "does": "Loads the project's CSV files into raw tables.",
           "phase": "load",
           "quote": "$ dbt seed",
@@ -224,6 +245,7 @@
             "orders"
           ],
           "cmd": "dbt run",
+          "compared": "Compared with Local PostgreSQL: customers, orders.",
           "does": "Builds the models.",
           "phase": "build",
           "quote": "$ dbt run",
@@ -233,6 +255,7 @@
         {
           "answer_key": null,
           "cmd": "dbt test",
+          "compared": null,
           "does": "Runs the data tests.",
           "phase": "test",
           "quote": "$ dbt test",
@@ -243,6 +266,7 @@
       "why": "The very first thing a new dbt user runs."
     }
   ],
+  "lead": "2 journeys on 4 databases, 5 runs each on fresh state. Local PostgreSQL is the answer key.",
   "matrix": [
     {
       "aggregate": "passed",
@@ -803,10 +827,9 @@
       "total_runs": 5
     }
   ],
-  "method": "1.0.0",
+  "method": null,
   "page_version": "journeys-1",
   "report_id": "dbt-postgres",
-  "review": "Two dbt onboarding journeys, run with real dbt 1.12.8 against four Postgres-compatible databases and PostgreSQL 17 as the answer key.",
   "rows": [
     {
       "cells": [

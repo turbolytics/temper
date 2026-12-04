@@ -25,7 +25,7 @@ phases:
   - id: build
     steps:
       - cmd: [dbt, run, --select, orders_incremental]
-        does: First run. The incremental model has no table yet, so dbt builds it in full from raw orders. We compare it with PostgreSQL's.
+        does: First run. The incremental model has no table yet, so dbt builds it in full from raw orders.
         quote: "dbt run"
         source: https://docs.getdbt.com/docs/build/incremental-models#understand-the-is_incremental-macro
         read: 2026-12-04
@@ -33,7 +33,7 @@ phases:
   - id: incremental
     steps:
       - cmd: [dbt, run, --select, orders_incremental]
-        does: Second run. The table now exists, so dbt adds only rows newer than the latest order_date already in it. We compare the result with PostgreSQL's again.
+        does: Second run. The table now exists, so dbt adds only rows newer than the latest order_date already in it.
         quote: "dbt run"
         source: https://docs.getdbt.com/docs/build/incremental-models#how-incremental-models-work-in-dbt
         read: 2026-12-04

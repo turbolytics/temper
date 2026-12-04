@@ -421,3 +421,4 @@ table.journey-steps { width: 100%; border-collapse: collapse; table-layout: fixe
   .step-cmd code { font-size: 12px; }
   .step-does { font-size: 14px; }
 }
+.step-does .compared { display: block; margin-top: 6px; font-size: 14px; color: var(--text); }

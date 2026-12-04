@@ -113,6 +113,41 @@ def test_missing_answer_key_cell_is_not_invalid():
     assert row["invalid"] is False
 
 
+def test_lead_is_generated_from_the_results():
+    cells = {(j, s): cell(j, s, COMPLETED * 5) for j in ("a", "b") for s in (PG, "yugabyte")}
+    page = build_page(report([PG, "yugabyte"]), [jny("a"), jny("b")], SUBJECTS, cells, review={})
+    assert page["lead"] == "2 journeys on 2 databases, 5 runs each on fresh state. Local PostgreSQL is the answer key."
+    assert page["answer_key_label"] == "Local PostgreSQL"
+
+
+def test_lead_without_an_answer_key_says_how_steps_pass():
+    rep = Report(id="w", title="t", answer_key=None, subjects=["yugabyte"])
+    page = build_page(rep, [jny("a")], SUBJECTS, {("a", "yugabyte"): cell("a", "yugabyte", COMPLETED)}, review={})
+    assert page["lead"] == ("1 journey on 1 database, 1 run each on fresh state. "
+                            "No row-level answer key: a step passes when it completes.")
+
+
+def test_finding_detail_is_generated_not_written():
+    runs = [RunResult(step_outcomes=["stopped"], ending="stopped at step 1", crash_count=c) for c in (13, 10, 8)]
+    cells = {("obs", PG): cell("obs", PG, COMPLETED),
+             ("obs", "yugabyte"): CellResult(journey="obs", subject="yugabyte", reference=PG, runs=runs)}
+    review = {"findings": [{"journey": "obs", "subject": "yugabyte", "issue": "https://x/1", "note": "hand-written"}]}
+    f = build_page(report([PG, "yugabyte"]), [jny("obs")], SUBJECTS, cells, review)["findings"][0]
+    assert f["subject_label"] == "YugabyteDB" and f["journey_name"] == "Obs"
+    assert f["label"] == "stopped 3/3"
+    assert f["crash_counts"] == [13, 10, 8]
+    assert f["stopped_at"] == "dbt run"
+    assert "note" not in f  # free text in review.yml never reaches the page
+
+
+def test_step_compared_line_comes_from_the_answer_key():
+    j = jny("first-project")
+    j.phases[0].steps[0].answer_key = ["customers", "orders"]
+    page = build_page(report([PG]), [j], SUBJECTS,
+                      {("first-project", PG): cell("first-project", PG, COMPLETED)}, review={})
+    assert page["journeys"][0]["steps"][0]["compared"] == "Compared with Local PostgreSQL: customers, orders."
+
+
 def test_page_version_is_stamped():
     page = build_page(report([PG]), [jny("first-project")], SUBJECTS,
                       {("first-project", PG): cell("first-project", PG, COMPLETED)}, review={})

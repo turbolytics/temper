@@ -1,14 +1,14 @@
 {{define "content"}}
 {{with .JourneysReport}}
 <div class="report">
-<p class="eyebrow">Onboarding journeys · dbt</p>
+<p class="eyebrow">Onboarding journeys</p>
 <h1>{{.Title}}</h1>
-{{if .Review}}<p class="lead">{{.Review}}</p>{{end}}
-<p class="note">Answer key: {{.AnswerKey}} · Method version {{.Method}} · Report {{.ReportID}}</p>
+<p class="lead">{{.Lead}}</p>
+<p class="note">Method version {{.Method}} · Report {{.ReportID}}</p>
 
 <section class="panel" id="matrix">
 <h2>The matrix</h2>
-<p>Each journey runs with real dbt against every database, repeated on fresh state. A cell shows the outcome and, where runs disagree, how many of them ended that way.</p>
+<p>A cell shows the worst outcome across a journey's runs on that database, and how many runs ended that way.</p>
 <div class="journeys-grid">
 <table class="journeys-matrix">
 <thead><tr><th class="journey-col">Journey</th>{{range .Subjects}}<th>{{.Label}}</th>{{end}}</tr></thead>
@@ -28,14 +28,14 @@
 
 {{if .Findings}}
 <section class="panel" id="findings">
-<h2>What the breaks map to</h2>
-<p>Each break is an already-known issue. The journey shows what it blocks for a new user.</p>
+<h2>Linked issues</h2>
 <div class="cards">
 {{range .Findings}}
 <div class="card">
-<p class="type">{{.Subject}} · {{.Journey}}</p>
-{{if .Note}}<p class="big">{{.Note}}</p>{{end}}
-{{if .Issue}}<p class="muted small"><a href="{{.Issue}}">{{.Issue}}</a></p>{{end}}
+<p class="type">{{.SubjectLabel}} · {{.JourneyName}}</p>
+<p class="big">{{.Label}}{{if .StoppedAt}} at <code>{{.StoppedAt}}</code>{{end}}</p>
+{{if .CrashCounts}}<p class="muted small">Crash signals in the logs, per run: {{range $i, $c := .CrashCounts}}{{if $i}}, {{end}}{{$c}}{{end}}</p>{{end}}
+{{if .Issue}}<p class="muted small"><a href="{{.Issue}}" target="_blank" rel="noopener">{{.Issue}}</a></p>{{end}}
 </div>
 {{end}}
 </div>
@@ -48,14 +48,14 @@
 <div class="journey" id="{{.ID}}">
 <h3>{{.Name}}</h3>
 {{if .Why}}<p class="journey-why">{{.Why}}</p>{{end}}
-<p class="journey-source">Source: <a href="{{.Source}}">{{.Source}}</a></p>
+<p class="journey-source">Source: <a href="{{.Source}}" target="_blank" rel="noopener">{{.Source}}</a></p>
 <table class="journey-steps">
 <thead><tr><th>Step</th><th>What it does</th></tr></thead>
 <tbody>
 {{range .Steps}}
 <tr>
 <td class="step-cmd"><span class="phase">{{.Phase}}</span><code>{{.Cmd}}</code></td>
-<td class="step-does">{{.Does}}<span class="attribution">The tutorial: “{{.Quote}}” · <a href="{{.Source}}">source</a>, read {{.Read}}</span></td>
+<td class="step-does">{{.Does}}{{if .Compared}}<span class="compared">{{.Compared}}</span>{{end}}<span class="attribution">Quoted: “{{.Quote}}” · <a href="{{.Source}}" target="_blank" rel="noopener">source</a>, read {{.Read}}</span></td>
 </tr>
 {{end}}
 </tbody>

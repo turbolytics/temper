@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -118,6 +119,59 @@ func TestJourneysWalkthroughIsATwoColumnTable(t *testing.T) {
 	} {
 		if !strings.Contains(page, want) {
 			t.Errorf("the walkthrough is missing %q", want)
+		}
+	}
+}
+
+// replaceStrings rewrites old to new in every string value of a decoded JSON tree.
+func replaceStrings(v any, old, new string) any {
+	switch x := v.(type) {
+	case string:
+		return strings.ReplaceAll(strings.ReplaceAll(x, old, new), strings.ToUpper(old[:1])+old[1:], new)
+	case map[string]any:
+		for k, e := range x {
+			x[k] = replaceStrings(e, old, new)
+		}
+	case []any:
+		for i, e := range x {
+			x[i] = replaceStrings(e, old, new)
+		}
+	}
+	return v
+}
+
+// reportBody is the report's own markup, without the site's header and footer.
+func reportBody(t *testing.T, page string) string {
+	t.Helper()
+	start, end := strings.Index(page, `<div class="report">`), strings.Index(page, "<footer")
+	if start < 0 || end < start {
+		t.Fatal("no report body in the page")
+	}
+	return page[start:end]
+}
+
+func TestJourneysTemplateIsGeneric(t *testing.T) {
+	temper.Covers(t, "site.journeys_published")
+	// Rename the tool everywhere in the data. Any "dbt" left on the page was
+	// written into the template, and the template must say nothing report-specific.
+	dir := mutatedJourneys(t, func(v map[string]any) { replaceStrings(v, "dbt", "acme") })
+	// The report id is renamed too, so the page lives at journeys/acme-postgres/.
+	body := reportBody(t, read(t, filepath.Join(buildJourneys(t, dir), "journeys", "acme-postgres", "index.html")))
+	if i := strings.Index(strings.ToLower(body), "dbt"); i >= 0 {
+		t.Errorf("the template hard-codes report-specific text: ...%s...", body[max(0, i-60):min(len(body), i+40)])
+	}
+}
+
+func TestJourneysExternalLinksOpenInANewTab(t *testing.T) {
+	temper.Covers(t, "site.journeys_published")
+	body := reportBody(t, read(t, filepath.Join(buildJourneys(t, journeysGolden), journeysReportPage)))
+	links := regexp.MustCompile(`<a href="https?://[^"]*"[^>]*>`).FindAllString(body, -1)
+	if len(links) == 0 {
+		t.Fatal("no external links in the report")
+	}
+	for _, a := range links {
+		if !strings.Contains(a, `target="_blank"`) || !strings.Contains(a, `rel="noopener"`) {
+			t.Errorf("an external link does not open in a new tab: %s", a)
 		}
 	}
 }

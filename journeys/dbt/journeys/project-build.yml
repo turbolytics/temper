@@ -32,7 +32,7 @@ phases:
   - id: build
     steps:
       - cmd: [dbt, build]
-        does: Builds and tests every model in dependency order, from staging to marts such as customers and orders. One failing test fails the build. We compare customers and orders with PostgreSQL's.
+        does: Builds and tests every model in dependency order, from staging to marts such as customers and orders. One failing test fails the build.
         quote: "Run a `dbt build` to build the project."
         source: https://github.com/dbt-labs/jaffle-shop/tree/jaffle-shop-old#-build-the-project
         read: 2026-12-04
