@@ -1,0 +1,26 @@
+id: snapshots
+name: Snapshots (SCD type 2)
+# dbt's "Snapshots" tutorial: capture how rows change over time. Added to a
+# first dbt project as orders_snapshot.
+source: https://docs.getdbt.com/docs/build/snapshots
+commit: fd7bfacae4f497ff044a6a0275268676bf1b64c3
+project: jaffle-snapshots
+phases:
+  - id: connect
+    steps:
+      - cmd: [dbt, debug]
+        quote: "$ dbt debug"
+        source: https://docs.getdbt.com/docs/build/snapshots
+        read: 2026-12-04
+  - id: load
+    steps:
+      - cmd: [dbt, seed]
+        quote: "$ dbt seed"
+        source: https://docs.getdbt.com/docs/build/snapshots
+        read: 2026-12-04
+  - id: snapshot
+    steps:
+      - cmd: [dbt, snapshot]
+        quote: "$ dbt snapshot"
+        source: https://docs.getdbt.com/docs/build/snapshots#configuring-snapshots
+        read: 2026-12-04

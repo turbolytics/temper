@@ -1,0 +1,34 @@
+id: incremental
+name: Incremental models
+# dbt's "Incremental models" tutorial: build a table once, then on later runs
+# add only new rows. Added to a first dbt project as orders_incremental.
+source: https://docs.getdbt.com/docs/build/incremental-models
+commit: fd7bfacae4f497ff044a6a0275268676bf1b64c3
+project: jaffle-incremental
+phases:
+  - id: connect
+    steps:
+      - cmd: [dbt, debug]
+        quote: "$ dbt debug"
+        source: https://docs.getdbt.com/docs/build/incremental-models
+        read: 2026-12-04
+  - id: load
+    steps:
+      - cmd: [dbt, seed]
+        quote: "$ dbt seed"
+        source: https://docs.getdbt.com/docs/build/incremental-models
+        read: 2026-12-04
+  - id: build
+    steps:
+      - cmd: [dbt, run, --select, orders_incremental]
+        quote: "dbt run"
+        source: https://docs.getdbt.com/docs/build/incremental-models#understand-the-is_incremental-macro
+        read: 2026-12-04
+        answer_key: [orders_incremental]
+  - id: incremental
+    steps:
+      - cmd: [dbt, run, --select, orders_incremental]
+        quote: "dbt run"
+        source: https://docs.getdbt.com/docs/build/incremental-models#how-incremental-models-work-in-dbt
+        read: 2026-12-04
+        answer_key: [orders_incremental]

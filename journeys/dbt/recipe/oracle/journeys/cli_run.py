@@ -61,6 +61,10 @@ def main(argv, io=None) -> int:
     if io is None:
         io = _default_io(args.out, journey, subject, reference)
 
+    # A non-reference subject needs the answer key built on the reference first.
+    if subject.id != reference.id and hasattr(io, "build_reference"):
+        io.build_reference(journey)
+
     cell = run_cell(journey, subject, reference, args.k, io)
 
     ledger_dir = os.path.join(args.out, "ledger", f"{journey.id}.{subject.id}")

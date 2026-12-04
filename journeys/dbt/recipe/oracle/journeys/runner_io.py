@@ -112,6 +112,24 @@ class LocalRunnerIO:
             c.execute(f'CREATE DATABASE "{self._db}"')
         self._write_profile(cp, self._db)
 
+    def build_reference(self, journey) -> None:
+        """Run the journey once on the reference and keep its database.
+
+        Every subject whose answer key is the reference compares against this
+        one build, so the answer key is stable across the subject's K runs.
+        Only needed when the subject is not itself the reference.
+        """
+        cp = _cp(self.reference)
+        self._ref_db = "ref_" + uuid.uuid4().hex[:8]
+        with _conn(cp["host"], cp["maintdb"], cp["port"], cp["user"], cp["password"]) as c:
+            c.execute(f'CREATE DATABASE "{self._ref_db}"')
+        self._db = self._ref_db
+        self._write_profile(cp, self._ref_db)
+        steps = [st for ph in journey.phases for st in ph.steps]
+        for i, st in enumerate(steps):
+            if self.exec_step(self.reference, st, f"ref{i}").exit_code != 0:
+                break
+
     def exec_step(self, subject, step, index):
         from journeys.run import StepExec
 

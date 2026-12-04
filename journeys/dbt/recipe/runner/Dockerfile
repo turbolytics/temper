@@ -26,6 +26,12 @@ d.setdefault("models", {})["elementary"] = {"+schema": "elementary"}
 d["flags"] = {"require_explicit_package_overrides_for_builtin_materializations": False}
 yaml.safe_dump(d, open(p, "w"), sort_keys=False)
 PY
+# The incremental-models and snapshots journeys: jaffle-shop-classic plus one
+# added model / snapshot, per dbt's docs.
+COPY recipe/overlays/incremental /tmp/overlay-incremental
+COPY recipe/overlays/snapshots /tmp/overlay-snapshots
+RUN cp -r jaffle-shop-classic jaffle-incremental && cp -r /tmp/overlay-incremental/. jaffle-incremental/ \
+    && cp -r jaffle-shop-classic jaffle-snapshots && cp -r /tmp/overlay-snapshots/. jaffle-snapshots/
 
 # The oracle and the method (journeys, subjects, reports) it loads with --root.
 COPY recipe/oracle /oracle
