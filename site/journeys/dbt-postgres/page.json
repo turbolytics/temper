@@ -1,6 +1,11 @@
 {
   "answer_key": "postgres.local",
   "answer_key_label": "Local PostgreSQL",
+  "card": {
+    "summary": "5 journeys on 4 databases, 5 runs each on fresh state. Local PostgreSQL is the answer key. 3 of 5 journeys stop on YugabyteDB.",
+    "title": "dbt onboarding on Postgres-compatible databases",
+    "type": "Onboarding journeys"
+  },
   "findings": [
     {
       "aggregate": "stopped",

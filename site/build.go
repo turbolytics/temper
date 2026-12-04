@@ -209,7 +209,7 @@ func Build(opts Options) error {
 	}
 	base := page{Inventory: inv, CaseStudies: caseStudies, Snippet: snippet, Home: h, SiteURL: cfg.SiteURL, GoogleCode: cfg.GoogleVerification,
 		CSS: "style.css?v=" + contentHash(css), ReportRequest: reportRequest, Reports: reports,
-		StudyCards: studyCards(caseStudies, reports)}
+		StudyCards: studyCards(caseStudies, reports, journeysReports)}
 	out := []struct {
 		path, tmpl, title, rel, url, description string
 	}{
@@ -567,7 +567,7 @@ func contentHash(data []byte) string {
 
 // studyCards lists the written-up audits, then every published
 // compatibility report. A report's card is the one its page.json carries.
-func studyCards(studies []caseStudy, reports []pageData) []studyCard {
+func studyCards(studies []caseStudy, reports []pageData, journeys []journeysPage) []studyCard {
 	var out []studyCard
 	for _, c := range studies {
 		out = append(out, studyCard{c.Type, c.Title, c.Summary, c.Slug + "/", "Read the case study"})
@@ -575,6 +575,10 @@ func studyCards(studies []caseStudy, reports []pageData) []studyCard {
 	for _, r := range reports {
 		out = append(out, studyCard{r.Card.Type, r.Card.Title, r.Card.Summary,
 			"../compatibility/postgres-17/" + r.Slug + "/", "Read the report"})
+	}
+	for _, j := range journeys {
+		out = append(out, studyCard{j.Card.Type, j.Card.Title, j.Card.Summary,
+			"../journeys/" + j.ReportID + "/", "Read the report"})
 	}
 	return out
 }
