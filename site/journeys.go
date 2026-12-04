@@ -38,7 +38,9 @@ type journeysPage struct {
 	Notes []string `json:"notes"`
 	// Synopsis is the high-level summary: source, target, journey and one line.
 	Synopsis []jSynopsis `json:"synopsis"`
-	Summary  struct {
+	// CrashNote defines "crash signals"; the pipeline writes it only when a cell has them.
+	CrashNote string `json:"crash_note"`
+	Summary   struct {
 		// Lines are the summary sentences, in the report's subject order.
 		Lines []string `json:"lines"`
 	} `json:"summary"`
@@ -58,6 +60,10 @@ type jSynopsis struct {
 	Target  string `json:"target"`
 	Journey string `json:"journey"`
 	Text    string `json:"text"`
+	// Errors are the stop errors dbt printed, each with its run count.
+	Errors     []string `json:"errors"`
+	Issue      string   `json:"issue"`       // review.yml's issue for this cell, if any
+	IssueLabel string   `json:"issue_label"` // e.g. "yugabyte-db#27037"
 }
 
 type jSubject struct {

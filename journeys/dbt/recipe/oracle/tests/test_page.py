@@ -520,7 +520,7 @@ def test_the_summary_is_source_target_journey_synopsis():
     page = build_page(report([PG, "yugabyte"]), [jny("j")], SUBJECTS, cells, review={})
     assert page["synopsis"] == [{
         "source": "Local PostgreSQL", "target": "YugabyteDB", "journey": "J",
-        "text": "Same values, column types differ in 1 table: b",
+        "text": "Same values, column types differ in 1 table: b", "errors": [], "issue": None, "issue_label": None,
     }]
 
 
@@ -530,7 +530,7 @@ def test_the_summary_says_where_a_journey_stopped():
     page = build_page(report([PG, "yugabyte"]), [jny("obs")], SUBJECTS, cells, review={})
     assert page["synopsis"] == [{
         "source": "Local PostgreSQL", "target": "YugabyteDB", "journey": "Obs",
-        "text": "Stopped at dbt run in 5 of 5 runs, with backends crashing",
+        "text": "Stopped at dbt run in 5 of 5 runs, crash signals in 5 of 5 runs", "errors": [], "issue": None, "issue_label": None,
     }]
 
 
@@ -545,3 +545,74 @@ def test_a_cell_subline_breaks_only_between_phrases():
              ("j", "yugabyte"): tcell("j", "yugabyte", {"a": (True, ["x: double precision vs int"]), "b": (True, [])})}
     sub = _cell(build_page(report([PG, "yugabyte"]), [jny("j")], SUBJECTS, cells, review={}), "yugabyte")["sub"]
     assert sub.split(" ") == ["types\u00a0differ", "(1\u00a0of\u00a02)"]
+
+
+def stopped(jid, sid, per_run):
+    """A stopped cell; per_run is [(crash_count, [errors])] for each run."""
+    runs = [RunResult(step_outcomes=["stopped"], ending="stopped at step 1", crash_count=c, evidence={"errors": e})
+            for c, e in per_run]
+    return CellResult(journey=jid, subject=sid, reference=PG, runs=runs)
+
+
+def test_the_summary_names_each_stop_error_with_its_run_count():
+    cells = {("j", PG): cell("j", PG, COMPLETED),
+             ("j", "yugabyte"): stopped("j", "yugabyte", [(0, ["Restart read required", "The catalog snapshot was invalidated"])] * 4
+                                         + [(0, ["Restart read required"])])}
+    row = build_page(report([PG, "yugabyte"]), [jny("j")], SUBJECTS, cells, review={})["synopsis"][0]
+    assert row["text"] == "Stopped at dbt run in 5 of 5 runs"
+    assert row["errors"] == ["Restart read required (5 of 5 runs)", "The catalog snapshot was invalidated (4 of 5 runs)"]
+
+
+def test_the_summary_counts_runs_with_crash_signals_and_defines_them():
+    cells = {("j", PG): cell("j", PG, COMPLETED),
+             ("j", "yugabyte"): stopped("j", "yugabyte", [(1, ["x"])] * 2 + [(0, ["x"])] * 3)}
+    page = build_page(report([PG, "yugabyte"]), [jny("j")], SUBJECTS, cells, review={})
+    assert page["synopsis"][0]["text"] == "Stopped at dbt run in 5 of 5 runs, crash signals in 2 of 5 runs"
+    assert page["crash_note"].startswith("Crash signals are lines in dbt's output that say")
+
+
+def test_no_crash_note_without_crash_signals():
+    cells = {("j", PG): cell("j", PG, COMPLETED), ("j", "yugabyte"): stopped("j", "yugabyte", [(0, ["x"])] * 5)}
+    assert build_page(report([PG, "yugabyte"]), [jny("j")], SUBJECTS, cells, review={})["crash_note"] == ""
+
+
+def test_the_summary_links_the_issue_review_maps_to_the_cell():
+    cells = {("j", PG): cell("j", PG, COMPLETED), ("j", "yugabyte"): stopped("j", "yugabyte", [(0, ["x"])] * 5)}
+    review = {"findings": [{"journey": "j", "subject": "yugabyte",
+                            "issue": "https://github.com/yugabyte/yugabyte-db/issues/27037"}]}
+    row = build_page(report([PG, "yugabyte"]), [jny("j")], SUBJECTS, cells, review=review)["synopsis"][0]
+    assert (row["issue"], row["issue_label"]) == ("https://github.com/yugabyte/yugabyte-db/issues/27037", "yugabyte-db#27037")
+
+
+def test_the_loader_reads_each_stopped_runs_error_from_its_log(tmp_path):
+    """Runs come from a real ledger line, as oracle page loads them."""
+    from journeys.page import attach_stop_errors
+    from journeys.run import read_ledger
+    (tmp_path / "logs").mkdir()
+    (tmp_path / "logs" / "y.0.log").write_text("  Database Error in model a (a.sql)\n  Restart read required\n")
+    rows = [
+        {"journey": "j", "subject": "y", "reference": PG, "step_outcomes": ["stopped"], "ending": "stopped at step 1",
+         "crash_count": 0, "evidence": {"0": {"log": "y.0.log"}}, "outputs": {}},
+        {"journey": "j", "subject": "y", "reference": PG, "step_outcomes": ["passed"], "ending": "completed",
+         "crash_count": 0, "evidence": {"0": {"log": "missing.log"}}, "outputs": {}},
+    ]
+    (tmp_path / "runs.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+    cell = read_ledger(str(tmp_path / "runs.jsonl"))
+    attach_stop_errors(str(tmp_path), {("j", "y"): cell})
+    assert cell.runs[0].evidence["errors"] == ["Restart read required"]
+    assert "errors" not in cell.runs[1].evidence
+
+
+def test_a_page_built_from_ledger_and_logs_serializes(tmp_path):
+    from journeys.page import attach_stop_errors
+    from journeys.run import read_ledger
+    (tmp_path / "logs").mkdir()
+    (tmp_path / "logs" / "y.0.log").write_text("  Database Error in model a (a.sql)\n  Restart read required\n")
+    row = {"journey": "j", "subject": "yugabyte", "reference": PG, "step_outcomes": ["stopped"],
+           "ending": "stopped at step 1", "crash_count": 0, "evidence": {"0": {"log": "y.0.log"}}, "outputs": {}}
+    (tmp_path / "runs.jsonl").write_text(json.dumps(row) + "\n")
+    cells = {("j", PG): cell("j", PG, COMPLETED), ("j", "yugabyte"): read_ledger(str(tmp_path / "runs.jsonl"))}
+    attach_stop_errors(str(tmp_path), cells)
+    page = build_page(report([PG, "yugabyte"]), [jny("j")], SUBJECTS, cells, review={})
+    json.dumps(page, sort_keys=True)  # oracle page writes it this way
+    assert page["synopsis"][0]["errors"] == ["Restart read required (1 of 1 runs)"]
