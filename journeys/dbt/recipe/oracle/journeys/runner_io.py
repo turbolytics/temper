@@ -31,6 +31,26 @@ def count_crashes(log_text: str) -> int:
     )
 
 
+def parse_package_lock(text: str) -> List[str]:
+    """The package versions dbt deps resolved, from package-lock.yml: one line each,
+    "owner/name version" or "git-url @ revision"."""
+    import yaml
+
+    try:
+        doc = yaml.safe_load(text) or {}
+    except yaml.YAMLError:
+        return []
+    out = []
+    for p in doc.get("packages") or []:
+        if p.get("package"):
+            out.append(f"{p['package']} {p.get('version', '')}".strip())
+        elif p.get("git"):
+            out.append(f"{p['git']} @ {p.get('revision', '')}".strip())
+        elif p.get("local"):
+            out.append(f"local {p['local']}")
+    return out
+
+
 def crash_signal_definition() -> str:
     """What the page calls a crash signal, generated from the markers counted above."""
     markers = ", ".join(f"“{m.pattern}”" for m in CRASH_MARKERS)
@@ -237,6 +257,7 @@ class LocalRunnerIO:
         self.reference = reference
         self.project_dir = project_dir
         self._src_project = project_dir  # never written to: each run copies it
+        self.server_version = None
         self.profiles_dir = profiles_dir
         self.log_dir = log_dir
         self.threads = threads
@@ -303,6 +324,23 @@ class LocalRunnerIO:
         self._fresh_project(self._db)
         self._start(subject, self._db)
         self._built = {}
+        if self.server_version is None:
+            self.server_version = self._version(subject)
+
+    def _version(self, subj):
+        """What the subject's server says it is; None if it cannot be asked."""
+        try:
+            loc = self._loc(subj, self._db)
+            if loc["kind"] == "duck":
+                con = self._duck(loc)
+                try:
+                    return "DuckDB " + con.execute("select version()").fetchone()[0]
+                finally:
+                    con.close()
+            with _conn(loc["cp"], loc["dbname"] if not loc["shared"] else loc["cp"]["maintdb"]) as c:
+                return c.execute("select version()").fetchone()[0]
+        except Exception:
+            return None
 
     def _record_built(self, into: dict, target_schema: str) -> None:
         import json
@@ -370,6 +408,11 @@ class LocalRunnerIO:
         crashes = count_crashes(out)
         if crashes:
             evidence["crash"] = True
+        if step.cmd[:2] == ["dbt", "deps"]:  # which package versions this run really installed
+            lock = os.path.join(self.project_dir, "package-lock.yml")
+            if os.path.exists(lock):
+                with open(lock) as fh:
+                    evidence["packages"] = parse_package_lock(fh.read())
         return StepExec(exit_code=code, crash_count=crashes, evidence=evidence)
 
     # -- reading tables ----------------------------------------------------

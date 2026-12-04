@@ -168,6 +168,24 @@ def attach_stop_errors(results: str, cells) -> None:
                     r.evidence["errors"] = stop_errors(fh.read())
 
 
+def _short_version(v: str) -> str:
+    """'Redshift 1.0.567997' from Redshift's long version(); 'PostgreSQL 17.12' from
+    PostgreSQL's; anything else up to its first ' on ' or ','."""
+    m = re.search(r"Redshift [0-9.]+", v)
+    if m:
+        return m.group(0)
+    return re.split(r" on |,", v, maxsplit=1)[0].strip()
+
+
+def _tested(report, cells, label_of) -> List[str]:
+    out = []
+    for sid in report.subjects:
+        v = next((c.server_version for (j, s), c in cells.items() if s == sid and getattr(c, "server_version", None)), None)
+        if v:
+            out.append(f"{label_of(sid)}: {_short_version(v)}")
+    return out
+
+
 def _keep(phrase: str) -> str:
     """Hold a phrase together (no-break spaces), so a narrow cell wraps only between phrases."""
     return phrase.replace(" ", "\u00a0")
@@ -435,6 +453,8 @@ def build_page(report, journeys, subjects: Dict, cells: Dict[Tuple[str, str], ob
         "notes": notes,
         "synopsis": synopsis,
         "synopsis_has_issues": any(r["issue"] for r in synopsis),
+        # The exact server version each column ran on, as its server reports it.
+        "tested": _tested(report, cells, label_of),
         # One generated line defining "crash signals", shown only when a cell has them.
         "crash_note": crash_signal_definition() if any(c.get("crash_counts") for c in matrix) else "",
         "missing": missing,

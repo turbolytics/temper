@@ -48,6 +48,9 @@ class CellResult:
     # How the reference build ended ("completed", "stopped at step 3: ...");
     # None when no reference build ran.
     reference_ending: Optional[str] = None
+    # What the subject's server says it is (SELECT version()), recorded with the
+    # cell so the report names the exact version tested. None when unknown.
+    server_version: Optional[str] = None
 
 
 def _flat_steps(journey):
@@ -125,13 +128,16 @@ def _one_run(journey, subject, reference, io) -> RunResult:
 
 def run_cell(journey, subject, reference, k: int, io,
              on_run: Optional[Callable[["CellResult"], None]] = None,
-             reference_ending: Optional[str] = None) -> CellResult:
+             reference_ending: Optional[str] = None,
+             server_version: Optional[str] = None) -> CellResult:
     """Run K times. ``on_run`` gets the cell after each run, so a ledger can be
     written as the cell goes and an interrupted cell keeps the runs it finished."""
     cell = CellResult(journey=journey.id, subject=subject.id, reference=reference.id,
-                      reference_ending=reference_ending)
+                      reference_ending=reference_ending, server_version=server_version)
     for _ in range(k):
         cell.runs.append(_one_run(journey, subject, reference, io))
+        if cell.server_version is None:  # the runner learns it during a run
+            cell.server_version = getattr(io, "server_version", None)
         if on_run:
             on_run(cell)
     return cell
@@ -165,6 +171,7 @@ def write_ledger(cell: CellResult, path: str, redact: Optional[List[str]] = None
             "subject": cell.subject,
             "reference": cell.reference,
             "reference_ending": cell.reference_ending,
+            "server_version": cell.server_version,
             "step_outcomes": run.step_outcomes,
             "ending": run.ending,
             "crash_count": run.crash_count,
@@ -182,7 +189,7 @@ def _evidence_key(k: str):
 
 def read_ledger(path: str) -> CellResult:
     runs = []
-    journey = subject = reference = reference_ending = None
+    journey = subject = reference = reference_ending = server_version = None
     with open(path) as fh:
         for line in fh:
             line = line.strip()
@@ -191,6 +198,7 @@ def read_ledger(path: str) -> CellResult:
             row = json.loads(line)
             journey, subject, reference = row["journey"], row["subject"], row["reference"]
             reference_ending = row.get("reference_ending")
+            server_version = row.get("server_version") or server_version
             runs.append(
                 RunResult(
                     step_outcomes=row["step_outcomes"],
@@ -201,4 +209,4 @@ def read_ledger(path: str) -> CellResult:
                 )
             )
     return CellResult(journey=journey, subject=subject, reference=reference, runs=runs,
-                      reference_ending=reference_ending)
+                      reference_ending=reference_ending, server_version=server_version)

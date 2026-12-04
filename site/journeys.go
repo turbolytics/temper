@@ -42,7 +42,9 @@ type journeysPage struct {
 	SynopsisHasIssues bool `json:"synopsis_has_issues"`
 	// CrashNote defines "crash signals"; the pipeline writes it only when a cell has them.
 	CrashNote string `json:"crash_note"`
-	Summary   struct {
+	// Tested names each column's server version, as the server reported it.
+	Tested  []string `json:"tested"`
+	Summary struct {
 		// Lines are the summary sentences, in the report's subject order.
 		Lines []string `json:"lines"`
 	} `json:"summary"`

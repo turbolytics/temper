@@ -326,3 +326,19 @@ def test_stop_errors_reads_dbt_v2_errors_too():
         "Invalid model definition `jaffle_shop.materialized`: Unrecognized key `jaffle_shop.materialized`",
         'Deprecated test arguments: ["values"] at top-level detected',
     ]
+
+
+def test_the_lock_file_records_which_package_versions_dbt_deps_resolved():
+    from journeys.runner_io import parse_package_lock
+    lock = """packages:
+  - package: dbt-labs/dbt_utils
+    version: 1.3.3
+  - git: https://github.com/dbt-labs/dbt-audit-helper.git
+    revision: 6c2bb2b8b8e3a3c6c9d0f1e2a3b4c5d6e7f8a9b0
+sha1_hash: abc
+"""
+    assert parse_package_lock(lock) == [
+        "dbt-labs/dbt_utils 1.3.3",
+        "https://github.com/dbt-labs/dbt-audit-helper.git @ 6c2bb2b8b8e3a3c6c9d0f1e2a3b4c5d6e7f8a9b0",
+    ]
+    assert parse_package_lock("") == []

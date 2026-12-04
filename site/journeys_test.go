@@ -293,6 +293,17 @@ func TestJourneysWalkthroughNamesTheColumnsALimitedStepRunsOn(t *testing.T) {
 	}
 }
 
+func TestJourneysNameTheVersionsTested(t *testing.T) {
+	temper.Covers(t, "site.journeys_published")
+	dir := mutatedJourneys(t, func(v map[string]any) {
+		v["tested"] = []any{"Redshift · dbt v1 (1.12.8): Redshift 1.0.567997"}
+	})
+	body := reportBody(t, read(t, filepath.Join(buildJourneys(t, dir), journeysReportPage)))
+	if !strings.Contains(body, `<p class="note tested">Tested on: Redshift · dbt v1 (1.12.8): Redshift 1.0.567997</p>`) {
+		t.Error("the report does not name the server versions tested")
+	}
+}
+
 func TestJourneysSiteComputesNothing(t *testing.T) {
 	temper.Covers(t, "site.journeys_published")
 	dir := mutatedJourneys(t, func(v map[string]any) { v["page_version"] = "journeys-2" })

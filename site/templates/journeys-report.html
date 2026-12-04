@@ -5,6 +5,7 @@
 <h1>{{.Title}}</h1>
 <p class="lead">{{.Lead}}</p>
 <p class="note">Method version {{.Method}} · Report {{.ReportID}}</p>
+{{if .Tested}}<p class="note tested">Tested on: {{range $i, $t := .Tested}}{{if $i}} · {{end}}{{$t}}{{end}}</p>{{end}}
 
 <section class="panel" id="matrix">
 <h2>The matrix</h2>

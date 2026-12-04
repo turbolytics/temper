@@ -95,7 +95,7 @@ def main(argv, io=None) -> int:
 
     try:
         run_cell(journey, subject, reference, args.k, io, reference_ending=reference_ending,
-                 on_run=lambda cell: write_ledger(cell, ledger, redact=redact))
+                 on_run=lambda cell: write_ledger(cell, ledger, redact=redact))  # server_version comes from io
     finally:
         if hasattr(io, "teardown"):
             io.teardown()  # even when the cell fails: a shared answer key keeps no ref_ schema

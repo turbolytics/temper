@@ -644,3 +644,12 @@ def test_a_report_can_name_what_its_columns_are():
 def test_columns_are_databases_unless_the_report_says_otherwise():
     page = build_page(report([PG]), [jny("j")], SUBJECTS, {("j", PG): cell("j", PG, COMPLETED)}, review={})
     assert page["lead"].startswith("1 journey on 1 database,")
+
+
+def test_the_page_names_each_database_version_tested():
+    a = cell("j", PG, COMPLETED)
+    a.server_version = "PostgreSQL 17.12"
+    b = cell("j", "yugabyte", COMPLETED)
+    b.server_version = "PostgreSQL 15.12-YB-2026.1.3.1"
+    page = build_page(report([PG, "yugabyte"]), [jny("j")], SUBJECTS, {("j", PG): a, ("j", "yugabyte"): b}, review={})
+    assert page["tested"] == ["Local PostgreSQL: PostgreSQL 17.12", "YugabyteDB: PostgreSQL 15.12-YB-2026.1.3.1"]
