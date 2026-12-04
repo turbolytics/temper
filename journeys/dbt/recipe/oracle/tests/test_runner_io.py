@@ -20,6 +20,24 @@ def test_clean_log_has_no_crashes():
     assert count_crashes("Completed successfully\n") == 0
 
 
+def test_built_relations_reads_dbt_run_results():
+    from journeys.runner_io import built_relations
+
+    run_results = {"results": [
+        {"unique_id": "model.jaffle_shop.customers", "status": "success",
+         "relation_name": '"j_1"."public"."customers"'},
+        {"unique_id": "seed.jaffle_shop.raw_orders", "status": "success",
+         "relation_name": '"j_1"."public"."raw_orders"'},
+        {"unique_id": "snapshot.jaffle_shop.orders_snapshot", "status": "success",
+         "relation_name": '"j_1"."snapshots"."orders_snapshot"'},
+        {"unique_id": "model.jaffle_shop.broken", "status": "error",
+         "relation_name": '"j_1"."public"."broken"'},
+        {"unique_id": "test.jaffle_shop.unique_customers", "status": "pass", "relation_name": None},
+    ]}
+    # Keyed by schema.table, without the per-run database name.
+    assert built_relations(run_results) == {"public.customers", "public.raw_orders", "snapshots.orders_snapshot"}
+
+
 def test_dbt_cmd_targets_the_project_profile():
     # a journey step's cmd is passed through, with the profiles dir pinned
     cmd = dbt_cmd(["dbt", "run"], profiles_dir="/p", project_dir="/j")

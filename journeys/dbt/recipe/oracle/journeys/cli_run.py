@@ -61,8 +61,10 @@ def main(argv, io=None) -> int:
     if io is None:
         io = _default_io(args.out, journey, subject, reference)
 
-    # A non-reference subject needs the answer key built on the reference first.
-    if subject.id != reference.id and hasattr(io, "build_reference"):
+    # Build the journey once on the reference first. Every run's outputs are
+    # compared with it; on the reference itself that comparison is the negative
+    # control (a model that differs between two reference builds is not comparable).
+    if hasattr(io, "build_reference"):
         io.build_reference(journey)
 
     cell = run_cell(journey, subject, reference, args.k, io)

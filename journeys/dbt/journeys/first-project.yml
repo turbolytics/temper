@@ -28,7 +28,6 @@ phases:
         quote: "$ dbt run"
         source: https://github.com/dbt-labs/jaffle-shop-classic#running-this-project
         read: 2026-12-03
-        answer_key: [customers, orders]
   - id: test
     steps:
       - cmd: [dbt, test]

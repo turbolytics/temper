@@ -49,6 +49,34 @@ class FakeIO:
     def reference_table(self, ref, jrny, name):
         return self._reference[name]
 
+    outputs = None  # set by a test to {model: {"equal": ..., "difference": ...}}
+
+    def compare_outputs(self, subj):
+        return self.outputs or {}
+
+
+def test_outputs_compared_for_a_completed_run():
+    io = FakeIO([StepExec(exit_code=0)])
+    io.outputs = {"public.customers": {"equal": True, "difference": None}}
+    cell = run_cell(journey([step(["dbt", "run"])]), subject(), REF, k=2, io=io)
+    assert [r.outputs for r in cell.runs] == [{"public.customers": {"equal": True, "difference": None}}] * 2
+
+
+def test_no_outputs_for_a_stopped_run():
+    io = FakeIO([StepExec(exit_code=1)])
+    io.outputs = {"public.customers": {"equal": True, "difference": None}}
+    cell = run_cell(journey([step(["dbt", "run"])]), subject(), REF, k=1, io=io)
+    assert cell.runs[0].outputs == {}
+
+
+def test_outputs_roundtrip_the_ledger(tmp_path):
+    io = FakeIO([StepExec(exit_code=0)])
+    io.outputs = {"public.orders": {"equal": False, "difference": "row 7 differs"}}
+    cell = run_cell(journey([step(["dbt", "run"])]), subject(), REF, k=1, io=io)
+    path = os.path.join(tmp_path, "runs.jsonl")
+    write_ledger(cell, path)
+    assert read_ledger(path).runs[0].outputs == {"public.orders": {"equal": False, "difference": "row 7 differs"}}
+
 
 def test_runs_k_times_fresh_state():
     io = FakeIO([StepExec(exit_code=0)])

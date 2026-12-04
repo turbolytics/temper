@@ -29,6 +29,10 @@ class RunResult:
     ending: str
     crash_count: int = 0
     evidence: Dict[int, dict] = field(default_factory=dict)
+    # Every model dbt built, compared with the reference build:
+    # {"schema.table": {"equal": bool, "difference": str | None, "rule": str | None}}.
+    # Recorded only for a run that completed.
+    outputs: Dict[str, dict] = field(default_factory=dict)
 
 
 @dataclass
@@ -73,8 +77,12 @@ def _one_run(journey, subject, reference, io) -> RunResult:
         if outcome == STOPPED:
             stopped = True
     jr = journey_outcome(outcomes)
+    outputs = {}
+    if jr.ending.startswith("completed") and hasattr(io, "compare_outputs"):
+        outputs = io.compare_outputs(subject)
     return RunResult(
-        step_outcomes=jr.steps, ending=jr.ending, crash_count=crash_count, evidence=evidence
+        step_outcomes=jr.steps, ending=jr.ending, crash_count=crash_count, evidence=evidence,
+        outputs=outputs,
     )
 
 
@@ -111,6 +119,7 @@ def write_ledger(cell: CellResult, path: str, redact: Optional[List[str]] = None
             "ending": run.ending,
             "crash_count": run.crash_count,
             "evidence": run.evidence,
+            "outputs": run.outputs,
         }
         lines.append(json.dumps(_redact(row, redact or [])))
     with open(path, "w") as fh:
@@ -133,6 +142,7 @@ def read_ledger(path: str) -> CellResult:
                     ending=row["ending"],
                     crash_count=row["crash_count"],
                     evidence={int(k): v for k, v in row.get("evidence", {}).items()},
+                    outputs=row.get("outputs", {}),
                 )
             )
     return CellResult(journey=journey, subject=subject, reference=reference, runs=runs)

@@ -57,10 +57,30 @@ def _cp(subj):
     }
 
 
+_OID_TYPES = {
+    16: "boolean", 20: "bigint", 21: "smallint", 23: "int", 25: "text", 700: "real",
+    701: "double precision", 1043: "text", 1082: "date", 1114: "timestamp",
+    1184: "timestamptz", 1700: "numeric",
+}
+
+
 def _oid_type(oid) -> str:
-    return {1700: "numeric", 1114: "timestamp", 1184: "timestamptz", 23: "int", 20: "bigint"}.get(
-        oid, "text"
-    )
+    return _OID_TYPES.get(oid, f"oid:{oid}")
+
+
+_BUILT_KINDS = ("model.", "seed.", "snapshot.")
+
+
+def built_relations(run_results: dict) -> set:
+    """schema.table for every model, seed and snapshot one dbt command built."""
+    out = set()
+    for r in run_results.get("results", []):
+        if not r.get("unique_id", "").startswith(_BUILT_KINDS) or r.get("status") != "success":
+            continue
+        parts = [p.strip('"') for p in (r.get("relation_name") or "").split(".")]
+        if len(parts) >= 2:
+            out.add(".".join(parts[-2:]))
+    return out
 
 
 class LocalRunnerIO:
@@ -79,6 +99,8 @@ class LocalRunnerIO:
         self.threads = threads
         self._db = None
         self._ref_db = None
+        self._built = set()      # schema.table the current run built
+        self._ref_built = set()  # schema.table the reference build built
 
     def _profile_name(self) -> str:
         # dbt resolves the profile named in the project's dbt_project.yml.
@@ -111,6 +133,17 @@ class LocalRunnerIO:
         with _conn(cp["host"], cp["maintdb"], cp["port"], cp["user"], cp["password"]) as c:
             c.execute(f'CREATE DATABASE "{self._db}"')
         self._write_profile(cp, self._db)
+        self._built = set()
+
+    def _record_built(self, into: set) -> None:
+        import json
+
+        path = os.path.join(self.project_dir, "target", "run_results.json")
+        try:
+            with open(path) as fh:
+                into |= built_relations(json.load(fh))
+        except (OSError, ValueError):
+            pass
 
     def build_reference(self, journey) -> None:
         """Run the journey once on the reference and keep its database.
@@ -125,16 +158,26 @@ class LocalRunnerIO:
             c.execute(f'CREATE DATABASE "{self._ref_db}"')
         self._db = self._ref_db
         self._write_profile(cp, self._ref_db)
+        self._ref_built = set()
         steps = [st for ph in journey.phases for st in ph.steps]
         for i, st in enumerate(steps):
-            if self.exec_step(self.reference, st, f"ref{i}").exit_code != 0:
+            ok = self.exec_step(self.reference, st, f"ref{i}").exit_code == 0
+            self._record_built(self._ref_built)
+            if not ok:
                 break
 
     def exec_step(self, subject, step, index):
         from journeys.run import StepExec
 
         cmd = dbt_cmd(step.cmd, self.profiles_dir, self.project_dir)
+        # Not every command writes run_results.json (debug, deps); never read a stale one.
+        try:
+            os.remove(os.path.join(self.project_dir, "target", "run_results.json"))
+        except OSError:
+            pass
         proc = subprocess.run(cmd, capture_output=True, text=True)
+        if self._db != self._ref_db:
+            self._record_built(self._built)
         out = (proc.stdout or "") + (proc.stderr or "")
         os.makedirs(self.log_dir, exist_ok=True)
         log = os.path.join(self.log_dir, f"{subject.id}.{self._db}.{index}.log")
@@ -148,8 +191,9 @@ class LocalRunnerIO:
 
     def _table(self, subj, dbname, name) -> Table:
         cp = _cp(subj)
+        rel = ".".join(f'"{p}"' for p in name.split("."))  # "schema"."table" or "table"
         with _conn(cp["host"], dbname, cp["port"], cp["user"], cp["password"]) as c, c.cursor() as cur:
-            cur.execute(f'SELECT * FROM "{name}"')
+            cur.execute(f"SELECT * FROM {rel}")
             columns = [d.name for d in cur.description]
             types = {d.name: _oid_type(d.type_code) for d in cur.description}
             rows = [{col: str(v) for col, v in zip(columns, r)} for r in cur.fetchall()]
@@ -159,6 +203,25 @@ class LocalRunnerIO:
         return self._table(subject, self._db, name)
 
     def reference_table(self, reference, journey, name: str) -> Table:
-        # When the subject is the reference, the answer key is the db just built.
-        same = _cp(reference)["host"] == _cp(self.subject)["host"]
-        return self._table(reference, self._db if same else self._ref_db, name)
+        return self._table(reference, self._ref_db, name)
+
+    def compare_outputs(self, subject) -> dict:
+        """Compare every table this run built with the reference build's, under the declared rules."""
+        from journeys import normalize
+        from journeys.compare import compare_tables
+
+        out = {}
+        for rel in sorted(self._built | self._ref_built):
+            if rel not in self._built:
+                out[rel] = {"equal": False, "difference": "not built on this database", "rule": None}
+                continue
+            if rel not in self._ref_built:
+                out[rel] = {"equal": False, "difference": "not built on the reference", "rule": None}
+                continue
+            try:
+                c = compare_tables(self._table(subject, self._db, rel),
+                                   self._table(self.reference, self._ref_db, rel), normalize.RULE_NAMES)
+                out[rel] = {"equal": c.equal, "difference": c.difference, "rule": c.rule_applied}
+            except Exception as e:  # a table we cannot read is not equal
+                out[rel] = {"equal": False, "difference": f"could not read: {str(e).splitlines()[0][:200]}", "rule": None}
+        return out

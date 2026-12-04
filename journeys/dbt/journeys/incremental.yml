@@ -29,7 +29,6 @@ phases:
         quote: "dbt run"
         source: https://docs.getdbt.com/docs/build/incremental-models#understand-the-is_incremental-macro
         read: 2026-12-04
-        answer_key: [orders_incremental]
   - id: incremental
     steps:
       - cmd: [dbt, run, --select, orders_incremental]
@@ -37,4 +36,3 @@ phases:
         quote: "dbt run"
         source: https://docs.getdbt.com/docs/build/incremental-models#how-incremental-models-work-in-dbt
         read: 2026-12-04
-        answer_key: [orders_incremental]

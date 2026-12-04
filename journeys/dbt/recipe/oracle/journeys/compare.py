@@ -9,17 +9,8 @@ from typing import Dict, List, Optional
 
 from journeys import normalize
 
-_NUMERIC_TYPES = {
-    "numeric",
-    "decimal",
-    "float",
-    "double precision",
-    "real",
-    "int",
-    "integer",
-    "bigint",
-    "smallint",
-}
+_NUMERIC_TYPES = {"numeric", "decimal", "int", "integer", "bigint", "smallint"}
+_FLOAT_TYPES = {"float", "double precision", "real", "float4", "float8"}
 
 
 @dataclass
@@ -41,8 +32,13 @@ def _canon_type(t: str, rules) -> str:
 
 
 def _canon_cell(col: str, value, types: Dict[str, str], rules) -> str:
-    if "numeric_scale" in rules and (types.get(col, "") or "").strip().lower() in _NUMERIC_TYPES:
+    t = (types.get(col, "") or "").strip().lower()
+    if "float_precision" in rules and t in _FLOAT_TYPES:
+        return normalize.canon_float(value)
+    if "numeric_scale" in rules and t in _NUMERIC_TYPES:
         return normalize.canon_numeric(value)
+    if "type_alias" in rules and normalize.canon_type(t) == normalize.canon_type("timestamp"):
+        return normalize.canon_timestamp(value)
     return str(value)
 
 

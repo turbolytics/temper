@@ -44,7 +44,6 @@ phases:
         quote: "$ dbt run"
         source: https://docs.elementary-data.com/quickstart
         read: 2026-12-04
-        answer_key: [customers, orders]
   - id: test
     steps:
       - cmd: [dbt, test]

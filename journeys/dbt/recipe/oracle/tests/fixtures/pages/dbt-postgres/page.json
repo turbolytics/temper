@@ -24,7 +24,7 @@
       "issue": "https://github.com/duckdb/pg_duckdb/issues/1098",
       "journey": "observability",
       "journey_name": "Observability package",
-      "label": "wrong result 5/5",
+      "label": "completed \u00b7 1 of 4 models differ",
       "stopped_at": null,
       "subject": "pg_duckdb",
       "subject_label": "pg_duckdb"
@@ -35,6 +35,7 @@
       "id": "first-project",
       "invalid": false,
       "name": "A first dbt project",
+      "outputs": "Outputs compared with Local PostgreSQL: 4 models.",
       "phases": [
         {
           "id": "connect",
@@ -152,6 +153,7 @@
       "id": "observability",
       "invalid": false,
       "name": "Observability package",
+      "outputs": "Outputs compared with Local PostgreSQL: 4 models.",
       "phases": [
         {
           "id": "connect",
@@ -271,16 +273,42 @@
     {
       "aggregate": "passed",
       "crash_counts": [],
+      "detail": "",
+      "differences": {},
       "distribution": {
         "passed": 5
       },
       "journey": "first-project",
-      "label": "completed",
+      "label": "control \u00b7 4 models",
+      "models_compared": 4,
+      "models_differ": [],
       "runs": [
         {
           "crash_count": 0,
           "ending": "completed",
           "evidence": {},
+          "outputs": {
+            "public.customers": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.orders": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.raw_customers": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.raw_orders": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            }
+          },
           "step_outcomes": [
             "passed",
             "passed",
@@ -292,6 +320,28 @@
           "crash_count": 0,
           "ending": "completed",
           "evidence": {},
+          "outputs": {
+            "public.customers": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.orders": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.raw_customers": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.raw_orders": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            }
+          },
           "step_outcomes": [
             "passed",
             "passed",
@@ -303,6 +353,28 @@
           "crash_count": 0,
           "ending": "completed",
           "evidence": {},
+          "outputs": {
+            "public.customers": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.orders": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.raw_customers": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.raw_orders": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            }
+          },
           "step_outcomes": [
             "passed",
             "passed",
@@ -314,6 +386,28 @@
           "crash_count": 0,
           "ending": "completed",
           "evidence": {},
+          "outputs": {
+            "public.customers": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.orders": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.raw_customers": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.raw_orders": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            }
+          },
           "step_outcomes": [
             "passed",
             "passed",
@@ -325,6 +419,28 @@
           "crash_count": 0,
           "ending": "completed",
           "evidence": {},
+          "outputs": {
+            "public.customers": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.orders": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.raw_customers": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.raw_orders": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            }
+          },
           "step_outcomes": [
             "passed",
             "passed",
@@ -340,16 +456,42 @@
     {
       "aggregate": "passed",
       "crash_counts": [],
+      "detail": "",
+      "differences": {},
       "distribution": {
         "passed": 5
       },
       "journey": "first-project",
-      "label": "completed",
+      "label": "completed \u00b7 same output",
+      "models_compared": 4,
+      "models_differ": [],
       "runs": [
         {
           "crash_count": 0,
           "ending": "completed",
           "evidence": {},
+          "outputs": {
+            "public.customers": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.orders": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.raw_customers": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.raw_orders": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            }
+          },
           "step_outcomes": [
             "passed",
             "passed",
@@ -361,6 +503,28 @@
           "crash_count": 0,
           "ending": "completed",
           "evidence": {},
+          "outputs": {
+            "public.customers": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.orders": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.raw_customers": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.raw_orders": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            }
+          },
           "step_outcomes": [
             "passed",
             "passed",
@@ -372,6 +536,28 @@
           "crash_count": 0,
           "ending": "completed",
           "evidence": {},
+          "outputs": {
+            "public.customers": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.orders": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.raw_customers": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.raw_orders": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            }
+          },
           "step_outcomes": [
             "passed",
             "passed",
@@ -383,6 +569,28 @@
           "crash_count": 0,
           "ending": "completed",
           "evidence": {},
+          "outputs": {
+            "public.customers": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.orders": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.raw_customers": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.raw_orders": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            }
+          },
           "step_outcomes": [
             "passed",
             "passed",
@@ -394,6 +602,28 @@
           "crash_count": 0,
           "ending": "completed",
           "evidence": {},
+          "outputs": {
+            "public.customers": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.orders": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.raw_customers": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.raw_orders": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            }
+          },
           "step_outcomes": [
             "passed",
             "passed",
@@ -409,16 +639,42 @@
     {
       "aggregate": "passed",
       "crash_counts": [],
+      "detail": "",
+      "differences": {},
       "distribution": {
         "passed": 5
       },
       "journey": "first-project",
-      "label": "completed",
+      "label": "completed \u00b7 same output",
+      "models_compared": 4,
+      "models_differ": [],
       "runs": [
         {
           "crash_count": 0,
           "ending": "completed",
           "evidence": {},
+          "outputs": {
+            "public.customers": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.orders": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.raw_customers": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.raw_orders": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            }
+          },
           "step_outcomes": [
             "passed",
             "passed",
@@ -430,6 +686,28 @@
           "crash_count": 0,
           "ending": "completed",
           "evidence": {},
+          "outputs": {
+            "public.customers": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.orders": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.raw_customers": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.raw_orders": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            }
+          },
           "step_outcomes": [
             "passed",
             "passed",
@@ -441,6 +719,28 @@
           "crash_count": 0,
           "ending": "completed",
           "evidence": {},
+          "outputs": {
+            "public.customers": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.orders": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.raw_customers": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.raw_orders": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            }
+          },
           "step_outcomes": [
             "passed",
             "passed",
@@ -452,6 +752,28 @@
           "crash_count": 0,
           "ending": "completed",
           "evidence": {},
+          "outputs": {
+            "public.customers": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.orders": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.raw_customers": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.raw_orders": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            }
+          },
           "step_outcomes": [
             "passed",
             "passed",
@@ -463,6 +785,28 @@
           "crash_count": 0,
           "ending": "completed",
           "evidence": {},
+          "outputs": {
+            "public.customers": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.orders": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.raw_customers": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.raw_orders": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            }
+          },
           "step_outcomes": [
             "passed",
             "passed",
@@ -478,16 +822,42 @@
     {
       "aggregate": "passed",
       "crash_counts": [],
+      "detail": "",
+      "differences": {},
       "distribution": {
         "passed": 5
       },
       "journey": "first-project",
-      "label": "completed",
+      "label": "completed \u00b7 same output",
+      "models_compared": 4,
+      "models_differ": [],
       "runs": [
         {
           "crash_count": 0,
           "ending": "completed",
           "evidence": {},
+          "outputs": {
+            "public.customers": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.orders": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.raw_customers": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.raw_orders": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            }
+          },
           "step_outcomes": [
             "passed",
             "passed",
@@ -499,6 +869,28 @@
           "crash_count": 0,
           "ending": "completed",
           "evidence": {},
+          "outputs": {
+            "public.customers": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.orders": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.raw_customers": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.raw_orders": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            }
+          },
           "step_outcomes": [
             "passed",
             "passed",
@@ -510,6 +902,28 @@
           "crash_count": 0,
           "ending": "completed",
           "evidence": {},
+          "outputs": {
+            "public.customers": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.orders": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.raw_customers": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.raw_orders": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            }
+          },
           "step_outcomes": [
             "passed",
             "passed",
@@ -521,6 +935,28 @@
           "crash_count": 0,
           "ending": "completed",
           "evidence": {},
+          "outputs": {
+            "public.customers": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.orders": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.raw_customers": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.raw_orders": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            }
+          },
           "step_outcomes": [
             "passed",
             "passed",
@@ -532,6 +968,28 @@
           "crash_count": 0,
           "ending": "completed",
           "evidence": {},
+          "outputs": {
+            "public.customers": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.orders": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.raw_customers": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.raw_orders": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            }
+          },
           "step_outcomes": [
             "passed",
             "passed",
@@ -547,16 +1005,42 @@
     {
       "aggregate": "passed",
       "crash_counts": [],
+      "detail": "",
+      "differences": {},
       "distribution": {
         "passed": 5
       },
       "journey": "observability",
-      "label": "completed",
+      "label": "control \u00b7 4 models",
+      "models_compared": 4,
+      "models_differ": [],
       "runs": [
         {
           "crash_count": 0,
           "ending": "completed",
           "evidence": {},
+          "outputs": {
+            "public.customers": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.orders": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.raw_customers": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.raw_orders": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            }
+          },
           "step_outcomes": [
             "passed",
             "passed",
@@ -568,6 +1052,28 @@
           "crash_count": 0,
           "ending": "completed",
           "evidence": {},
+          "outputs": {
+            "public.customers": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.orders": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.raw_customers": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.raw_orders": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            }
+          },
           "step_outcomes": [
             "passed",
             "passed",
@@ -579,6 +1085,28 @@
           "crash_count": 0,
           "ending": "completed",
           "evidence": {},
+          "outputs": {
+            "public.customers": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.orders": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.raw_customers": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.raw_orders": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            }
+          },
           "step_outcomes": [
             "passed",
             "passed",
@@ -590,6 +1118,28 @@
           "crash_count": 0,
           "ending": "completed",
           "evidence": {},
+          "outputs": {
+            "public.customers": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.orders": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.raw_customers": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.raw_orders": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            }
+          },
           "step_outcomes": [
             "passed",
             "passed",
@@ -601,6 +1151,28 @@
           "crash_count": 0,
           "ending": "completed",
           "evidence": {},
+          "outputs": {
+            "public.customers": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.orders": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.raw_customers": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.raw_orders": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            }
+          },
           "step_outcomes": [
             "passed",
             "passed",
@@ -616,64 +1188,182 @@
     {
       "aggregate": "wrong result",
       "crash_counts": [],
+      "detail": "public.orders: row {'order_id': '7', 'amount': '61.00000000000001'} has no match in the answer key",
+      "differences": {
+        "public.orders": "row {'order_id': '7', 'amount': '61.00000000000001'} has no match in the answer key"
+      },
       "distribution": {
         "wrong result": 5
       },
       "journey": "observability",
-      "label": "wrong result 5/5",
+      "label": "completed \u00b7 1 of 4 models differ",
+      "models_compared": 4,
+      "models_differ": [
+        "public.orders"
+      ],
       "runs": [
         {
           "crash_count": 0,
-          "ending": "completed with wrong results",
+          "ending": "completed",
           "evidence": {},
+          "outputs": {
+            "public.customers": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.orders": {
+              "difference": "row {'order_id': '7', 'amount': '61.00000000000001'} has no match in the answer key",
+              "equal": false,
+              "rule": null
+            },
+            "public.raw_customers": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.raw_orders": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            }
+          },
           "step_outcomes": [
             "passed",
             "passed",
-            "wrong result",
+            "passed",
             "passed"
           ]
         },
         {
           "crash_count": 0,
-          "ending": "completed with wrong results",
+          "ending": "completed",
           "evidence": {},
+          "outputs": {
+            "public.customers": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.orders": {
+              "difference": "row {'order_id': '7', 'amount': '61.00000000000001'} has no match in the answer key",
+              "equal": false,
+              "rule": null
+            },
+            "public.raw_customers": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.raw_orders": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            }
+          },
           "step_outcomes": [
             "passed",
             "passed",
-            "wrong result",
+            "passed",
             "passed"
           ]
         },
         {
           "crash_count": 0,
-          "ending": "completed with wrong results",
+          "ending": "completed",
           "evidence": {},
+          "outputs": {
+            "public.customers": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.orders": {
+              "difference": "row {'order_id': '7', 'amount': '61.00000000000001'} has no match in the answer key",
+              "equal": false,
+              "rule": null
+            },
+            "public.raw_customers": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.raw_orders": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            }
+          },
           "step_outcomes": [
             "passed",
             "passed",
-            "wrong result",
+            "passed",
             "passed"
           ]
         },
         {
           "crash_count": 0,
-          "ending": "completed with wrong results",
+          "ending": "completed",
           "evidence": {},
+          "outputs": {
+            "public.customers": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.orders": {
+              "difference": "row {'order_id': '7', 'amount': '61.00000000000001'} has no match in the answer key",
+              "equal": false,
+              "rule": null
+            },
+            "public.raw_customers": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.raw_orders": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            }
+          },
           "step_outcomes": [
             "passed",
             "passed",
-            "wrong result",
+            "passed",
             "passed"
           ]
         },
         {
           "crash_count": 0,
-          "ending": "completed with wrong results",
+          "ending": "completed",
           "evidence": {},
+          "outputs": {
+            "public.customers": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.orders": {
+              "difference": "row {'order_id': '7', 'amount': '61.00000000000001'} has no match in the answer key",
+              "equal": false,
+              "rule": null
+            },
+            "public.raw_customers": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.raw_orders": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            }
+          },
           "step_outcomes": [
             "passed",
             "passed",
-            "wrong result",
+            "passed",
             "passed"
           ]
         }
@@ -685,16 +1375,42 @@
     {
       "aggregate": "passed",
       "crash_counts": [],
+      "detail": "",
+      "differences": {},
       "distribution": {
         "passed": 5
       },
       "journey": "observability",
-      "label": "completed",
+      "label": "completed \u00b7 same output",
+      "models_compared": 4,
+      "models_differ": [],
       "runs": [
         {
           "crash_count": 0,
           "ending": "completed",
           "evidence": {},
+          "outputs": {
+            "public.customers": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.orders": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.raw_customers": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.raw_orders": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            }
+          },
           "step_outcomes": [
             "passed",
             "passed",
@@ -706,6 +1422,28 @@
           "crash_count": 0,
           "ending": "completed",
           "evidence": {},
+          "outputs": {
+            "public.customers": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.orders": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.raw_customers": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.raw_orders": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            }
+          },
           "step_outcomes": [
             "passed",
             "passed",
@@ -717,6 +1455,28 @@
           "crash_count": 0,
           "ending": "completed",
           "evidence": {},
+          "outputs": {
+            "public.customers": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.orders": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.raw_customers": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.raw_orders": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            }
+          },
           "step_outcomes": [
             "passed",
             "passed",
@@ -728,6 +1488,28 @@
           "crash_count": 0,
           "ending": "completed",
           "evidence": {},
+          "outputs": {
+            "public.customers": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.orders": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.raw_customers": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.raw_orders": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            }
+          },
           "step_outcomes": [
             "passed",
             "passed",
@@ -739,6 +1521,28 @@
           "crash_count": 0,
           "ending": "completed",
           "evidence": {},
+          "outputs": {
+            "public.customers": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.orders": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.raw_customers": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.raw_orders": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            }
+          },
           "step_outcomes": [
             "passed",
             "passed",
@@ -759,17 +1563,22 @@
         10,
         10
       ],
+      "detail": "",
+      "differences": {},
       "distribution": {
         "passed": 1,
         "stopped": 4
       },
       "journey": "observability",
       "label": "stopped 4/5",
+      "models_compared": 4,
+      "models_differ": [],
       "runs": [
         {
           "crash_count": 10,
           "ending": "stopped at step 3",
           "evidence": {},
+          "outputs": {},
           "step_outcomes": [
             "passed",
             "passed",
@@ -781,6 +1590,7 @@
           "crash_count": 10,
           "ending": "stopped at step 3",
           "evidence": {},
+          "outputs": {},
           "step_outcomes": [
             "passed",
             "passed",
@@ -792,6 +1602,7 @@
           "crash_count": 10,
           "ending": "stopped at step 3",
           "evidence": {},
+          "outputs": {},
           "step_outcomes": [
             "passed",
             "passed",
@@ -803,6 +1614,7 @@
           "crash_count": 10,
           "ending": "stopped at step 3",
           "evidence": {},
+          "outputs": {},
           "step_outcomes": [
             "passed",
             "passed",
@@ -814,6 +1626,28 @@
           "crash_count": 0,
           "ending": "completed",
           "evidence": {},
+          "outputs": {
+            "public.customers": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.orders": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.raw_customers": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            },
+            "public.raw_orders": {
+              "difference": null,
+              "equal": true,
+              "rule": null
+            }
+          },
           "step_outcomes": [
             "passed",
             "passed",
@@ -836,16 +1670,42 @@
         {
           "aggregate": "passed",
           "crash_counts": [],
+          "detail": "",
+          "differences": {},
           "distribution": {
             "passed": 5
           },
           "journey": "first-project",
-          "label": "completed",
+          "label": "control \u00b7 4 models",
+          "models_compared": 4,
+          "models_differ": [],
           "runs": [
             {
               "crash_count": 0,
               "ending": "completed",
               "evidence": {},
+              "outputs": {
+                "public.customers": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.orders": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.raw_customers": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.raw_orders": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                }
+              },
               "step_outcomes": [
                 "passed",
                 "passed",
@@ -857,6 +1717,28 @@
               "crash_count": 0,
               "ending": "completed",
               "evidence": {},
+              "outputs": {
+                "public.customers": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.orders": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.raw_customers": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.raw_orders": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                }
+              },
               "step_outcomes": [
                 "passed",
                 "passed",
@@ -868,6 +1750,28 @@
               "crash_count": 0,
               "ending": "completed",
               "evidence": {},
+              "outputs": {
+                "public.customers": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.orders": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.raw_customers": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.raw_orders": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                }
+              },
               "step_outcomes": [
                 "passed",
                 "passed",
@@ -879,6 +1783,28 @@
               "crash_count": 0,
               "ending": "completed",
               "evidence": {},
+              "outputs": {
+                "public.customers": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.orders": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.raw_customers": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.raw_orders": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                }
+              },
               "step_outcomes": [
                 "passed",
                 "passed",
@@ -890,6 +1816,28 @@
               "crash_count": 0,
               "ending": "completed",
               "evidence": {},
+              "outputs": {
+                "public.customers": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.orders": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.raw_customers": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.raw_orders": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                }
+              },
               "step_outcomes": [
                 "passed",
                 "passed",
@@ -905,16 +1853,42 @@
         {
           "aggregate": "passed",
           "crash_counts": [],
+          "detail": "",
+          "differences": {},
           "distribution": {
             "passed": 5
           },
           "journey": "first-project",
-          "label": "completed",
+          "label": "completed \u00b7 same output",
+          "models_compared": 4,
+          "models_differ": [],
           "runs": [
             {
               "crash_count": 0,
               "ending": "completed",
               "evidence": {},
+              "outputs": {
+                "public.customers": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.orders": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.raw_customers": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.raw_orders": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                }
+              },
               "step_outcomes": [
                 "passed",
                 "passed",
@@ -926,6 +1900,28 @@
               "crash_count": 0,
               "ending": "completed",
               "evidence": {},
+              "outputs": {
+                "public.customers": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.orders": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.raw_customers": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.raw_orders": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                }
+              },
               "step_outcomes": [
                 "passed",
                 "passed",
@@ -937,6 +1933,28 @@
               "crash_count": 0,
               "ending": "completed",
               "evidence": {},
+              "outputs": {
+                "public.customers": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.orders": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.raw_customers": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.raw_orders": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                }
+              },
               "step_outcomes": [
                 "passed",
                 "passed",
@@ -948,6 +1966,28 @@
               "crash_count": 0,
               "ending": "completed",
               "evidence": {},
+              "outputs": {
+                "public.customers": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.orders": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.raw_customers": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.raw_orders": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                }
+              },
               "step_outcomes": [
                 "passed",
                 "passed",
@@ -959,6 +1999,28 @@
               "crash_count": 0,
               "ending": "completed",
               "evidence": {},
+              "outputs": {
+                "public.customers": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.orders": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.raw_customers": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.raw_orders": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                }
+              },
               "step_outcomes": [
                 "passed",
                 "passed",
@@ -974,16 +2036,42 @@
         {
           "aggregate": "passed",
           "crash_counts": [],
+          "detail": "",
+          "differences": {},
           "distribution": {
             "passed": 5
           },
           "journey": "first-project",
-          "label": "completed",
+          "label": "completed \u00b7 same output",
+          "models_compared": 4,
+          "models_differ": [],
           "runs": [
             {
               "crash_count": 0,
               "ending": "completed",
               "evidence": {},
+              "outputs": {
+                "public.customers": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.orders": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.raw_customers": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.raw_orders": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                }
+              },
               "step_outcomes": [
                 "passed",
                 "passed",
@@ -995,6 +2083,28 @@
               "crash_count": 0,
               "ending": "completed",
               "evidence": {},
+              "outputs": {
+                "public.customers": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.orders": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.raw_customers": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.raw_orders": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                }
+              },
               "step_outcomes": [
                 "passed",
                 "passed",
@@ -1006,6 +2116,28 @@
               "crash_count": 0,
               "ending": "completed",
               "evidence": {},
+              "outputs": {
+                "public.customers": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.orders": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.raw_customers": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.raw_orders": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                }
+              },
               "step_outcomes": [
                 "passed",
                 "passed",
@@ -1017,6 +2149,28 @@
               "crash_count": 0,
               "ending": "completed",
               "evidence": {},
+              "outputs": {
+                "public.customers": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.orders": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.raw_customers": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.raw_orders": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                }
+              },
               "step_outcomes": [
                 "passed",
                 "passed",
@@ -1028,6 +2182,28 @@
               "crash_count": 0,
               "ending": "completed",
               "evidence": {},
+              "outputs": {
+                "public.customers": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.orders": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.raw_customers": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.raw_orders": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                }
+              },
               "step_outcomes": [
                 "passed",
                 "passed",
@@ -1043,16 +2219,42 @@
         {
           "aggregate": "passed",
           "crash_counts": [],
+          "detail": "",
+          "differences": {},
           "distribution": {
             "passed": 5
           },
           "journey": "first-project",
-          "label": "completed",
+          "label": "completed \u00b7 same output",
+          "models_compared": 4,
+          "models_differ": [],
           "runs": [
             {
               "crash_count": 0,
               "ending": "completed",
               "evidence": {},
+              "outputs": {
+                "public.customers": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.orders": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.raw_customers": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.raw_orders": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                }
+              },
               "step_outcomes": [
                 "passed",
                 "passed",
@@ -1064,6 +2266,28 @@
               "crash_count": 0,
               "ending": "completed",
               "evidence": {},
+              "outputs": {
+                "public.customers": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.orders": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.raw_customers": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.raw_orders": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                }
+              },
               "step_outcomes": [
                 "passed",
                 "passed",
@@ -1075,6 +2299,28 @@
               "crash_count": 0,
               "ending": "completed",
               "evidence": {},
+              "outputs": {
+                "public.customers": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.orders": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.raw_customers": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.raw_orders": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                }
+              },
               "step_outcomes": [
                 "passed",
                 "passed",
@@ -1086,6 +2332,28 @@
               "crash_count": 0,
               "ending": "completed",
               "evidence": {},
+              "outputs": {
+                "public.customers": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.orders": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.raw_customers": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.raw_orders": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                }
+              },
               "step_outcomes": [
                 "passed",
                 "passed",
@@ -1097,6 +2365,28 @@
               "crash_count": 0,
               "ending": "completed",
               "evidence": {},
+              "outputs": {
+                "public.customers": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.orders": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.raw_customers": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.raw_orders": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                }
+              },
               "step_outcomes": [
                 "passed",
                 "passed",
@@ -1119,16 +2409,42 @@
         {
           "aggregate": "passed",
           "crash_counts": [],
+          "detail": "",
+          "differences": {},
           "distribution": {
             "passed": 5
           },
           "journey": "observability",
-          "label": "completed",
+          "label": "control \u00b7 4 models",
+          "models_compared": 4,
+          "models_differ": [],
           "runs": [
             {
               "crash_count": 0,
               "ending": "completed",
               "evidence": {},
+              "outputs": {
+                "public.customers": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.orders": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.raw_customers": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.raw_orders": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                }
+              },
               "step_outcomes": [
                 "passed",
                 "passed",
@@ -1140,6 +2456,28 @@
               "crash_count": 0,
               "ending": "completed",
               "evidence": {},
+              "outputs": {
+                "public.customers": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.orders": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.raw_customers": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.raw_orders": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                }
+              },
               "step_outcomes": [
                 "passed",
                 "passed",
@@ -1151,6 +2489,28 @@
               "crash_count": 0,
               "ending": "completed",
               "evidence": {},
+              "outputs": {
+                "public.customers": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.orders": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.raw_customers": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.raw_orders": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                }
+              },
               "step_outcomes": [
                 "passed",
                 "passed",
@@ -1162,6 +2522,28 @@
               "crash_count": 0,
               "ending": "completed",
               "evidence": {},
+              "outputs": {
+                "public.customers": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.orders": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.raw_customers": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.raw_orders": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                }
+              },
               "step_outcomes": [
                 "passed",
                 "passed",
@@ -1173,6 +2555,28 @@
               "crash_count": 0,
               "ending": "completed",
               "evidence": {},
+              "outputs": {
+                "public.customers": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.orders": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.raw_customers": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.raw_orders": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                }
+              },
               "step_outcomes": [
                 "passed",
                 "passed",
@@ -1188,64 +2592,182 @@
         {
           "aggregate": "wrong result",
           "crash_counts": [],
+          "detail": "public.orders: row {'order_id': '7', 'amount': '61.00000000000001'} has no match in the answer key",
+          "differences": {
+            "public.orders": "row {'order_id': '7', 'amount': '61.00000000000001'} has no match in the answer key"
+          },
           "distribution": {
             "wrong result": 5
           },
           "journey": "observability",
-          "label": "wrong result 5/5",
+          "label": "completed \u00b7 1 of 4 models differ",
+          "models_compared": 4,
+          "models_differ": [
+            "public.orders"
+          ],
           "runs": [
             {
               "crash_count": 0,
-              "ending": "completed with wrong results",
+              "ending": "completed",
               "evidence": {},
+              "outputs": {
+                "public.customers": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.orders": {
+                  "difference": "row {'order_id': '7', 'amount': '61.00000000000001'} has no match in the answer key",
+                  "equal": false,
+                  "rule": null
+                },
+                "public.raw_customers": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.raw_orders": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                }
+              },
               "step_outcomes": [
                 "passed",
                 "passed",
-                "wrong result",
+                "passed",
                 "passed"
               ]
             },
             {
               "crash_count": 0,
-              "ending": "completed with wrong results",
+              "ending": "completed",
               "evidence": {},
+              "outputs": {
+                "public.customers": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.orders": {
+                  "difference": "row {'order_id': '7', 'amount': '61.00000000000001'} has no match in the answer key",
+                  "equal": false,
+                  "rule": null
+                },
+                "public.raw_customers": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.raw_orders": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                }
+              },
               "step_outcomes": [
                 "passed",
                 "passed",
-                "wrong result",
+                "passed",
                 "passed"
               ]
             },
             {
               "crash_count": 0,
-              "ending": "completed with wrong results",
+              "ending": "completed",
               "evidence": {},
+              "outputs": {
+                "public.customers": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.orders": {
+                  "difference": "row {'order_id': '7', 'amount': '61.00000000000001'} has no match in the answer key",
+                  "equal": false,
+                  "rule": null
+                },
+                "public.raw_customers": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.raw_orders": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                }
+              },
               "step_outcomes": [
                 "passed",
                 "passed",
-                "wrong result",
+                "passed",
                 "passed"
               ]
             },
             {
               "crash_count": 0,
-              "ending": "completed with wrong results",
+              "ending": "completed",
               "evidence": {},
+              "outputs": {
+                "public.customers": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.orders": {
+                  "difference": "row {'order_id': '7', 'amount': '61.00000000000001'} has no match in the answer key",
+                  "equal": false,
+                  "rule": null
+                },
+                "public.raw_customers": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.raw_orders": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                }
+              },
               "step_outcomes": [
                 "passed",
                 "passed",
-                "wrong result",
+                "passed",
                 "passed"
               ]
             },
             {
               "crash_count": 0,
-              "ending": "completed with wrong results",
+              "ending": "completed",
               "evidence": {},
+              "outputs": {
+                "public.customers": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.orders": {
+                  "difference": "row {'order_id': '7', 'amount': '61.00000000000001'} has no match in the answer key",
+                  "equal": false,
+                  "rule": null
+                },
+                "public.raw_customers": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.raw_orders": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                }
+              },
               "step_outcomes": [
                 "passed",
                 "passed",
-                "wrong result",
+                "passed",
                 "passed"
               ]
             }
@@ -1257,16 +2779,42 @@
         {
           "aggregate": "passed",
           "crash_counts": [],
+          "detail": "",
+          "differences": {},
           "distribution": {
             "passed": 5
           },
           "journey": "observability",
-          "label": "completed",
+          "label": "completed \u00b7 same output",
+          "models_compared": 4,
+          "models_differ": [],
           "runs": [
             {
               "crash_count": 0,
               "ending": "completed",
               "evidence": {},
+              "outputs": {
+                "public.customers": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.orders": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.raw_customers": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.raw_orders": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                }
+              },
               "step_outcomes": [
                 "passed",
                 "passed",
@@ -1278,6 +2826,28 @@
               "crash_count": 0,
               "ending": "completed",
               "evidence": {},
+              "outputs": {
+                "public.customers": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.orders": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.raw_customers": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.raw_orders": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                }
+              },
               "step_outcomes": [
                 "passed",
                 "passed",
@@ -1289,6 +2859,28 @@
               "crash_count": 0,
               "ending": "completed",
               "evidence": {},
+              "outputs": {
+                "public.customers": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.orders": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.raw_customers": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.raw_orders": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                }
+              },
               "step_outcomes": [
                 "passed",
                 "passed",
@@ -1300,6 +2892,28 @@
               "crash_count": 0,
               "ending": "completed",
               "evidence": {},
+              "outputs": {
+                "public.customers": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.orders": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.raw_customers": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.raw_orders": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                }
+              },
               "step_outcomes": [
                 "passed",
                 "passed",
@@ -1311,6 +2925,28 @@
               "crash_count": 0,
               "ending": "completed",
               "evidence": {},
+              "outputs": {
+                "public.customers": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.orders": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.raw_customers": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.raw_orders": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                }
+              },
               "step_outcomes": [
                 "passed",
                 "passed",
@@ -1331,17 +2967,22 @@
             10,
             10
           ],
+          "detail": "",
+          "differences": {},
           "distribution": {
             "passed": 1,
             "stopped": 4
           },
           "journey": "observability",
           "label": "stopped 4/5",
+          "models_compared": 4,
+          "models_differ": [],
           "runs": [
             {
               "crash_count": 10,
               "ending": "stopped at step 3",
               "evidence": {},
+              "outputs": {},
               "step_outcomes": [
                 "passed",
                 "passed",
@@ -1353,6 +2994,7 @@
               "crash_count": 10,
               "ending": "stopped at step 3",
               "evidence": {},
+              "outputs": {},
               "step_outcomes": [
                 "passed",
                 "passed",
@@ -1364,6 +3006,7 @@
               "crash_count": 10,
               "ending": "stopped at step 3",
               "evidence": {},
+              "outputs": {},
               "step_outcomes": [
                 "passed",
                 "passed",
@@ -1375,6 +3018,7 @@
               "crash_count": 10,
               "ending": "stopped at step 3",
               "evidence": {},
+              "outputs": {},
               "step_outcomes": [
                 "passed",
                 "passed",
@@ -1386,6 +3030,28 @@
               "crash_count": 0,
               "ending": "completed",
               "evidence": {},
+              "outputs": {
+                "public.customers": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.orders": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.raw_customers": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                },
+                "public.raw_orders": {
+                  "difference": null,
+                  "equal": true,
+                  "rule": null
+                }
+              },
               "step_outcomes": [
                 "passed",
                 "passed",

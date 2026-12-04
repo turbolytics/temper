@@ -58,3 +58,26 @@ def test_column_mismatch_is_unequal():
     r = tbl(["b"], {"b": "int"}, [{"b": "1"}])
     c = compare_tables(p, r, ["type_alias", "numeric_scale", "row_order"])
     assert not c.equal and c.difference
+
+
+ALL = ["type_alias", "numeric_scale", "float_precision", "row_order"]
+
+
+def test_float_noise_is_equivalent():
+    p = tbl(["x"], {"x": "double precision"}, [{"x": "0.30000000000000004"}])
+    r = tbl(["x"], {"x": "double precision"}, [{"x": "0.3"}])
+    c = compare_tables(p, r, ALL)
+    assert c.equal and c.rule_applied == "float_precision"
+
+
+def test_numeric_is_never_float_tolerant():
+    p = tbl(["x"], {"x": "numeric"}, [{"x": "61.00000000000001"}])
+    r = tbl(["x"], {"x": "numeric"}, [{"x": "61.00"}])
+    assert not compare_tables(p, r, ALL).equal
+
+
+def test_money_computed_as_float_is_a_type_difference():
+    p = tbl(["x"], {"x": "double precision"}, [{"x": "61"}])
+    r = tbl(["x"], {"x": "numeric"}, [{"x": "61.00"}])
+    c = compare_tables(p, r, ALL)
+    assert not c.equal and "type" in c.difference

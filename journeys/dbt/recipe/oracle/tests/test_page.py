@@ -78,7 +78,7 @@ def test_cell_label_and_tone_come_from_the_pipeline():
     page = build_page(report([PG, "yugabyte"]), [jny("obs")], SUBJECTS, cells, review={})
     pg = next(c for c in page["matrix"] if c["subject"] == PG)
     yb = next(c for c in page["matrix"] if c["subject"] == "yugabyte")
-    assert (pg["label"], pg["tone"]) == ("completed", "pass")
+    assert (pg["label"], pg["tone"]) == ("control", "pass")  # the answer key is the control
     assert (yb["label"], yb["tone"]) == ("stopped 4/5", "fail")
 
 
@@ -155,6 +155,73 @@ def test_finding_dropped_when_its_cell_did_not_break():
     cells = {("obs", PG): cell("obs", PG, COMPLETED), ("obs", "yugabyte"): cell("obs", "yugabyte", COMPLETED)}
     page = build_page(report([PG, "yugabyte"]), [jny("obs")], SUBJECTS, cells, review)
     assert page["findings"] == []
+
+
+def ocell(jid, sid, outputs_per_run):
+    """A cell whose runs all completed; each run maps model -> equal to the reference build."""
+    runs = [RunResult(step_outcomes=["passed"], ending="completed",
+                      outputs={m: {"equal": eq, "difference": None if eq else f"{m} row 1 differs"}
+                               for m, eq in o.items()})
+            for o in outputs_per_run]
+    return CellResult(journey=jid, subject=sid, reference=PG, runs=runs)
+
+
+CONTROL = [{"a": True, "b": True}] * 5
+
+
+def _cell(page, sid):
+    return next(c for c in page["matrix"] if c["subject"] == sid)
+
+
+def test_control_cell_counts_its_stable_models():
+    page = build_page(report([PG]), [jny("j")], SUBJECTS, {("j", PG): ocell("j", PG, CONTROL)}, review={})
+    assert (_cell(page, PG)["label"], _cell(page, PG)["tone"]) == ("control · 2 models", "pass")
+
+
+def test_same_output_as_the_control():
+    cells = {("j", PG): ocell("j", PG, CONTROL), ("j", "yugabyte"): ocell("j", "yugabyte", CONTROL)}
+    yb = _cell(build_page(report([PG, "yugabyte"]), [jny("j")], SUBJECTS, cells, review={}), "yugabyte")
+    assert (yb["label"], yb["tone"], yb["aggregate"]) == ("completed · same output", "pass", "passed")
+
+
+def test_models_that_differ_from_the_control():
+    cells = {("j", PG): ocell("j", PG, CONTROL),
+             ("j", "yugabyte"): ocell("j", "yugabyte", [{"a": True, "b": False}] * 5)}
+    yb = _cell(build_page(report([PG, "yugabyte"]), [jny("j")], SUBJECTS, cells, review={}), "yugabyte")
+    assert (yb["label"], yb["tone"], yb["aggregate"]) == ("completed · 1 of 2 models differ", "warn", "wrong result")
+    assert yb["models_differ"] == ["b"]
+    assert yb["differences"] == {"b": "b row 1 differs"}  # why, from the comparison
+
+
+def test_models_that_differ_in_some_runs_say_how_many():
+    runs = [{"a": True, "b": False}] * 2 + [{"a": True, "b": True}] * 3
+    cells = {("j", PG): ocell("j", PG, CONTROL), ("j", "yugabyte"): ocell("j", "yugabyte", runs)}
+    yb = _cell(build_page(report([PG, "yugabyte"]), [jny("j")], SUBJECTS, cells, review={}), "yugabyte")
+    assert yb["label"] == "completed · 1 of 2 models differ (2/5 runs)"
+
+
+def test_a_missing_model_counts_as_different():
+    cells = {("j", PG): ocell("j", PG, CONTROL), ("j", "yugabyte"): ocell("j", "yugabyte", [{"a": True}] * 5)}
+    yb = _cell(build_page(report([PG, "yugabyte"]), [jny("j")], SUBJECTS, cells, review={}), "yugabyte")
+    assert yb["models_differ"] == ["b"]
+
+
+def test_models_that_change_between_control_runs_are_not_compared():
+    control = [{"a": True, "s": i % 2 == 0} for i in range(5)]  # s differs between PostgreSQL builds
+    cells = {("j", PG): ocell("j", PG, control),
+             ("j", "yugabyte"): ocell("j", "yugabyte", [{"a": True, "s": False}] * 5)}
+    page = build_page(report([PG, "yugabyte"]), [jny("j")], SUBJECTS, cells, review={})
+    assert _cell(page, "yugabyte")["label"] == "completed · same output"
+    assert page["journeys"][0]["outputs"] == (
+        "Outputs compared with Local PostgreSQL: 1 model. "
+        "1 changes between Local PostgreSQL runs and is not compared: s.")
+
+
+def test_nothing_compared_never_claims_same_output():
+    # No outputs compared: the cell says completed, not "same output".
+    cells = {("j", PG): cell("j", PG, COMPLETED), ("j", "yugabyte"): cell("j", "yugabyte", COMPLETED)}
+    yb = _cell(build_page(report([PG, "yugabyte"]), [jny("j")], SUBJECTS, cells, review={}), "yugabyte")
+    assert yb["label"] == "completed"
 
 
 def test_page_version_is_stamped():

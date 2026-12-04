@@ -57,8 +57,8 @@ func TestJourneysMatrixRendersDistribution(t *testing.T) {
 	if !strings.Contains(page, "stopped 4/5") {
 		t.Errorf("the matrix does not show the YugabyteDB crash distribution:\n%s", page)
 	}
-	if !strings.Contains(page, "wrong result 5/5") && !strings.Contains(page, "wrong result") {
-		t.Error("the matrix does not show the pg_duckdb wrong result")
+	if !strings.Contains(page, "completed · 1 of 4 models differ") {
+		t.Error("the matrix does not show the pg_duckdb output difference")
 	}
 }
 

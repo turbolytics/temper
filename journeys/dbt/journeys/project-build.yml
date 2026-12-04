@@ -36,4 +36,3 @@ phases:
         quote: "Run a `dbt build` to build the project."
         source: https://github.com/dbt-labs/jaffle-shop/tree/jaffle-shop-old#-build-the-project
         read: 2026-12-04
-        answer_key: [customers, orders]

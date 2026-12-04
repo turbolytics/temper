@@ -15,10 +15,15 @@ PAGE_VERSION = "journeys-1"
 _RANK = {"passed": 0, "wrong result": 1, "stopped": 2}
 
 
-def _bucket(ending: str) -> str:
-    if ending.startswith("stopped"):
+def _differs(run, comparable):
+    """The comparable models this run's output does not match the reference on."""
+    return [m for m in comparable if not run.outputs.get(m, {}).get("equal", False)]
+
+
+def _bucket(run, comparable) -> str:
+    if run.ending.startswith("stopped"):
         return "stopped"
-    if ending == "completed with wrong results":
+    if run.ending == "completed with wrong results" or _differs(run, comparable):
         return "wrong result"
     return "passed"
 
@@ -26,31 +31,68 @@ def _bucket(ending: str) -> str:
 _TONE = {"passed": "pass", "wrong result": "warn", "stopped": "fail"}
 
 
-def _label(aggregate, dist, total) -> str:
-    if aggregate == "passed":
-        return "completed"
-    return f"{aggregate} {dist[aggregate]}/{total}"
+def control_models(cell):
+    """(comparable, not comparable) models, from the answer key's own runs.
+
+    Each answer-key run is compared with a separate reference build, so a model
+    that ever differs there changes between builds of the same database: it is
+    the negative control's noise and is not compared on any subject.
+    """
+    if cell is None:
+        return [], []
+    done = [r for r in cell.runs if r.ending.startswith("completed") and r.outputs]
+    models = set().union(*[set(r.outputs) for r in done]) if done else set()
+    unstable = {m for m in models if any(not r.outputs.get(m, {}).get("equal", False) for r in done)}
+    return sorted(models - unstable), sorted(unstable)
 
 
-def _cell_view(cell) -> dict:
-    dist = Counter(_bucket(r.ending) for r in cell.runs)
+def _cell_view(cell, comparable=(), is_control=False) -> dict:
+    comparable = list(comparable)
+    buckets = [_bucket(r, comparable) for r in cell.runs]
+    dist = Counter(buckets)
     aggregate = max(dist, key=lambda b: _RANK[b]) if dist else None
+    total = len(cell.runs)
+    differences = {}
+    for r in cell.runs:
+        if r.ending.startswith("completed"):
+            for m in _differs(r, comparable):
+                differences.setdefault(m, r.outputs.get(m, {}).get("difference") or "not compared")
+    if aggregate is None:
+        label = "not run"
+    elif aggregate == "stopped":
+        label = f"stopped {dist['stopped']}/{total}"
+    elif aggregate == "wrong result" and differences:
+        k = dist["wrong result"]
+        label = f"completed · {len(differences)} of {len(comparable)} models differ"
+        if k < total:
+            label += f" ({k}/{total} runs)"
+    elif aggregate == "wrong result":
+        label = f"wrong result {dist['wrong result']}/{total}"
+    elif is_control:
+        label = f"control · {_n(len(comparable), 'model')}" if comparable else "control"
+    else:
+        label = "completed · same output" if comparable else "completed"
     crashes = [r.crash_count for r in cell.runs if r.crash_count]
     return {
         "journey": cell.journey,
         "subject": cell.subject,
         "aggregate": aggregate,
-        "label": _label(aggregate, dist, len(cell.runs)) if aggregate else "not run",
+        "label": label,
         "tone": _TONE.get(aggregate, "exempt"),
         "distribution": dict(dist),
-        "total_runs": len(cell.runs),
+        "total_runs": total,
         "crash_counts": crashes,
+        "models_compared": len(comparable),
+        "models_differ": sorted(differences),
+        "differences": differences,
+        "detail": "; ".join(f"{m}: {d}" for m, d in sorted(differences.items())),
         "runs": [
             {
                 "ending": r.ending,
                 "crash_count": r.crash_count,
                 "step_outcomes": r.step_outcomes,
                 "evidence": r.evidence,
+                "outputs": r.outputs,
             }
             for r in cell.runs
         ],
@@ -77,11 +119,23 @@ def _step_view(phase_id, st, answer_label) -> dict:
     }
 
 
-def _journey_view(j, invalid, answer_label) -> dict:
+def _outputs_line(answer_label, comparable, unstable):
+    if not answer_label or not (comparable or unstable):
+        return None
+    text = f"Outputs compared with {answer_label}: {_n(len(comparable), 'model')}."
+    if unstable:
+        one = len(unstable) == 1
+        text += (f" {len(unstable)} {'changes' if one else 'change'} between {answer_label} runs"
+                 f" and {'is' if one else 'are'} not compared: {', '.join(unstable)}.")
+    return text
+
+
+def _journey_view(j, invalid, answer_label, control=((), ())) -> dict:
     return {
         "id": j.id,
         "name": j.name,
         "why": j.why,
+        "outputs": _outputs_line(answer_label, list(control[0]), list(control[1])),
         "source": j.source,
         "invalid": j.id in invalid,
         "phases": [
@@ -134,10 +188,11 @@ def build_page(report, journeys, subjects: Dict, cells: Dict[Tuple[str, str], ob
     # Which journeys are invalid: the answer key ran them and did not complete.
     # A journey not yet run on the answer key is "not run", never invalid.
     answer_key = report.answer_key
+    control = {j.id: control_models(cells.get((j.id, answer_key))) for j in journeys}
     invalid = set()
     for j in journeys:
         key_cell = cells.get((j.id, answer_key))
-        if key_cell and _cell_view(key_cell)["aggregate"] != "passed":
+        if key_cell and _cell_view(key_cell, control[j.id][0], True)["aggregate"] != "passed":
             invalid.add(j.id)
 
     matrix = []
@@ -145,7 +200,7 @@ def build_page(report, journeys, subjects: Dict, cells: Dict[Tuple[str, str], ob
         for sid in report.subjects:
             key = (j.id, sid)
             if key in cells:
-                matrix.append(_cell_view(cells[key]))
+                matrix.append(_cell_view(cells[key], control[j.id][0], sid == answer_key))
             else:
                 matrix.append({
                     "journey": j.id,
@@ -155,6 +210,7 @@ def build_page(report, journeys, subjects: Dict, cells: Dict[Tuple[str, str], ob
                     "tone": "exempt",
                     "distribution": {},
                     "exempt_reason": exemptions.get(key, "not run"),
+                    "detail": exemptions.get(key, "not run"),
                 })
 
     by_cell = {(c["journey"], c["subject"]): c for c in matrix}
@@ -212,7 +268,7 @@ def build_page(report, journeys, subjects: Dict, cells: Dict[Tuple[str, str], ob
         "method": method,
         "lead": _lead(journeys, report, cells, answer_label),
         "subjects": [{"id": sid, "label": subjects[sid].label} for sid in report.subjects],
-        "journeys": [_journey_view(j, invalid, answer_label) for j in journeys],
+        "journeys": [_journey_view(j, invalid, answer_label, control[j.id]) for j in journeys],
         "matrix": matrix,
         "rows": rows,
         "findings": findings,
