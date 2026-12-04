@@ -445,3 +445,103 @@ def test_page_carries_a_case_study_card_generated_from_the_results():
         "summary": "1 journey on 2 databases, 5 runs each on fresh state. Local PostgreSQL is the answer key. "
                    "1 of 1 journey stops on YugabyteDB.",
     }
+
+
+def tcell(jid, sid, per_run):
+    """A completed cell; per_run is {model: (equal, [type flags])} for every run."""
+    runs = [RunResult(step_outcomes=["passed"], ending="completed",
+                      outputs={m: {"equal": eq, "difference": None if eq else f"{m} row 1 differs", "types": t}
+                               for m, (eq, t) in per_run.items()})
+            for _ in range(5)]
+    return CellResult(journey=jid, subject=sid, reference=PG, runs=runs)
+
+
+def test_a_type_difference_with_the_same_values_is_flagged_not_failed():
+    cells = {("j", PG): ocell("j", PG, CONTROL),
+             ("j", "yugabyte"): tcell("j", "yugabyte", {"a": (True, []), "b": (True, ["amount: double precision vs int"])})}
+    page = build_page(report([PG, "yugabyte"]), [jny("j")], SUBJECTS, cells, review={})
+    yb = _cell(page, "yugabyte")
+    assert (yb["aggregate"], yb["tone"]) == ("passed", "flag")
+    assert yb["label"] == "completed · same values · types differ (1 of 2)"
+    assert "types differ: b (amount: double precision vs int)" in yb["detail"]
+    assert "1 of 1 journey returns different column types on YugabyteDB, with the same values." in page["summary"]["lines"]
+    assert not any("give different output" in line or "gives different output" in line for line in page["summary"]["lines"])
+
+
+def test_a_value_difference_still_fails_and_names_its_types_too():
+    cells = {("j", PG): ocell("j", PG, CONTROL),
+             ("j", "yugabyte"): tcell("j", "yugabyte", {"a": (True, []), "b": (False, ["amount: double precision vs int"])})}
+    yb = _cell(build_page(report([PG, "yugabyte"]), [jny("j")], SUBJECTS, cells, review={}), "yugabyte")
+    assert (yb["aggregate"], yb["tone"], yb["label"]) == ("wrong result", "warn", "completed · 1 of 2 models differ")
+    assert "b: b row 1 differs" in yb["detail"] and "amount: double precision vs int" in yb["detail"]
+
+
+def _face(c):
+    return (c["headline"], c["sub"])
+
+
+def test_each_cell_has_a_short_headline_and_a_subline():
+    cells = {
+        ("j", PG): ocell("j", PG, CONTROL),
+        ("j", "yugabyte"): tcell("j", "yugabyte", {"a": (True, []), "b": (True, ["x: double precision vs int"])}),
+    }
+    page = build_page(report([PG, "yugabyte"]), [jny("j")], SUBJECTS, cells, review={})
+    assert _face(_cell(page, PG)) == ("control", "2\u00a0models")
+    assert _face(_cell(page, "yugabyte")) == ("same values", "types\u00a0differ (1\u00a0of\u00a02)")
+
+
+def test_headlines_for_same_output_differ_and_stopped():
+    same = {("j", PG): ocell("j", PG, CONTROL), ("j", "yugabyte"): ocell("j", "yugabyte", CONTROL)}
+    assert _face(_cell(build_page(report([PG, "yugabyte"]), [jny("j")], SUBJECTS, same, review={}), "yugabyte")) == ("same output", "")
+    differ = {("j", PG): ocell("j", PG, CONTROL),
+              ("j", "yugabyte"): ocell("j", "yugabyte", [{"a": True, "b": False}] * 2 + [{"a": True, "b": True}] * 3)}
+    assert _face(_cell(build_page(report([PG, "yugabyte"]), [jny("j")], SUBJECTS, differ, review={}), "yugabyte")) == \
+        ("differs", "1\u00a0of\u00a02\u00a0models (2\u00a0of\u00a05\u00a0runs)")
+    stopped = {("j", PG): cell("j", PG, COMPLETED), ("j", "yugabyte"): cell("j", "yugabyte", ["stopped at step 1"] * 4 + ["completed"])}
+    assert _face(_cell(build_page(report([PG, "yugabyte"]), [jny("j")], SUBJECTS, stopped, review={}), "yugabyte")) == \
+        ("stopped", "4\u00a0of\u00a05\u00a0runs")
+
+
+def test_cells_with_no_result_or_not_run_have_headlines_too():
+    review = {"exemptions": [{"journey": "j", "subject": "yugabyte", "reason": "r"}]}
+    page = build_page(report([PG, "yugabyte", "pg_duckdb"]), [jny("j")],
+                      dict(SUBJECTS, pg_duckdb=subj("pg_duckdb")), {("j", PG): cell("j", PG, COMPLETED)}, review)
+    assert _face(_cell(page, "yugabyte")) == ("not run", "")
+    assert _face(_cell(page, "pg_duckdb")) == ("no result", "")
+
+
+def test_the_summary_is_source_target_journey_synopsis():
+    cells = {
+        ("j", PG): ocell("j", PG, CONTROL),
+        ("j", "yugabyte"): tcell("j", "yugabyte", {"public.a": (True, []), "public.b": (True, ["x: double precision vs int"])}),
+    }
+    # tcell keys models as given; CONTROL uses a/b, so build a control with the same keys
+    cells[("j", PG)] = tcell("j", PG, {"public.a": (True, []), "public.b": (True, [])})
+    page = build_page(report([PG, "yugabyte"]), [jny("j")], SUBJECTS, cells, review={})
+    assert page["synopsis"] == [{
+        "source": "Local PostgreSQL", "target": "YugabyteDB", "journey": "J",
+        "text": "Same values, column types differ in 1 table: b",
+    }]
+
+
+def test_the_summary_says_where_a_journey_stopped():
+    cells = {("obs", PG): cell("obs", PG, COMPLETED),
+             ("obs", "yugabyte"): cell("obs", "yugabyte", ["stopped at step 1"] * 5)}
+    page = build_page(report([PG, "yugabyte"]), [jny("obs")], SUBJECTS, cells, review={})
+    assert page["synopsis"] == [{
+        "source": "Local PostgreSQL", "target": "YugabyteDB", "journey": "Obs",
+        "text": "Stopped at dbt run in 5 of 5 runs, with backends crashing",
+    }]
+
+
+def test_a_plain_pass_is_not_in_the_summary():
+    cells = {("j", PG): ocell("j", PG, CONTROL), ("j", "yugabyte"): ocell("j", "yugabyte", CONTROL)}
+    assert build_page(report([PG, "yugabyte"]), [jny("j")], SUBJECTS, cells, review={})["synopsis"] == []
+
+
+def test_a_cell_subline_breaks_only_between_phrases():
+    """Each phrase holds together, so a narrow cell wraps between phrases, never inside one."""
+    cells = {("j", PG): ocell("j", PG, CONTROL),
+             ("j", "yugabyte"): tcell("j", "yugabyte", {"a": (True, ["x: double precision vs int"]), "b": (True, [])})}
+    sub = _cell(build_page(report([PG, "yugabyte"]), [jny("j")], SUBJECTS, cells, review={}), "yugabyte")["sub"]
+    assert sub.split(" ") == ["types\u00a0differ", "(1\u00a0of\u00a02)"]

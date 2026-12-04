@@ -391,6 +391,8 @@ main > section.studies { border-top: 0; padding-top: 0; }
 .cell.pass { background: rgb(92 201 138 / 0.14); border-color: rgb(92 201 138 / 0.45); color: var(--ok); }
 .cell.fail, .cell.warn { background: rgb(224 176 90 / 0.16); border-color: rgb(224 176 90 / 0.55); color: var(--accent); }
 .cell.exempt { background: var(--bg-raised); border: 1px dashed var(--border-strong); color: var(--text-faint); }
+.cell.flag { background: rgb(92 201 138 / 0.14); border: 1px dashed rgb(224 176 90 / 0.8); color: var(--ok); }
+.swatch.flag { background: rgb(92 201 138 / 0.35); border: 1px dashed var(--accent); }
 .cell.missing { background: rgb(241 128 111 / 0.08); border: 1px dashed var(--warn); color: var(--warn); }
 .swatch.missing { background: rgb(241 128 111 / 0.15); border: 1px dashed var(--warn); }
 .journeys-notes { margin: 8px 0 0; padding-left: 18px; font-size: 14px; color: var(--text-muted); max-width: var(--measure); }
@@ -427,3 +429,11 @@ table.journey-steps { width: 100%; border-collapse: collapse; table-layout: fixe
 }
 .step-does .compared { display: block; margin-top: 6px; font-size: 14px; color: var(--text); }
 .journey-outputs { font: 13px var(--font-mono); color: var(--text); margin: 0 0 6px; }
+.journeys-matrix td.cell .cell-head { display: block; font-weight: 600; font-size: 14px; }
+.journeys-matrix td.cell .cell-sub { display: block; margin-top: 4px; font-size: 11px; opacity: 0.85; }
+.journeys-legend .legend-item { white-space: nowrap; }
+.journeys-legend .legend-item .swatch { margin-right: 6px; }
+table.journeys-summary { width: 100%; border-collapse: collapse; margin: 14px 0 0; font-size: 14px; }
+.journeys-summary th { font: 500 12px var(--font-mono); text-transform: uppercase; letter-spacing: 0.1em; color: var(--text-faint); text-align: left; padding: 0 12px 8px 0; border-bottom: 1px solid var(--border-strong); }
+.journeys-summary td { padding: 9px 12px 9px 0; border-bottom: 1px solid var(--border); color: var(--text-muted); vertical-align: top; }
+.journeys-summary td:last-child { color: var(--text); }

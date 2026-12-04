@@ -16,15 +16,19 @@
 {{range .Rows}}
 <tr>
 <th scope="row"><a href="#{{.ID}}">{{.Name}}</a>{{if .Invalid}} <span class="muted small">(invalid: did not complete on the answer key)</span>{{end}}</th>
-{{range .Cells}}<td class="cell {{.Tone}}" title="{{.Detail}}">{{.Label}}</td>{{end}}
+{{range .Cells}}<td class="cell {{.Tone}}" title="{{.Detail}}"><span class="cell-head">{{.Headline}}</span>{{if .Sub}}<span class="cell-sub">{{.Sub}}</span>{{end}}</td>{{end}}
 </tr>
 {{end}}
 </tbody>
 </table>
 </div>
-<p class="journeys-legend"><span class="swatch pass"></span>Completed <span class="swatch fail"></span>Broke: stopped, or output differs from the answer key <span class="swatch exempt"></span>Not run or not compared <span class="swatch missing"></span>No result</p>
-{{if .Summary.Lines}}<p class="muted small">{{range .Summary.Lines}}{{.}} {{end}}</p>{{end}}
-{{if .Notes}}<ul class="journeys-notes">{{range .Notes}}<li>{{.}}</li>{{end}}</ul>{{end}}
+<p class="journeys-legend"><span class="legend-item"><span class="swatch pass"></span>Completed</span> <span class="legend-item"><span class="swatch flag"></span>Same values, column types differ</span> <span class="legend-item"><span class="swatch fail"></span>Broke: stopped, or output differs from the answer key</span> <span class="legend-item"><span class="swatch exempt"></span>Not run or not compared</span> <span class="legend-item"><span class="swatch missing"></span>No result</span></p>
+{{if .Synopsis}}<table class="journeys-summary">
+<thead><tr><th>Source</th><th>Target</th><th>Journey</th><th>Synopsis</th></tr></thead>
+<tbody>
+{{range .Synopsis}}<tr><td>{{.Source}}</td><td>{{.Target}}</td><td>{{.Journey}}</td><td>{{.Text}}</td></tr>
+{{end}}</tbody>
+</table>{{end}}
 </section>
 
 {{if .Findings}}
