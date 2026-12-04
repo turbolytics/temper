@@ -9,8 +9,9 @@
 <section class="panel" id="matrix">
 <h2>The matrix</h2>
 <p>Each journey runs with real dbt against every database, repeated on fresh state. A cell shows the outcome and, where runs disagree, how many of them ended that way.</p>
+<div class="journeys-grid">
 <table class="journeys-matrix">
-<thead><tr><th>Journey</th>{{range .Subjects}}<th>{{.Label}}</th>{{end}}</tr></thead>
+<thead><tr><th class="journey-col">Journey</th>{{range .Subjects}}<th>{{.Label}}</th>{{end}}</tr></thead>
 <tbody>
 {{range .Rows}}
 <tr>
@@ -20,6 +21,8 @@
 {{end}}
 </tbody>
 </table>
+</div>
+<p class="journeys-legend"><span class="swatch pass"></span>Completed <span class="swatch fail"></span>Broke: stopped or wrong result <span class="swatch exempt"></span>Not run</p>
 {{if .Summary.Lines}}<p class="muted small">{{range .Summary.Lines}}{{.}} {{end}}</p>{{end}}
 </section>
 

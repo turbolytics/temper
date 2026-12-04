@@ -376,3 +376,29 @@ main > section.studies { border-top: 0; padding-top: 0; }
 .report #fine-print summary { cursor: pointer; color: var(--text); }
 .report ul.causes { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 0.5rem 2rem; }
 .report ul.causes b { display: block; font-size: 1.6em; }
+
+/* Journeys report: a grid of uniform squares, journeys down, databases across.
+   page.json picks each cell's tone; this only colours it. */
+.journeys-grid { --sq: 112px; overflow-x: auto; margin: 20px 0 8px; }
+.journeys-matrix { border-collapse: separate; border-spacing: 8px; table-layout: fixed; margin: 0 -8px; }
+.journeys-matrix th { font: 500 12px var(--font-mono); text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-faint); text-align: center; vertical-align: bottom; width: var(--sq); padding: 0 2px 4px; overflow-wrap: anywhere; }
+.journeys-matrix th.journey-col { text-align: left; width: 15rem; }
+.journeys-matrix tbody th { font: 500 15px var(--font-display); text-transform: none; letter-spacing: 0; color: var(--text); text-align: left; vertical-align: middle; padding: 0 12px 0 0; }
+.journeys-matrix tbody th a { color: var(--text); text-decoration: none; border-bottom: 1px solid var(--border-strong); }
+.journeys-matrix tbody th a:hover { color: var(--accent); border-bottom-color: var(--accent); }
+.journeys-matrix tbody th .muted { display: block; margin-top: 4px; font-size: 12px; }
+.journeys-matrix td.cell { width: var(--sq); height: var(--sq); padding: 8px; border-radius: 12px; text-align: center; vertical-align: middle; font: 500 13px/1.35 var(--font-mono); border: 1px solid transparent; }
+.cell.pass { background: rgb(92 201 138 / 0.14); border-color: rgb(92 201 138 / 0.45); color: var(--ok); }
+.cell.fail, .cell.warn { background: rgb(224 176 90 / 0.16); border-color: rgb(224 176 90 / 0.55); color: var(--accent); }
+.cell.exempt { background: var(--bg-raised); border: 1px dashed var(--border-strong); color: var(--text-faint); }
+.journeys-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; font: 13px var(--font-mono); color: var(--text-faint); }
+.journeys-legend .swatch { display: inline-block; width: 14px; height: 14px; border-radius: 4px; margin-right: -10px; vertical-align: -2px; border: 1px solid transparent; }
+.swatch.pass { background: rgb(92 201 138 / 0.35); border-color: var(--ok); }
+.swatch.fail { background: rgb(224 176 90 / 0.35); border-color: var(--accent); }
+.swatch.exempt { background: var(--bg-raised); border: 1px dashed var(--border-strong); }
+@media (max-width: 640px) {
+  .journeys-grid { --sq: 72px; }
+  .journeys-matrix th.journey-col { width: 9rem; }
+  .journeys-matrix tbody th { font-size: 13px; }
+  .journeys-matrix td.cell { font-size: 11px; padding: 4px; border-radius: 9px; }
+}
