@@ -6,8 +6,11 @@ page.json. The site renders this and computes nothing.
 import argparse
 import json
 import os
+import re
 from collections import Counter
 from typing import Dict, List, Tuple
+
+from journeys.runner_io import crash_signal_definition, stop_errors
 
 PAGE_VERSION = "journeys-1"
 
@@ -93,7 +96,10 @@ def _cell_view(cell, comparable=(), is_control=False) -> dict:
     if aggregate == "passed" and type_flags and not is_control:
         tone = "flag"
     crashes = [r.crash_count for r in cell.runs if r.crash_count]
+    errors = _error_counts(cell.runs, total)
     detail = "; ".join(f"{m}: {d}" for m, d in sorted(differences.items()))
+    if errors:
+        detail = "; ".join(x for x in (detail, "errors: " + "; ".join(errors)) if x)
     if type_flags:
         detail = "; ".join(x for x in (detail, "types differ: " + "; ".join(
             f"{m} ({', '.join(f)})" for m, f in sorted(type_flags.items()))) if x)
@@ -108,6 +114,7 @@ def _cell_view(cell, comparable=(), is_control=False) -> dict:
         "distribution": dict(dist),
         "total_runs": total,
         "crash_counts": crashes,
+        "errors": errors,
         "models_compared": len(comparable),
         "models_differ": sorted(differences),
         "differences": differences,
@@ -118,12 +125,47 @@ def _cell_view(cell, comparable=(), is_control=False) -> dict:
                 "ending": r.ending,
                 "crash_count": r.crash_count,
                 "step_outcomes": r.step_outcomes,
-                "evidence": r.evidence,
+                # step keys are ints from read_ledger, "errors" is a string: JSON keys are strings
+                "evidence": {str(k): v for k, v in (r.evidence or {}).items()},
                 "outputs": r.outputs,
             }
             for r in cell.runs
         ],
     }
+
+
+def _error_counts(runs, total) -> List[str]:
+    """Each distinct stop error with how many runs printed it, most frequent first."""
+    seen = Counter()
+    order = []
+    for r in runs:
+        for e in (r.evidence or {}).get("errors") or []:
+            if e not in seen:
+                order.append(e)
+            seen[e] += 1
+    ranked = sorted(order, key=lambda e: (-seen[e], order.index(e)))
+    return [f"{e} ({seen[e]} of {total} runs)" for e in ranked]
+
+
+def _issue_label(url):
+    """'yugabyte-db#27037' for a GitHub issue URL; the URL itself otherwise."""
+    m = re.match(r"https://github\.com/[^/]+/([^/]+)/(?:issues|pull)/(\d+)", url or "")
+    return f"{m.group(1)}#{m.group(2)}" if m else url
+
+
+def attach_stop_errors(results: str, cells) -> None:
+    """Read each stopped run's errors from the dbt log of the step it stopped at."""
+    for cell in cells.values():
+        for r in cell.runs:
+            if not r.ending.startswith("stopped at step "):
+                continue
+            n = int(r.ending.rsplit(" ", 1)[-1])
+            ev = r.evidence or {}  # read_ledger keys steps by int
+            log = (ev.get(n - 1) or ev.get(str(n - 1)) or {}).get("log")
+            path = os.path.join(results, "logs", log) if log else None
+            if path and os.path.exists(path):
+                with open(path) as fh:
+                    r.evidence["errors"] = stop_errors(fh.read())
 
 
 def _keep(phrase: str) -> str:
@@ -287,8 +329,10 @@ def build_page(report, journeys, subjects: Dict, cells: Dict[Tuple[str, str], ob
         names = sorted(m.split(".", 1)[-1] for m in models)
         return f"{len(names)} {'table' if len(names) == 1 else 'tables'}: {', '.join(names)}"
 
+    issue_of = {(f["journey"], f["subject"]): f.get("issue") for f in review.get("findings", [])}
     synopsis = [{"source": answer_label or "none", "target": answer_label or "none",
-                 "journey": by_journey[jid].name, "text": f"Invalid: {why}"} for jid, why in invalid.items()]
+                 "journey": by_journey[jid].name, "text": f"Invalid: {why}",
+                 "errors": [], "issue": None, "issue_label": None} for jid, why in invalid.items()]
     for c in matrix:
         jid, sid = c["journey"], c["subject"]
         if jid in invalid:
@@ -300,7 +344,7 @@ def build_page(report, journeys, subjects: Dict, cells: Dict[Tuple[str, str], ob
             text = (f"Stopped at {_stopped_at(by_journey[jid], cells[key])} in "
                     f"{c['distribution']['stopped']} of {c['total_runs']} runs")
             if c.get("crash_counts"):
-                text += ", with backends crashing"
+                text += f", crash signals in {len(c['crash_counts'])} of {c['total_runs']} runs"
         elif c["aggregate"] == "wrong result":
             text = f"Output differs in {_tables(c['differences'])}" if c.get("differences") else \
                 "Wrong result at a compared step"
@@ -309,8 +353,11 @@ def build_page(report, journeys, subjects: Dict, cells: Dict[Tuple[str, str], ob
         elif c.get("headline") == "completed" and c.get("sub") == "not compared":
             text = f"Not compared: the reference build {cells[key].reference_ending}"
         if text:
+            issue = issue_of.get(key)
             synopsis.append({"source": answer_label or "none", "target": label_of(sid),
-                             "journey": by_journey[jid].name, "text": text})
+                             "journey": by_journey[jid].name, "text": text,
+                             "errors": c.get("errors", []),
+                             "issue": issue, "issue_label": _issue_label(issue) if issue else None})
 
     # Findings: review.yml says only which cell maps to which issue. Everything
     # the page says about a finding is generated from the results; free text in
@@ -386,6 +433,8 @@ def build_page(report, journeys, subjects: Dict, cells: Dict[Tuple[str, str], ob
         "rows": rows,
         "notes": notes,
         "synopsis": synopsis,
+        # One generated line defining "crash signals", shown only when a cell has them.
+        "crash_note": crash_signal_definition() if any(c.get("crash_counts") for c in matrix) else "",
         "missing": missing,
         "findings": findings,
         "summary": {"journeys_total": len(journeys), "by_subject": by_subject, "lines": lines},
@@ -411,6 +460,7 @@ def _load_inputs(root: str, results: str, report_id: str):
             path = os.path.join(results, "ledger", f"{j.id}.{sid}", "runs.jsonl")
             if os.path.exists(path):
                 cells[(j.id, sid)] = read_ledger(path)
+    attach_stop_errors(results, cells)
     review_path = os.path.join(results, "review.yml")
     review = {}
     if os.path.exists(review_path):

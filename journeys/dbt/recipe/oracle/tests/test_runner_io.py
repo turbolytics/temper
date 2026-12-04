@@ -164,3 +164,40 @@ def test_a_shared_duckdb_service_uses_the_subjects_path():
                 connect={"via": "duckdb", "path": "hosted:db", "shared": True})
     loc = _io(s)._loc(s, "j_1")
     assert (loc["path"], loc["schema"], loc["shared"]) == ("hosted:db", "j_1", True)
+
+
+def test_stop_errors_reads_dbt_error_messages_from_a_log():
+    from journeys.runner_io import stop_errors
+    log = "\n".join([
+        "\x1b[0m13:09:55  2 of 5 ERROR creating sql view model public.stg_orders ... [\x1b[31mERROR\x1b[0m in 0.17s]",
+        "\x1b[0m13:09:55    Database Error in model stg_orders (models/staging/stg_orders.sql)",
+        "  Restart read required",
+        "\x1b[0m13:09:55    Database Error in model stg_payments (models/staging/stg_payments.sql)",
+        "  Restart read required",
+        "  Database Error in model customers (models/customers.sql)",
+        "  The catalog snapshot used for this transaction has been invalidated. Received from PG: 11, expected >= 13",
+        "  Database Error in model orders (models/orders.sql)",
+        "  [Query error (yb/tserver/service_util.h:382): The catalog snapshot used ...]",
+        "  Runtime Error in model x (models/x.sql)",
+        "  server closed the connection unexpectedly",
+    ])
+    # one entry per distinct message, in order; detail after the first sentence
+    # and bracketed wrapper lines are dropped
+    assert stop_errors(log) == [
+        "Restart read required",
+        "The catalog snapshot used for this transaction has been invalidated",
+        "server closed the connection unexpectedly",
+    ]
+
+
+def test_stop_errors_is_empty_for_a_clean_log():
+    from journeys.runner_io import stop_errors
+    assert stop_errors("Done. PASS=5 WARN=0 ERROR=0 SKIP=0 TOTAL=5") == []
+
+
+def test_the_crash_signal_definition_names_every_counted_marker():
+    from journeys.runner_io import CRASH_MARKERS, crash_signal_definition
+    text = crash_signal_definition()
+    assert text.startswith("Crash signals are lines in dbt's output that say")
+    for m in CRASH_MARKERS:
+        assert f"“{m.pattern}”" in text

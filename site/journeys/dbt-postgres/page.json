@@ -6,7 +6,33 @@
     "title": "dbt onboarding on Postgres-compatible databases",
     "type": "Onboarding journeys"
   },
+  "crash_note": "Crash signals are lines in dbt's output that say the database dropped the connection or a backend process died. The lines counted contain: \u201cserver closed the connection unexpectedly\u201d, \u201cterminated by signal 11\u201d, \u201cSegmentation fault\u201d, \u201cSIGSEGV\u201d, \u201cterminating connection due to\u201d.",
   "findings": [
+    {
+      "aggregate": "stopped",
+      "crash_counts": [],
+      "issue": "https://github.com/yugabyte/yugabyte-db/issues/27037",
+      "journey": "first-project",
+      "journey_name": "A first dbt project",
+      "label": "stopped 5/5",
+      "stopped_at": "dbt run",
+      "subject": "yugabyte",
+      "subject_label": "YugabyteDB"
+    },
+    {
+      "aggregate": "stopped",
+      "crash_counts": [
+        1,
+        1
+      ],
+      "issue": "https://github.com/yugabyte/yugabyte-db/issues/27037",
+      "journey": "project-build",
+      "journey_name": "Project build with dbt packages",
+      "label": "stopped 5/5",
+      "stopped_at": "dbt build",
+      "subject": "yugabyte",
+      "subject_label": "YugabyteDB"
+    },
     {
       "aggregate": "stopped",
       "crash_counts": [
@@ -622,6 +648,7 @@
       "distribution": {
         "passed": 5
       },
+      "errors": [],
       "headline": "control",
       "journey": "first-project",
       "label": "control \u00b7 8 models",
@@ -973,6 +1000,7 @@
       "distribution": {
         "passed": 5
       },
+      "errors": [],
       "headline": "same output",
       "journey": "first-project",
       "label": "completed \u00b7 same output",
@@ -1324,6 +1352,7 @@
       "distribution": {
         "passed": 5
       },
+      "errors": [],
       "headline": "same output",
       "journey": "first-project",
       "label": "completed \u00b7 same output",
@@ -1670,11 +1699,14 @@
     {
       "aggregate": "stopped",
       "crash_counts": [],
-      "detail": "stopped at dbt run in 5 of 5 runs",
+      "detail": "stopped at dbt run in 5 of 5 runs; errors: Restart read required (5 of 5 runs)",
       "differences": {},
       "distribution": {
         "stopped": 5
       },
+      "errors": [
+        "Restart read required (5 of 5 runs)"
+      ],
       "headline": "stopped",
       "journey": "first-project",
       "label": "stopped 5/5",
@@ -1693,7 +1725,10 @@
             },
             "2": {
               "log": "yugabyte.j_6483d035.2.log"
-            }
+            },
+            "errors": [
+              "Restart read required"
+            ]
           },
           "outputs": {},
           "step_outcomes": [
@@ -1715,7 +1750,10 @@
             },
             "2": {
               "log": "yugabyte.j_623dca34.2.log"
-            }
+            },
+            "errors": [
+              "Restart read required"
+            ]
           },
           "outputs": {},
           "step_outcomes": [
@@ -1737,7 +1775,10 @@
             },
             "2": {
               "log": "yugabyte.j_7a1f3026.2.log"
-            }
+            },
+            "errors": [
+              "Restart read required"
+            ]
           },
           "outputs": {},
           "step_outcomes": [
@@ -1759,7 +1800,10 @@
             },
             "2": {
               "log": "yugabyte.j_e49ade7c.2.log"
-            }
+            },
+            "errors": [
+              "Restart read required"
+            ]
           },
           "outputs": {},
           "step_outcomes": [
@@ -1781,7 +1825,10 @@
             },
             "2": {
               "log": "yugabyte.j_425a587f.2.log"
-            }
+            },
+            "errors": [
+              "Restart read required"
+            ]
           },
           "outputs": {},
           "step_outcomes": [
@@ -1806,6 +1853,7 @@
       "distribution": {
         "passed": 5
       },
+      "errors": [],
       "headline": "control",
       "journey": "project-build",
       "label": "control \u00b7 19 models",
@@ -2432,6 +2480,7 @@
       "distribution": {
         "passed": 5
       },
+      "errors": [],
       "headline": "same output",
       "journey": "project-build",
       "label": "completed \u00b7 same output",
@@ -3058,6 +3107,7 @@
       "distribution": {
         "passed": 5
       },
+      "errors": [],
       "headline": "same output",
       "journey": "project-build",
       "label": "completed \u00b7 same output",
@@ -3682,11 +3732,16 @@
         1,
         1
       ],
-      "detail": "stopped at dbt build in 5 of 5 runs (crash signals per run: 1, 1)",
+      "detail": "stopped at dbt build in 5 of 5 runs (crash signals per run: 1, 1); errors: Restart read required (5 of 5 runs); The catalog snapshot used for this transaction has been invalidated (4 of 5 runs); server closed the connection unexpectedly (2 of 5 runs)",
       "differences": {},
       "distribution": {
         "stopped": 5
       },
+      "errors": [
+        "Restart read required (5 of 5 runs)",
+        "The catalog snapshot used for this transaction has been invalidated (4 of 5 runs)",
+        "server closed the connection unexpectedly (2 of 5 runs)"
+      ],
       "headline": "stopped",
       "journey": "project-build",
       "label": "stopped 5/5",
@@ -3709,7 +3764,12 @@
             "3": {
               "crash": true,
               "log": "yugabyte.j_47703d7e.3.log"
-            }
+            },
+            "errors": [
+              "Restart read required",
+              "The catalog snapshot used for this transaction has been invalidated",
+              "server closed the connection unexpectedly"
+            ]
           },
           "outputs": {},
           "step_outcomes": [
@@ -3735,7 +3795,12 @@
             "3": {
               "crash": true,
               "log": "yugabyte.j_2fe263e8.3.log"
-            }
+            },
+            "errors": [
+              "Restart read required",
+              "The catalog snapshot used for this transaction has been invalidated",
+              "server closed the connection unexpectedly"
+            ]
           },
           "outputs": {},
           "step_outcomes": [
@@ -3760,7 +3825,11 @@
             },
             "3": {
               "log": "yugabyte.j_8c7fc9ff.3.log"
-            }
+            },
+            "errors": [
+              "Restart read required",
+              "The catalog snapshot used for this transaction has been invalidated"
+            ]
           },
           "outputs": {},
           "step_outcomes": [
@@ -3785,7 +3854,11 @@
             },
             "3": {
               "log": "yugabyte.j_dda5d13f.3.log"
-            }
+            },
+            "errors": [
+              "Restart read required",
+              "The catalog snapshot used for this transaction has been invalidated"
+            ]
           },
           "outputs": {},
           "step_outcomes": [
@@ -3807,7 +3880,10 @@
             },
             "2": {
               "log": "yugabyte.j_443bb153.2.log"
-            }
+            },
+            "errors": [
+              "Restart read required"
+            ]
           },
           "outputs": {},
           "step_outcomes": [
@@ -3832,6 +3908,7 @@
       "distribution": {
         "passed": 5
       },
+      "errors": [],
       "headline": "control",
       "journey": "observability",
       "label": "control \u00b7 29 models",
@@ -4973,6 +5050,7 @@
       "distribution": {
         "passed": 5
       },
+      "errors": [],
       "headline": "same output",
       "journey": "observability",
       "label": "completed \u00b7 same output",
@@ -6114,6 +6192,7 @@
       "distribution": {
         "passed": 5
       },
+      "errors": [],
       "headline": "same output",
       "journey": "observability",
       "label": "completed \u00b7 same output",
@@ -7256,11 +7335,16 @@
         11,
         11
       ],
-      "detail": "stopped at dbt run --select elementary in 5 of 5 runs (crash signals per run: 13, 10, 11, 11, 11)",
+      "detail": "stopped at dbt run --select elementary in 5 of 5 runs (crash signals per run: 13, 10, 11, 11, 11); errors: server closed the connection unexpectedly (5 of 5 runs); Restart read required (3 of 5 runs); The catalog snapshot used for this transaction has been invalidated (1 of 5 runs)",
       "differences": {},
       "distribution": {
         "stopped": 5
       },
+      "errors": [
+        "server closed the connection unexpectedly (5 of 5 runs)",
+        "Restart read required (3 of 5 runs)",
+        "The catalog snapshot used for this transaction has been invalidated (1 of 5 runs)"
+      ],
       "headline": "stopped",
       "journey": "observability",
       "label": "stopped 5/5",
@@ -7283,7 +7367,11 @@
             "3": {
               "crash": true,
               "log": "yugabyte.j_82944cec.3.log"
-            }
+            },
+            "errors": [
+              "server closed the connection unexpectedly",
+              "The catalog snapshot used for this transaction has been invalidated"
+            ]
           },
           "outputs": {},
           "step_outcomes": [
@@ -7311,7 +7399,11 @@
             "3": {
               "crash": true,
               "log": "yugabyte.j_0dfe4f46.3.log"
-            }
+            },
+            "errors": [
+              "server closed the connection unexpectedly",
+              "Restart read required"
+            ]
           },
           "outputs": {},
           "step_outcomes": [
@@ -7339,7 +7431,11 @@
             "3": {
               "crash": true,
               "log": "yugabyte.j_3d502e2e.3.log"
-            }
+            },
+            "errors": [
+              "server closed the connection unexpectedly",
+              "Restart read required"
+            ]
           },
           "outputs": {},
           "step_outcomes": [
@@ -7367,7 +7463,11 @@
             "3": {
               "crash": true,
               "log": "yugabyte.j_b1747410.3.log"
-            }
+            },
+            "errors": [
+              "server closed the connection unexpectedly",
+              "Restart read required"
+            ]
           },
           "outputs": {},
           "step_outcomes": [
@@ -7395,7 +7495,10 @@
             "3": {
               "crash": true,
               "log": "yugabyte.j_2469c2e7.3.log"
-            }
+            },
+            "errors": [
+              "server closed the connection unexpectedly"
+            ]
           },
           "outputs": {},
           "step_outcomes": [
@@ -7422,6 +7525,7 @@
       "distribution": {
         "passed": 5
       },
+      "errors": [],
       "headline": "control",
       "journey": "incremental",
       "label": "control \u00b7 4 models",
@@ -7673,6 +7777,7 @@
       "distribution": {
         "passed": 5
       },
+      "errors": [],
       "headline": "same output",
       "journey": "incremental",
       "label": "completed \u00b7 same output",
@@ -7924,6 +8029,7 @@
       "distribution": {
         "passed": 5
       },
+      "errors": [],
       "headline": "same output",
       "journey": "incremental",
       "label": "completed \u00b7 same output",
@@ -8175,6 +8281,7 @@
       "distribution": {
         "passed": 5
       },
+      "errors": [],
       "headline": "same output",
       "journey": "incremental",
       "label": "completed \u00b7 same output",
@@ -8426,6 +8533,7 @@
       "distribution": {
         "passed": 5
       },
+      "errors": [],
       "headline": "control",
       "journey": "snapshots",
       "label": "control \u00b7 4 models",
@@ -8657,6 +8765,7 @@
       "distribution": {
         "passed": 5
       },
+      "errors": [],
       "headline": "same output",
       "journey": "snapshots",
       "label": "completed \u00b7 same output",
@@ -8888,6 +8997,7 @@
       "distribution": {
         "passed": 5
       },
+      "errors": [],
       "headline": "same output",
       "journey": "snapshots",
       "label": "completed \u00b7 same output",
@@ -9119,6 +9229,7 @@
       "distribution": {
         "passed": 5
       },
+      "errors": [],
       "headline": "same output",
       "journey": "snapshots",
       "label": "completed \u00b7 same output",
@@ -9346,9 +9457,9 @@
   "method": "1.0.0",
   "missing": [],
   "notes": [
-    "YugabyteDB \u00b7 A first dbt project: stopped at dbt run in 5 of 5 runs.",
-    "YugabyteDB \u00b7 Project build with dbt packages: stopped at dbt build in 5 of 5 runs (crash signals per run: 1, 1).",
-    "YugabyteDB \u00b7 Add an observability package: stopped at dbt run --select elementary in 5 of 5 runs (crash signals per run: 13, 10, 11, 11, 11)."
+    "YugabyteDB \u00b7 A first dbt project: stopped at dbt run in 5 of 5 runs; errors: Restart read required (5 of 5 runs).",
+    "YugabyteDB \u00b7 Project build with dbt packages: stopped at dbt build in 5 of 5 runs (crash signals per run: 1, 1); errors: Restart read required (5 of 5 runs); The catalog snapshot used for this transaction has been invalidated (4 of 5 runs); server closed the connection unexpectedly (2 of 5 runs).",
+    "YugabyteDB \u00b7 Add an observability package: stopped at dbt run --select elementary in 5 of 5 runs (crash signals per run: 13, 10, 11, 11, 11); errors: server closed the connection unexpectedly (5 of 5 runs); Restart read required (3 of 5 runs); The catalog snapshot used for this transaction has been invalidated (1 of 5 runs)."
   ],
   "page_version": "journeys-1",
   "report_id": "dbt-postgres",
@@ -9363,6 +9474,7 @@
           "distribution": {
             "passed": 5
           },
+          "errors": [],
           "headline": "control",
           "journey": "first-project",
           "label": "control \u00b7 8 models",
@@ -9714,6 +9826,7 @@
           "distribution": {
             "passed": 5
           },
+          "errors": [],
           "headline": "same output",
           "journey": "first-project",
           "label": "completed \u00b7 same output",
@@ -10065,6 +10178,7 @@
           "distribution": {
             "passed": 5
           },
+          "errors": [],
           "headline": "same output",
           "journey": "first-project",
           "label": "completed \u00b7 same output",
@@ -10411,11 +10525,14 @@
         {
           "aggregate": "stopped",
           "crash_counts": [],
-          "detail": "stopped at dbt run in 5 of 5 runs",
+          "detail": "stopped at dbt run in 5 of 5 runs; errors: Restart read required (5 of 5 runs)",
           "differences": {},
           "distribution": {
             "stopped": 5
           },
+          "errors": [
+            "Restart read required (5 of 5 runs)"
+          ],
           "headline": "stopped",
           "journey": "first-project",
           "label": "stopped 5/5",
@@ -10434,7 +10551,10 @@
                 },
                 "2": {
                   "log": "yugabyte.j_6483d035.2.log"
-                }
+                },
+                "errors": [
+                  "Restart read required"
+                ]
               },
               "outputs": {},
               "step_outcomes": [
@@ -10456,7 +10576,10 @@
                 },
                 "2": {
                   "log": "yugabyte.j_623dca34.2.log"
-                }
+                },
+                "errors": [
+                  "Restart read required"
+                ]
               },
               "outputs": {},
               "step_outcomes": [
@@ -10478,7 +10601,10 @@
                 },
                 "2": {
                   "log": "yugabyte.j_7a1f3026.2.log"
-                }
+                },
+                "errors": [
+                  "Restart read required"
+                ]
               },
               "outputs": {},
               "step_outcomes": [
@@ -10500,7 +10626,10 @@
                 },
                 "2": {
                   "log": "yugabyte.j_e49ade7c.2.log"
-                }
+                },
+                "errors": [
+                  "Restart read required"
+                ]
               },
               "outputs": {},
               "step_outcomes": [
@@ -10522,7 +10651,10 @@
                 },
                 "2": {
                   "log": "yugabyte.j_425a587f.2.log"
-                }
+                },
+                "errors": [
+                  "Restart read required"
+                ]
               },
               "outputs": {},
               "step_outcomes": [
@@ -10554,6 +10686,7 @@
           "distribution": {
             "passed": 5
           },
+          "errors": [],
           "headline": "control",
           "journey": "project-build",
           "label": "control \u00b7 19 models",
@@ -11180,6 +11313,7 @@
           "distribution": {
             "passed": 5
           },
+          "errors": [],
           "headline": "same output",
           "journey": "project-build",
           "label": "completed \u00b7 same output",
@@ -11806,6 +11940,7 @@
           "distribution": {
             "passed": 5
           },
+          "errors": [],
           "headline": "same output",
           "journey": "project-build",
           "label": "completed \u00b7 same output",
@@ -12430,11 +12565,16 @@
             1,
             1
           ],
-          "detail": "stopped at dbt build in 5 of 5 runs (crash signals per run: 1, 1)",
+          "detail": "stopped at dbt build in 5 of 5 runs (crash signals per run: 1, 1); errors: Restart read required (5 of 5 runs); The catalog snapshot used for this transaction has been invalidated (4 of 5 runs); server closed the connection unexpectedly (2 of 5 runs)",
           "differences": {},
           "distribution": {
             "stopped": 5
           },
+          "errors": [
+            "Restart read required (5 of 5 runs)",
+            "The catalog snapshot used for this transaction has been invalidated (4 of 5 runs)",
+            "server closed the connection unexpectedly (2 of 5 runs)"
+          ],
           "headline": "stopped",
           "journey": "project-build",
           "label": "stopped 5/5",
@@ -12457,7 +12597,12 @@
                 "3": {
                   "crash": true,
                   "log": "yugabyte.j_47703d7e.3.log"
-                }
+                },
+                "errors": [
+                  "Restart read required",
+                  "The catalog snapshot used for this transaction has been invalidated",
+                  "server closed the connection unexpectedly"
+                ]
               },
               "outputs": {},
               "step_outcomes": [
@@ -12483,7 +12628,12 @@
                 "3": {
                   "crash": true,
                   "log": "yugabyte.j_2fe263e8.3.log"
-                }
+                },
+                "errors": [
+                  "Restart read required",
+                  "The catalog snapshot used for this transaction has been invalidated",
+                  "server closed the connection unexpectedly"
+                ]
               },
               "outputs": {},
               "step_outcomes": [
@@ -12508,7 +12658,11 @@
                 },
                 "3": {
                   "log": "yugabyte.j_8c7fc9ff.3.log"
-                }
+                },
+                "errors": [
+                  "Restart read required",
+                  "The catalog snapshot used for this transaction has been invalidated"
+                ]
               },
               "outputs": {},
               "step_outcomes": [
@@ -12533,7 +12687,11 @@
                 },
                 "3": {
                   "log": "yugabyte.j_dda5d13f.3.log"
-                }
+                },
+                "errors": [
+                  "Restart read required",
+                  "The catalog snapshot used for this transaction has been invalidated"
+                ]
               },
               "outputs": {},
               "step_outcomes": [
@@ -12555,7 +12713,10 @@
                 },
                 "2": {
                   "log": "yugabyte.j_443bb153.2.log"
-                }
+                },
+                "errors": [
+                  "Restart read required"
+                ]
               },
               "outputs": {},
               "step_outcomes": [
@@ -12587,6 +12748,7 @@
           "distribution": {
             "passed": 5
           },
+          "errors": [],
           "headline": "control",
           "journey": "observability",
           "label": "control \u00b7 29 models",
@@ -13728,6 +13890,7 @@
           "distribution": {
             "passed": 5
           },
+          "errors": [],
           "headline": "same output",
           "journey": "observability",
           "label": "completed \u00b7 same output",
@@ -14869,6 +15032,7 @@
           "distribution": {
             "passed": 5
           },
+          "errors": [],
           "headline": "same output",
           "journey": "observability",
           "label": "completed \u00b7 same output",
@@ -16011,11 +16175,16 @@
             11,
             11
           ],
-          "detail": "stopped at dbt run --select elementary in 5 of 5 runs (crash signals per run: 13, 10, 11, 11, 11)",
+          "detail": "stopped at dbt run --select elementary in 5 of 5 runs (crash signals per run: 13, 10, 11, 11, 11); errors: server closed the connection unexpectedly (5 of 5 runs); Restart read required (3 of 5 runs); The catalog snapshot used for this transaction has been invalidated (1 of 5 runs)",
           "differences": {},
           "distribution": {
             "stopped": 5
           },
+          "errors": [
+            "server closed the connection unexpectedly (5 of 5 runs)",
+            "Restart read required (3 of 5 runs)",
+            "The catalog snapshot used for this transaction has been invalidated (1 of 5 runs)"
+          ],
           "headline": "stopped",
           "journey": "observability",
           "label": "stopped 5/5",
@@ -16038,7 +16207,11 @@
                 "3": {
                   "crash": true,
                   "log": "yugabyte.j_82944cec.3.log"
-                }
+                },
+                "errors": [
+                  "server closed the connection unexpectedly",
+                  "The catalog snapshot used for this transaction has been invalidated"
+                ]
               },
               "outputs": {},
               "step_outcomes": [
@@ -16066,7 +16239,11 @@
                 "3": {
                   "crash": true,
                   "log": "yugabyte.j_0dfe4f46.3.log"
-                }
+                },
+                "errors": [
+                  "server closed the connection unexpectedly",
+                  "Restart read required"
+                ]
               },
               "outputs": {},
               "step_outcomes": [
@@ -16094,7 +16271,11 @@
                 "3": {
                   "crash": true,
                   "log": "yugabyte.j_3d502e2e.3.log"
-                }
+                },
+                "errors": [
+                  "server closed the connection unexpectedly",
+                  "Restart read required"
+                ]
               },
               "outputs": {},
               "step_outcomes": [
@@ -16122,7 +16303,11 @@
                 "3": {
                   "crash": true,
                   "log": "yugabyte.j_b1747410.3.log"
-                }
+                },
+                "errors": [
+                  "server closed the connection unexpectedly",
+                  "Restart read required"
+                ]
               },
               "outputs": {},
               "step_outcomes": [
@@ -16150,7 +16335,10 @@
                 "3": {
                   "crash": true,
                   "log": "yugabyte.j_2469c2e7.3.log"
-                }
+                },
+                "errors": [
+                  "server closed the connection unexpectedly"
+                ]
               },
               "outputs": {},
               "step_outcomes": [
@@ -16184,6 +16372,7 @@
           "distribution": {
             "passed": 5
           },
+          "errors": [],
           "headline": "control",
           "journey": "incremental",
           "label": "control \u00b7 4 models",
@@ -16435,6 +16624,7 @@
           "distribution": {
             "passed": 5
           },
+          "errors": [],
           "headline": "same output",
           "journey": "incremental",
           "label": "completed \u00b7 same output",
@@ -16686,6 +16876,7 @@
           "distribution": {
             "passed": 5
           },
+          "errors": [],
           "headline": "same output",
           "journey": "incremental",
           "label": "completed \u00b7 same output",
@@ -16937,6 +17128,7 @@
           "distribution": {
             "passed": 5
           },
+          "errors": [],
           "headline": "same output",
           "journey": "incremental",
           "label": "completed \u00b7 same output",
@@ -17195,6 +17387,7 @@
           "distribution": {
             "passed": 5
           },
+          "errors": [],
           "headline": "control",
           "journey": "snapshots",
           "label": "control \u00b7 4 models",
@@ -17426,6 +17619,7 @@
           "distribution": {
             "passed": 5
           },
+          "errors": [],
           "headline": "same output",
           "journey": "snapshots",
           "label": "completed \u00b7 same output",
@@ -17657,6 +17851,7 @@
           "distribution": {
             "passed": 5
           },
+          "errors": [],
           "headline": "same output",
           "journey": "snapshots",
           "label": "completed \u00b7 same output",
@@ -17888,6 +18083,7 @@
           "distribution": {
             "passed": 5
           },
+          "errors": [],
           "headline": "same output",
           "journey": "snapshots",
           "label": "completed \u00b7 same output",
@@ -18157,22 +18353,41 @@
   },
   "synopsis": [
     {
+      "errors": [
+        "Restart read required (5 of 5 runs)"
+      ],
+      "issue": "https://github.com/yugabyte/yugabyte-db/issues/27037",
+      "issue_label": "yugabyte-db#27037",
       "journey": "A first dbt project",
       "source": "Local PostgreSQL",
       "target": "YugabyteDB",
       "text": "Stopped at dbt run in 5 of 5 runs"
     },
     {
+      "errors": [
+        "Restart read required (5 of 5 runs)",
+        "The catalog snapshot used for this transaction has been invalidated (4 of 5 runs)",
+        "server closed the connection unexpectedly (2 of 5 runs)"
+      ],
+      "issue": "https://github.com/yugabyte/yugabyte-db/issues/27037",
+      "issue_label": "yugabyte-db#27037",
       "journey": "Project build with dbt packages",
       "source": "Local PostgreSQL",
       "target": "YugabyteDB",
-      "text": "Stopped at dbt build in 5 of 5 runs, with backends crashing"
+      "text": "Stopped at dbt build in 5 of 5 runs, crash signals in 2 of 5 runs"
     },
     {
+      "errors": [
+        "server closed the connection unexpectedly (5 of 5 runs)",
+        "Restart read required (3 of 5 runs)",
+        "The catalog snapshot used for this transaction has been invalidated (1 of 5 runs)"
+      ],
+      "issue": "https://github.com/yugabyte/yugabyte-db/issues/34630",
+      "issue_label": "yugabyte-db#34630",
       "journey": "Add an observability package",
       "source": "Local PostgreSQL",
       "target": "YugabyteDB",
-      "text": "Stopped at dbt run --select elementary in 5 of 5 runs, with backends crashing"
+      "text": "Stopped at dbt run --select elementary in 5 of 5 runs, crash signals in 5 of 5 runs"
     }
   ],
   "title": "dbt onboarding on Postgres-compatible databases"

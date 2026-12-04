@@ -243,8 +243,8 @@ func TestJourneysSummaryIsSourceTargetJourneySynopsis(t *testing.T) {
 	body := reportBody(t, read(t, filepath.Join(buildJourneys(t, journeysGolden), journeysReportPage)))
 	for _, want := range []string{
 		`<table class="journeys-summary">`,
-		"<th>Source</th><th>Target</th><th>Journey</th><th>Synopsis</th>",
-		"<td>Local PostgreSQL</td><td>YugabyteDB</td><td>Observability package</td><td>Stopped at dbt run in 4 of 5 runs, with backends crashing</td>",
+		"<th>Source</th><th>Target</th><th>Journey</th><th>Synopsis</th><th>Issue</th>",
+		"<td>Local PostgreSQL</td><td>YugabyteDB</td><td>Observability package</td><td>Stopped at dbt run in 4 of 5 runs, crash signals in 4 of 5 runs",
 		"<td>Local PostgreSQL</td><td>pg_duckdb</td><td>Observability package</td><td>Output differs in 1 table: orders</td>",
 	} {
 		if !strings.Contains(body, want) {
@@ -253,6 +253,31 @@ func TestJourneysSummaryIsSourceTargetJourneySynopsis(t *testing.T) {
 	}
 	if strings.Contains(body, `class="journeys-notes"`) {
 		t.Error("the long per-column notes are still on the page; the summary replaces them")
+	}
+}
+
+func TestJourneysSummaryShowsErrorsIssuesAndDefinesCrashSignals(t *testing.T) {
+	temper.Covers(t, "site.journeys_published")
+	dir := mutatedJourneys(t, func(v map[string]any) {
+		v["crash_note"] = "Crash signals are lines in dbt's output that say the database dropped the connection."
+		for _, s := range v["synopsis"].([]any) {
+			row := s.(map[string]any)
+			if row["target"] == "YugabyteDB" {
+				row["errors"] = []any{"Restart read required (5 of 5 runs)"}
+				row["issue"], row["issue_label"] = "https://github.com/yugabyte/yugabyte-db/issues/27037", "yugabyte-db#27037"
+			}
+		}
+	})
+	body := reportBody(t, read(t, filepath.Join(buildJourneys(t, dir), journeysReportPage)))
+	for _, want := range []string{
+		"<th>Synopsis</th><th>Issue</th>",
+		`<span class="synopsis-error">Restart read required (5 of 5 runs)</span>`,
+		`<a href="https://github.com/yugabyte/yugabyte-db/issues/27037" target="_blank" rel="noopener">yugabyte-db#27037</a>`,
+		`<p class="crash-note">Crash signals are lines in dbt&#39;s output`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("the summary is missing %s", want)
+		}
 	}
 }
 

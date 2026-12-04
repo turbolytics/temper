@@ -6,6 +6,7 @@
     "title": "dbt onboarding on Postgres-compatible databases",
     "type": "Onboarding journeys"
   },
+  "crash_note": "Crash signals are lines in dbt's output that say the database dropped the connection or a backend process died. The lines counted contain: \u201cserver closed the connection unexpectedly\u201d, \u201cterminated by signal 11\u201d, \u201cSegmentation fault\u201d, \u201cSIGSEGV\u201d, \u201cterminating connection due to\u201d.",
   "findings": [
     {
       "aggregate": "stopped",
@@ -283,6 +284,7 @@
       "distribution": {
         "passed": 5
       },
+      "errors": [],
       "headline": "control",
       "journey": "first-project",
       "label": "control \u00b7 4 models",
@@ -469,6 +471,7 @@
       "distribution": {
         "passed": 5
       },
+      "errors": [],
       "headline": "same output",
       "journey": "first-project",
       "label": "completed \u00b7 same output",
@@ -655,6 +658,7 @@
       "distribution": {
         "passed": 5
       },
+      "errors": [],
       "headline": "same output",
       "journey": "first-project",
       "label": "completed \u00b7 same output",
@@ -841,6 +845,7 @@
       "distribution": {
         "passed": 5
       },
+      "errors": [],
       "headline": "same output",
       "journey": "first-project",
       "label": "completed \u00b7 same output",
@@ -1027,6 +1032,7 @@
       "distribution": {
         "passed": 5
       },
+      "errors": [],
       "headline": "control",
       "journey": "observability",
       "label": "control \u00b7 4 models",
@@ -1215,6 +1221,7 @@
       "distribution": {
         "wrong result": 5
       },
+      "errors": [],
       "headline": "differs",
       "journey": "observability",
       "label": "completed \u00b7 1 of 4 models differ",
@@ -1403,6 +1410,7 @@
       "distribution": {
         "passed": 5
       },
+      "errors": [],
       "headline": "same output",
       "journey": "observability",
       "label": "completed \u00b7 same output",
@@ -1595,6 +1603,7 @@
         "passed": 1,
         "stopped": 4
       },
+      "errors": [],
       "headline": "stopped",
       "journey": "observability",
       "label": "stopped 4/5",
@@ -1709,6 +1718,7 @@
           "distribution": {
             "passed": 5
           },
+          "errors": [],
           "headline": "control",
           "journey": "first-project",
           "label": "control \u00b7 4 models",
@@ -1895,6 +1905,7 @@
           "distribution": {
             "passed": 5
           },
+          "errors": [],
           "headline": "same output",
           "journey": "first-project",
           "label": "completed \u00b7 same output",
@@ -2081,6 +2092,7 @@
           "distribution": {
             "passed": 5
           },
+          "errors": [],
           "headline": "same output",
           "journey": "first-project",
           "label": "completed \u00b7 same output",
@@ -2267,6 +2279,7 @@
           "distribution": {
             "passed": 5
           },
+          "errors": [],
           "headline": "same output",
           "journey": "first-project",
           "label": "completed \u00b7 same output",
@@ -2460,6 +2473,7 @@
           "distribution": {
             "passed": 5
           },
+          "errors": [],
           "headline": "control",
           "journey": "observability",
           "label": "control \u00b7 4 models",
@@ -2648,6 +2662,7 @@
           "distribution": {
             "wrong result": 5
           },
+          "errors": [],
           "headline": "differs",
           "journey": "observability",
           "label": "completed \u00b7 1 of 4 models differ",
@@ -2836,6 +2851,7 @@
           "distribution": {
             "passed": 5
           },
+          "errors": [],
           "headline": "same output",
           "journey": "observability",
           "label": "completed \u00b7 same output",
@@ -3028,6 +3044,7 @@
             "passed": 1,
             "stopped": 4
           },
+          "errors": [],
           "headline": "stopped",
           "journey": "observability",
           "label": "stopped 4/5",
@@ -3169,16 +3186,22 @@
   },
   "synopsis": [
     {
+      "errors": [],
+      "issue": "https://github.com/duckdb/pg_duckdb/issues/1098",
+      "issue_label": "pg_duckdb#1098",
       "journey": "Observability package",
       "source": "Local PostgreSQL",
       "target": "pg_duckdb",
       "text": "Output differs in 1 table: orders"
     },
     {
+      "errors": [],
+      "issue": "https://github.com/yugabyte/yugabyte-db/issues/34630",
+      "issue_label": "yugabyte-db#34630",
       "journey": "Observability package",
       "source": "Local PostgreSQL",
       "target": "YugabyteDB",
-      "text": "Stopped at dbt run in 4 of 5 runs, with backends crashing"
+      "text": "Stopped at dbt run in 4 of 5 runs, crash signals in 4 of 5 runs"
     }
   ],
   "title": "dbt onboarding on Postgres-compatible databases"

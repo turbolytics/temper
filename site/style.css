@@ -437,3 +437,6 @@ table.journeys-summary { width: 100%; border-collapse: collapse; margin: 14px 0 
 .journeys-summary th { font: 500 12px var(--font-mono); text-transform: uppercase; letter-spacing: 0.1em; color: var(--text-faint); text-align: left; padding: 0 12px 8px 0; border-bottom: 1px solid var(--border-strong); }
 .journeys-summary td { padding: 9px 12px 9px 0; border-bottom: 1px solid var(--border); color: var(--text-muted); vertical-align: top; }
 .journeys-summary td:last-child { color: var(--text); }
+.journeys-summary .synopsis-error { display: block; margin-top: 4px; font: 12px var(--font-mono); color: var(--text-muted); }
+.journeys-summary td a { white-space: nowrap; }
+.crash-note { margin: 10px 0 0; font-size: 13px; color: var(--text-faint); }

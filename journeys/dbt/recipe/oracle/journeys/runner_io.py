@@ -31,6 +31,39 @@ def count_crashes(log_text: str) -> int:
     )
 
 
+def crash_signal_definition() -> str:
+    """What the page calls a crash signal, generated from the markers counted above."""
+    markers = ", ".join(f"“{m.pattern}”" for m in CRASH_MARKERS)
+    return ("Crash signals are lines in dbt's output that say the database dropped the "
+            f"connection or a backend process died. The lines counted contain: {markers}.")
+
+
+_ANSI = re.compile(r"\x1b\[[0-9;]*m")
+_DBT_ERROR = re.compile(r"\b(Database|Runtime|Compilation) Error in ")
+
+
+def stop_errors(log_text: str) -> List[str]:
+    """The distinct error messages dbt printed, in order of first appearance.
+
+    dbt prints the message on the line after "<Kind> Error in model ...". Only
+    the first sentence is kept (detail such as catalog version numbers varies
+    run to run), and a bracketed line, which wraps a message already printed
+    plainly, is skipped.
+    """
+    lines = [_ANSI.sub("", line) for line in log_text.splitlines()]
+    out = []
+    for i, line in enumerate(lines[:-1]):
+        if not _DBT_ERROR.search(line):
+            continue
+        msg = lines[i + 1].strip()
+        if not msg or msg.startswith("["):
+            continue
+        msg = msg.split(". ", 1)[0].rstrip(".")
+        if msg not in out:
+            out.append(msg)
+    return out
+
+
 def run_with_timeout(cmd: List[str], timeout: float):
     """(exit code, output, timed out). A step that hangs is killed, never waited on
     forever, and its partial output is kept as evidence."""
