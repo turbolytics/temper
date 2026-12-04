@@ -138,6 +138,36 @@ func TestCallToActionIsTheSameOnEveryReport(t *testing.T) {
 	}
 }
 
+func TestAReportNeverSharedWithItsMaintainersSaysOnlyWhenItRan(t *testing.T) {
+	temper.Covers(t, "site.compatibility_published")
+	reports := snapshots(t)
+	p := filepath.Join(reports, "postgres-17", "zebradb.release", "page.json")
+	b, err := os.ReadFile(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var v map[string]any
+	if err := json.Unmarshal(b, &v); err != nil {
+		t.Fatal(err)
+	}
+	v["review"] = map[string]any{"shared": "", "where": "", "where_label": "", "until": "", "corrected": false}
+	b, _ = json.Marshal(v)
+	if err := os.WriteFile(p, b, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	zebra := read(t, filepath.Join(buildFrom(t, reports), zebraPage))
+	want := `<p class="note" id="review">Tested on 2026-11-29 with method `
+	if !strings.Contains(zebra, want) {
+		t.Errorf("page lacks %q", want)
+	}
+	if !strings.Contains(zebra, `Corrections welcome: <a href="https://github.com/turbolytics/temper/issues">open an issue on GitHub</a>.</p>`) {
+		t.Error("page doesn't say where to send a correction")
+	}
+	if strings.Contains(zebra, "shared with the maintainers") || strings.Contains(zebra, "Reply there") {
+		t.Error("page claims a review that never happened")
+	}
+}
+
 func TestReviewTimelineComesFromThePageFile(t *testing.T) {
 	temper.Covers(t, "site.compatibility_published")
 	out := buildReports(t)

@@ -79,7 +79,7 @@ make confirm-compat-postgres SUBJECT={{.Subject}} RESULTS=../compat-results</cod
 <aside class="cta">
 <p><strong>Want this for your product?</strong> We run the same check privately on your versions and your customers' workloads, then rerun it on every release. <a href="{{$.ReportRequest}}">Get in touch</a></p>
 </aside>
-<p class="note" id="review">Initial findings shared with the maintainers on {{.Review.Shared}} (<a href="{{.Review.Where}}">{{.Review.WhereLabel}}</a>). Full rerun on {{.Tested}} with method {{.Method.Version}}. {{if .Review.Until}}Corrections welcome through {{.Review.Until}}.{{else}}Corrections welcome.{{end}}{{if .Review.Corrected}} Their corrections are included.{{end}} Reply there or open an issue.</p>
+{{if .Review.Shared}}<p class="note" id="review">Initial findings shared with the maintainers on {{.Review.Shared}} (<a href="{{.Review.Where}}">{{.Review.WhereLabel}}</a>). Full rerun on {{.Tested}} with method {{.Method.Version}}. {{if .Review.Until}}Corrections welcome through {{.Review.Until}}.{{else}}Corrections welcome.{{end}}{{if .Review.Corrected}} Their corrections are included.{{end}} Reply there or open an issue.</p>{{else}}<p class="note" id="review">Tested on {{.Tested}} with method {{.Method.Version}}. Corrections welcome: <a href="https://github.com/turbolytics/temper/issues">open an issue on GitHub</a>.</p>{{end}}
 </div>
 {{end}}
 {{end}}

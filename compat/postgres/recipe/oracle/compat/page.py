@@ -276,12 +276,10 @@ def _load_review(path: Path, private: bool = False) -> dict:
         raise SystemExit(f"review.yml can't set {', '.join(unknown)}")
     if not private and rv.get("status") != "published":
         raise SystemExit(f"review.yml status is {rv.get('status')!r}: only a published report goes public")
-    note = rv.get("review") if isinstance(rv.get("review"), dict) else {}
     need = {"name": rv.get("name"), "version": rv.get("version"), "report_id": rv.get("report_id"),
             "tested": rv.get("tested")}
-    if not private:  # a private report hasn't been shared or published yet
-        need |= {"held_up": rv.get("held_up"), "review.shared": note.get("shared"),
-                 "review.where": note.get("where"), "discussion": rv.get("discussion")}
+    if not private:  # where the report was shared is optional: the page says only when it ran
+        need["held_up"] = rv.get("held_up")
     for key, v in need.items():
         if not str(v or "").strip():
             raise SystemExit(f"review.yml lacks {key}, which a published report needs")
