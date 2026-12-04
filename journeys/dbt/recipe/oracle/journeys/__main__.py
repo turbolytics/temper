@@ -6,6 +6,7 @@ COMMANDS = {
     # command: module whose main(argv) -> int runs it
     "run": "cli_run",
     "page": "page",
+    "standalone": "standalone",
 }
 
 

@@ -3,7 +3,7 @@
 TEMPER  := go run ./cmd/temper
 EXAMPLE := examples/inventory
 
-.PHONY: test evidence matrix check-matrix example example-matrix compat-postgres check-compat-postgres isolate-compat-postgres confirm-compat-postgres inherit-compat-postgres pdf-compat-report publish-compat-report correctness-clickhouse check-correctness-clickhouse journeys-dbt publish-journeys-report check-journeys-dbt site serve-site refresh-projects findings-check og-image
+.PHONY: test evidence matrix check-matrix example example-matrix compat-postgres check-compat-postgres isolate-compat-postgres confirm-compat-postgres inherit-compat-postgres pdf-compat-report publish-compat-report correctness-clickhouse check-correctness-clickhouse journeys-dbt publish-journeys-report private-journeys-report check-journeys-dbt site serve-site refresh-projects findings-check og-image
 
 test:
 	go vet ./...
@@ -158,7 +158,7 @@ check-correctness-clickhouse:
 # container; it names its own Compose project per subject and tears it down.
 JOURNEYS         := journeys/dbt
 JOURNEYS_SUBJECTS := pg_duckdb pg_clickhouse yugabyte
-JOURNEYS_REPORT  ?= dbt-postgres
+REPORT           ?= dbt-postgres
 JOURNEYS_K       ?= 5
 journeys-dbt:
 	@test -n "$(RESULTS)" || { echo "set RESULTS to a checkout of the private results repository"; exit 2; }
@@ -178,7 +178,20 @@ publish-journeys-report:
 	mkdir -p site/journeys
 	docker compose -f $(JOURNEYS)/compose.yml run --rm --no-deps \
 		-v $(abspath $(RESULTS))/dbt:/results:ro -v $(CURDIR)/site/journeys:/site-journeys \
-		oracle page --report $(JOURNEYS_REPORT) --root /journeys --results /results --out /site-journeys/$(JOURNEYS_REPORT)
+		oracle page --report $(REPORT) --root /journeys --results /results --out /site-journeys/$(REPORT)
+
+# Render a journeys report that is sent, not published (e.g. one with hosted
+# results): page.json and the built site stay in OUT, never under site/, and the
+# report becomes one self-contained HTML file, OUT/<report>.html.
+#   make private-journeys-report REPORT=dbt-motherduck RESULTS=<dir with ledger/> OUT=<private dir>
+private-journeys-report:
+	@test -n "$(RESULTS)" -a -n "$(OUT)" || { echo "set REPORT, RESULTS (the dir holding ledger/ and review.yml) and OUT (a private dir)"; exit 2; }
+	mkdir -p $(abspath $(OUT))/journeys
+	docker compose -f $(JOURNEYS)/compose.yml run --rm --no-deps -v $(abspath $(RESULTS)):/results:ro \
+		-v $(abspath $(OUT))/journeys:/out oracle page --report $(REPORT) --root /journeys --results /results --out /out/$(REPORT)
+	go run ./site -out $(abspath $(OUT))/site -no-analytics -journeys $(abspath $(OUT))/journeys
+	docker compose -f $(JOURNEYS)/compose.yml run --rm --no-deps -v $(abspath $(OUT)):/o oracle standalone \
+		--page /o/site/journeys/$(REPORT)/index.html --css /o/site/style.css --out /o/$(REPORT).html
 
 check-journeys-dbt:
 	cd $(JOURNEYS)/recipe/oracle && ./oracle pytest -q

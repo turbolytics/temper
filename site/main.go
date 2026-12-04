@@ -21,6 +21,7 @@ func main() {
 	noAnalytics := flag.Bool("no-analytics", false, "leave out the PostHog snippet")
 	refresh := flag.Bool("refresh-projects", false, "update findings/projects.csv from the GitHub API, then exit")
 	check := flag.Bool("check-findings", false, "check every finding's GitHub state, write findings/snapshot.json and print what changed, then exit")
+	journeys := flag.String("journeys", "", "directory of journeys reports to render (default site/journeys); point it at a private directory to render a report that is not published")
 	flag.Parse()
 	if *check {
 		client := &http.Client{Timeout: 30 * time.Second}
@@ -40,7 +41,7 @@ func main() {
 		fmt.Println("updated findings/projects.csv")
 		return
 	}
-	if err := Build(Options{Root: *root, Out: *out, Analytics: !*noAnalytics}); err != nil {
+	if err := Build(Options{Root: *root, Out: *out, Analytics: !*noAnalytics, Journeys: *journeys}); err != nil {
 		fmt.Fprintf(os.Stderr, "site: %v\n", err)
 		os.Exit(1)
 	}
