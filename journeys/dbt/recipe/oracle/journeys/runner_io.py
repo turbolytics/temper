@@ -71,15 +71,24 @@ def _oid_type(oid) -> str:
 _BUILT_KINDS = ("model.", "seed.", "snapshot.")
 
 
-def built_relations(run_results: dict) -> set:
-    """schema.table for every model, seed and snapshot one dbt command built."""
+def built_relations(run_results: dict, manifest: dict = None) -> set:
+    """schema.table for every model, seed and snapshot one dbt command built.
+
+    Uses each result's relation_name; dbt 1.12 leaves it null for seeds, so the
+    manifest's schema and alias fill it in.
+    """
+    nodes = (manifest or {}).get("nodes", {})
     out = set()
     for r in run_results.get("results", []):
-        if not r.get("unique_id", "").startswith(_BUILT_KINDS) or r.get("status") != "success":
+        uid = r.get("unique_id", "")
+        if not uid.startswith(_BUILT_KINDS) or r.get("status") != "success":
             continue
         parts = [p.strip('"') for p in (r.get("relation_name") or "").split(".")]
         if len(parts) >= 2:
             out.add(".".join(parts[-2:]))
+        elif uid in nodes:
+            node = nodes[uid]
+            out.add(f"{node['schema']}.{node.get('alias') or node['name']}")
     return out
 
 
@@ -138,12 +147,18 @@ class LocalRunnerIO:
     def _record_built(self, into: set) -> None:
         import json
 
-        path = os.path.join(self.project_dir, "target", "run_results.json")
+        target = os.path.join(self.project_dir, "target")
         try:
-            with open(path) as fh:
-                into |= built_relations(json.load(fh))
+            with open(os.path.join(target, "run_results.json")) as fh:
+                results = json.load(fh)
         except (OSError, ValueError):
-            pass
+            return
+        try:
+            with open(os.path.join(target, "manifest.json")) as fh:
+                manifest = json.load(fh)
+        except (OSError, ValueError):
+            manifest = None
+        into |= built_relations(results, manifest)
 
     def build_reference(self, journey) -> None:
         """Run the journey once on the reference and keep its database.

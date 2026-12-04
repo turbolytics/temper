@@ -38,6 +38,17 @@ def test_built_relations_reads_dbt_run_results():
     assert built_relations(run_results) == {"public.customers", "public.raw_orders", "snapshots.orders_snapshot"}
 
 
+def test_built_relations_falls_back_to_the_manifest_for_seeds():
+    # dbt 1.12 writes relation_name: null for seeds; the manifest has the schema and alias.
+    from journeys.runner_io import built_relations
+
+    run_results = {"results": [{"unique_id": "seed.jaffle_shop.raw_orders", "status": "success",
+                                "relation_name": None}]}
+    manifest = {"nodes": {"seed.jaffle_shop.raw_orders": {"schema": "public", "alias": "raw_orders",
+                                                           "name": "raw_orders"}}}
+    assert built_relations(run_results, manifest) == {"public.raw_orders"}
+
+
 def test_dbt_cmd_targets_the_project_profile():
     # a journey step's cmd is passed through, with the profiles dir pinned
     cmd = dbt_cmd(["dbt", "run"], profiles_dir="/p", project_dir="/j")
