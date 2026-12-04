@@ -1,18 +1,18 @@
 id: dbt-redshift
-title: dbt v1 and dbt v2 on Amazon Redshift
-# One warehouse, two dbt versions. dbt v1 on Redshift is the answer key, so a
-# difference in the v2 column is a difference between dbt versions, never a
-# Redshift dialect quirk. The claim: does a new user's first hour on Redshift
-# build the same tables on dbt v2 as on dbt v1?
+title: Upgrading dbt projects from v1 to v2 on Amazon Redshift
+# One warehouse, three dbt setups. dbt v1 on Redshift is the answer key: the
+# tables each project builds today. dbt v2 runs each project unchanged, then
+# again after dbt-autofix, dbt Labs' upgrade helper. The claim: does a v1
+# project build the same tables on dbt v2, and does dbt-autofix get it there?
 answer_key: redshift.dbt1
 subjects:
   - redshift.dbt1
   - redshift.dbt2
-# In the order a new analyst meets them: a first project, a real project with
-# packages, an observability package, then two core dbt features.
+  - redshift.dbt2.autofix
+# Each row is an existing v1 project going through the upgrade.
 journeys:
-  - first-project
-  - project-build
-  - observability
-  - incremental
-  - snapshots
+  - upgrade-jaffle-shop
+  - upgrade-first-project
+  - upgrade-incremental
+  - upgrade-snapshots
+  - upgrade-elementary

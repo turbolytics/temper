@@ -177,7 +177,7 @@ def _n(n: int, word: str) -> str:
     return f"{n} {word}" + ("" if n == 1 else "s")
 
 
-def _step_view(phase_id, st, answer_label) -> dict:
+def _step_view(phase_id, st, answer_label, label_of=lambda s: s) -> dict:
     compared = None
     if st.answer_key and answer_label:
         compared = f"Compared with {answer_label}: {', '.join(st.answer_key)}."
@@ -190,6 +190,7 @@ def _step_view(phase_id, st, answer_label) -> dict:
         "source": st.source,
         "read": st.read,
         "answer_key": st.answer_key,
+        "only": f"Only on {', '.join(label_of(s) for s in st.only)}." if st.only else None,
     }
 
 
@@ -204,7 +205,7 @@ def _outputs_line(answer_label, comparable, unstable):
     return text
 
 
-def _journey_view(j, invalid, answer_label, control=((), ())) -> dict:
+def _journey_view(j, invalid, answer_label, control=((), ()), label_of=lambda s: s) -> dict:
     return {
         "id": j.id,
         "name": j.name,
@@ -213,11 +214,11 @@ def _journey_view(j, invalid, answer_label, control=((), ())) -> dict:
         "source": j.source,
         "invalid": j.id in invalid,
         "phases": [
-            {"id": ph.id, "steps": [_step_view(ph.id, st, answer_label) for st in ph.steps]}
+            {"id": ph.id, "steps": [_step_view(ph.id, st, answer_label, label_of) for st in ph.steps]}
             for ph in j.phases
         ],
         # The walkthrough table: every step in order, each naming its phase.
-        "steps": [_step_view(ph.id, st, answer_label) for ph in j.phases for st in ph.steps],
+        "steps": [_step_view(ph.id, st, answer_label, label_of) for ph in j.phases for st in ph.steps],
     }
 
 
@@ -428,7 +429,7 @@ def build_page(report, journeys, subjects: Dict, cells: Dict[Tuple[str, str], ob
         # The Case Studies card, generated like everything else on the page.
         "card": {"type": "Onboarding journeys", "title": report.title, "summary": " ".join([lead] + lines)},
         "subjects": [{"id": sid, "label": label_of(sid)} for sid in report.subjects],
-        "journeys": [_journey_view(j, invalid, answer_label, control[j.id]) for j in journeys],
+        "journeys": [_journey_view(j, invalid, answer_label, control[j.id], label_of) for j in journeys],
         "matrix": matrix,
         "rows": rows,
         "notes": notes,

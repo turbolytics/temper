@@ -90,3 +90,18 @@ def test_project_optional(tmp_path):
     assert j.project is None
     j2 = load_journey(write(tmp_path, VALID + "    project: jaffle-elementary\n"))
     assert j2.project == "jaffle-elementary"
+
+
+def test_a_step_can_be_limited_to_some_subjects(tmp_path):
+    from journeys.load import applies
+    from journeys.subjects import Subject
+    body = VALID.replace('''          - cmd: [dbt, seed]
+            quote: "$ dbt seed"''', '''          - cmd: [dbt-autofix, deprecations]
+            quote: "dbt-autofix deprecations"
+            only: [redshift.dbt2.autofix]''')
+    j = load_journey(write(tmp_path, body))
+    st = j.phases[1].steps[0]
+    assert st.only == ["redshift.dbt2.autofix"]
+    assert applies(st, Subject(id="redshift.dbt2.autofix", adapter="a", label="l"))
+    assert not applies(st, Subject(id="redshift.dbt1", adapter="a", label="l"))
+    assert applies(j.phases[0].steps[0], Subject(id="redshift.dbt1", adapter="a", label="l"))  # no only: every subject

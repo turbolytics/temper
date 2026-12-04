@@ -64,10 +64,10 @@ def stop_errors(log_text: str) -> List[str]:
     return out
 
 
-def run_with_timeout(cmd: List[str], timeout: float):
+def run_with_timeout(cmd: List[str], timeout: float, cwd: str = None):
     """(exit code, output, timed out). A step that hangs is killed, never waited on
     forever, and its partial output is kept as evidence."""
-    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, cwd=cwd)
     try:
         out, _ = proc.communicate(timeout=timeout)
         return proc.returncode, out or "", False
@@ -82,8 +82,9 @@ def dbt_cmd(cmd: List[str], profiles_dir: str, project_dir: str, dbt_bin: str = 
     and project dirs pinned. The journey quotes the command as `dbt ...`; only the
     executable changes."""
     cmd = list(cmd)
-    if cmd and cmd[0] == "dbt":
-        cmd[0] = dbt_bin
+    if not cmd or cmd[0] != "dbt":
+        return cmd  # another tool (dbt-autofix): run as written, in the project directory
+    cmd[0] = dbt_bin
     return cmd + ["--profiles-dir", profiles_dir, "--project-dir", project_dir]
 
 
@@ -229,6 +230,7 @@ class LocalRunnerIO:
         self.subject = subject
         self.reference = reference
         self.project_dir = project_dir
+        self._src_project = project_dir  # never written to: each run copies it
         self.profiles_dir = profiles_dir
         self.log_dir = log_dir
         self.threads = threads
@@ -281,8 +283,18 @@ class LocalRunnerIO:
         with open(os.path.join(self.profiles_dir, "profiles.yml"), "w") as fh:
             fh.write(text)
 
+    def _fresh_project(self, run: str) -> None:
+        """Point dbt at a pristine copy of the journey's project for this run. A step
+        may edit the project (dbt-autofix does), and no run may see another's edits."""
+        import shutil
+
+        dst = os.path.join(self.work_dir, "projects", run)
+        shutil.copytree(self._src_project, dst)
+        self.project_dir = dst
+
     def fresh(self, subject) -> None:
         self._db = "j_" + uuid.uuid4().hex[:8]
+        self._fresh_project(self._db)
         self._start(subject, self._db)
         self._built = {}
 
@@ -310,12 +322,17 @@ class LocalRunnerIO:
         itself, that comparison is the negative control.
         """
         self._ref_db = "ref_" + uuid.uuid4().hex[:8]
+        self._fresh_project(self._ref_db)
         self._start(self.reference, self._ref_db)
         self._db = self._ref_db
         self._ref_built = {}
         schema = self._loc(self.reference, self._ref_db)["schema"]
         steps = [st for ph in journey.phases for st in ph.steps]
+        from journeys.load import applies
+
         for i, st in enumerate(steps):
+            if not applies(st, self.reference):
+                continue
             ok = self.exec_step(self.reference, st, f"ref{i}").exit_code == 0
             self._record_built(self._ref_built, schema)
             if not ok:
@@ -331,7 +348,7 @@ class LocalRunnerIO:
             os.remove(os.path.join(self.project_dir, "target", "run_results.json"))
         except OSError:
             pass
-        code, out, timed_out = run_with_timeout(cmd, self.step_timeout)
+        code, out, timed_out = run_with_timeout(cmd, self.step_timeout, cwd=self.project_dir)
         if self._db != self._ref_db:
             self._record_built(self._built, self._loc(subject, self._db)["schema"])
         from journeys.run import redact_text

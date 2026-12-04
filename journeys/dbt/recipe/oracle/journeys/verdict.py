@@ -13,6 +13,7 @@ PASSED = "passed"
 WRONG_RESULT = "wrong result"
 STOPPED = "stopped"
 NOT_REACHED = "not reached"
+SKIPPED = "skipped"  # a step limited to other subjects: never run here
 
 
 def step_outcome(exit_code: int, comparison: Optional[Comparison]) -> str:

@@ -1,0 +1,80 @@
+# Generated once from journeys/incremental.yml: the same v1 project and steps, plus the
+# upgrade phase from dbt-autofix's README, run only on the autofix column.
+id: upgrade-incremental
+name: Incremental model
+why: A v1 project with an incremental model, built twice as dbt's incremental models docs describe.
+source: https://docs.getdbt.com/docs/build/incremental-models
+commit: fd7bfacae4f497ff044a6a0275268676bf1b64c3
+project: jaffle-incremental
+phases:
+- id: connect
+  steps:
+  - cmd:
+    - dbt
+    - debug
+    does: Checks that dbt can reach the database. Nothing is created yet.
+    quote: $ dbt debug
+    source: https://docs.getdbt.com/docs/build/incremental-models
+    read: 2026-12-04
+- id: upgrade
+  steps:
+  - cmd:
+    - dbt-autofix
+    - deprecations
+    only:
+    - redshift.dbt2.autofix
+    does: Rewrites the project's deprecated code (configs, test arguments) into the form dbt v2 accepts.
+    quote: dbt-autofix deprecations
+    source: https://github.com/dbt-labs/dbt-autofix
+    read: '2026-12-04'
+  - cmd:
+    - dbt-autofix
+    - packages
+    only:
+    - redshift.dbt2.autofix
+    does: Raises any package version that does not support dbt v2 to one that does.
+    quote: dbt-autofix packages
+    source: https://github.com/dbt-labs/dbt-autofix
+    read: '2026-12-04'
+  - cmd:
+    - dbt
+    - deps
+    only:
+    - redshift.dbt2.autofix
+    does: Installs the package versions dbt-autofix chose.
+    quote: If any packages are upgraded, you must run `dbt deps` in your project to install the new versions
+      and update your lock file.
+    source: https://github.com/dbt-labs/dbt-autofix
+    read: '2026-12-04'
+- id: load
+  steps:
+  - cmd:
+    - dbt
+    - seed
+    does: Loads the raw orders CSV into a table.
+    quote: $ dbt seed
+    source: https://docs.getdbt.com/docs/build/incremental-models
+    read: 2026-12-04
+- id: build
+  steps:
+  - cmd:
+    - dbt
+    - run
+    - --select
+    - orders_incremental
+    does: First run. The incremental model has no table yet, so dbt builds it in full from raw orders.
+    quote: dbt run
+    source: https://docs.getdbt.com/docs/build/incremental-models#understand-the-is_incremental-macro
+    read: 2026-12-04
+- id: incremental
+  steps:
+  - cmd:
+    - dbt
+    - run
+    - --select
+    - orders_incremental
+    does: Second run. The table now exists, so dbt adds only rows newer than the latest order_date already
+      in it.
+    quote: dbt run
+    source: https://docs.getdbt.com/docs/build/incremental-models#how-incremental-models-work-in-dbt
+    read: 2026-12-04

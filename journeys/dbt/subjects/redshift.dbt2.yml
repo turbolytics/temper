@@ -1,5 +1,5 @@
 id: redshift.dbt2
-label: Redshift · dbt v2 (2.0.12)
+label: dbt v2 (2.0.12), project unchanged
 # The same Redshift Serverless workgroup and database through dbt v2 (dbt 2.0.12),
 # installed in its own environment; only the dbt version differs from redshift.dbt1.
 # The host is read from REDSHIFT_HOST (it carries an AWS account id, so it stays

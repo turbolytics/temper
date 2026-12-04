@@ -481,3 +481,5 @@ main > section.plan + section { border-top: 0; }
 .example-legend { list-style: none; padding: 0; margin: 16px 0 0; }
 .example-legend li { display: flex; align-items: baseline; gap: 10px; margin: 0 0 6px; font-size: 15px; }
 .example-legend .key { flex: none; width: 12px; height: 12px; border-radius: 3px; border: 1px solid transparent; transform: translateY(1px); }
+
+.step-does .only { display: block; margin-top: 6px; font: 600 12px var(--font-mono); color: var(--accent); }

@@ -62,7 +62,7 @@
 {{range .Steps}}
 <tr>
 <td class="step-cmd"><span class="phase">{{.Phase}}</span><code>{{.Cmd}}</code></td>
-<td class="step-does">{{.Does}}{{if .Compared}}<span class="compared">{{.Compared}}</span>{{end}}<span class="attribution">Quoted: “{{.Quote}}” · <a href="{{.Source}}" target="_blank" rel="noopener">source</a>, read {{.Read}}</span></td>
+<td class="step-does">{{.Does}}{{if .Only}}<span class="only">{{.Only}}</span>{{end}}{{if .Compared}}<span class="compared">{{.Compared}}</span>{{end}}<span class="attribution">Quoted: “{{.Quote}}” · <a href="{{.Source}}" target="_blank" rel="noopener">source</a>, read {{.Read}}</span></td>
 </tr>
 {{end}}
 </tbody>

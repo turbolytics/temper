@@ -38,6 +38,7 @@ def _secrets(*subjects):
     for subj in subjects:
         out.append(subj.connect.get("secret_value"))
         out.append(os.environ.get(subj.connect.get("secret_env", ""), ""))
+        out.append(os.environ.get(subj.connect.get("host_env", ""), ""))  # a host kept out of the repo
     return [x for x in out if x]
 
 

@@ -117,3 +117,13 @@ def test_a_stale_ledger_never_survives_a_rerun(tmp_path):
         fh.write('{"stale": true}\n' * 7)
     cli_run.main(_args(root, out, k="2"), io=FakeIO())
     assert len([l for l in open(os.path.join(ledger_dir, "runs.jsonl")) if l.strip()]) == 2
+
+
+def test_a_host_read_from_the_environment_is_redacted_too(monkeypatch):
+    """A host kept out of the repository (it carries an AWS account id) must not land in a log."""
+    from journeys.cli_run import _secrets
+    from journeys.subjects import Subject
+    monkeypatch.setenv("RS_HOST", "wg.123456789012.us-east-2.redshift-serverless.amazonaws.com")
+    monkeypatch.setenv("RS_PASSWORD", "pw")
+    s = Subject(id="rs", adapter="dbt-redshift", label="rs", connect={"host_env": "RS_HOST", "secret_env": "RS_PASSWORD"})
+    assert set(_secrets(s)) == {"pw", "wg.123456789012.us-east-2.redshift-serverless.amazonaws.com"}

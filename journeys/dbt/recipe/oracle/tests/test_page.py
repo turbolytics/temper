@@ -624,3 +624,10 @@ def test_the_issue_column_shows_only_when_a_row_links_an_issue():
     assert page["synopsis_has_issues"] is False
     review = {"findings": [{"journey": "j", "subject": "yugabyte", "issue": "https://github.com/o/r/issues/1"}]}
     assert build_page(report([PG, "yugabyte"]), [jny("j")], SUBJECTS, cells, review=review)["synopsis_has_issues"] is True
+
+
+def test_the_walkthrough_says_which_columns_a_limited_step_runs_on():
+    j = jny("j")
+    j.phases[0].steps[0].only = ["yugabyte"]
+    page = build_page(report([PG, "yugabyte"]), [j], SUBJECTS, {("j", PG): cell("j", PG, COMPLETED)}, review={})
+    assert page["journeys"][0]["steps"][0]["only"] == "Only on YugabyteDB."

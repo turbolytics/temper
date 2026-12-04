@@ -1,3 +1,4 @@
+import os
 from journeys.runner_io import count_crashes, dbt_cmd
 
 
@@ -259,3 +260,28 @@ def test_teardown_drops_the_reference_builds_schemas_on_a_shared_database(tmp_pa
     con.close()
     assert "ref_abc" not in left and "ref_abc_elementary" not in left
     assert {"ref_abcd", "keep_me"} <= left  # only this cell's reference schemas go
+
+
+def test_a_non_dbt_step_runs_as_written():
+    assert dbt_cmd(["dbt-autofix", "deprecations"], profiles_dir="/p", project_dir="/j") == ["dbt-autofix", "deprecations"]
+
+
+def test_every_run_starts_from_a_pristine_copy_of_the_project(tmp_path):
+    """A step may edit the project (dbt-autofix does); the next run must not see the edit."""
+    from journeys.runner_io import LocalRunnerIO
+    from journeys.subjects import Subject
+    src = tmp_path / "proj"
+    src.mkdir()
+    (src / "dbt_project.yml").write_text("name: p\nprofile: p\n")
+    duck = Subject(id="duckdb.local", adapter="dbt-duckdb", label="d", connect={"via": "file"})
+    io = LocalRunnerIO(duck, duck, project_dir=str(src), profiles_dir=str(tmp_path / "prof"),
+                       log_dir=str(tmp_path / "logs"), work_dir=str(tmp_path / "work"))
+    io.fresh(duck)
+    first = io.project_dir
+    assert first != str(src)
+    with open(os.path.join(first, "dbt_project.yml"), "a") as fh:
+        fh.write("edited: true\n")
+    io.fresh(duck)
+    assert io.project_dir != first
+    assert "edited" not in open(os.path.join(io.project_dir, "dbt_project.yml")).read()
+    assert "edited" not in (src / "dbt_project.yml").read_text()

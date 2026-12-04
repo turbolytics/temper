@@ -82,6 +82,7 @@ type jStep struct {
 	Source    string   `json:"source"`
 	Read      string   `json:"read"`
 	AnswerKey []string `json:"answer_key"`
+	Only      string   `json:"only"` // "Only on <columns>." for a step limited to some subjects
 }
 
 type jPhase struct {

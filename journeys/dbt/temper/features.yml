@@ -44,3 +44,9 @@ features:
   - id: subject.redshift_dbt2
     description: The same Redshift Serverless workgroup and database through dbt v2 (dbt 2.0.12, its own environment in the runner), so the only difference from the answer key is the dbt version. Same credentials and isolation as subject.redshift_dbt1.
     requires: []
+  - id: subject.redshift_dbt2_autofix
+    description: The same Redshift Serverless workgroup and database through dbt v2 (dbt 2.0.12) after dbt-autofix 0.22.6 (deprecations, then packages, then dbt deps) rewrites each run's copy of the project. Same credentials and isolation as subject.redshift_dbt1.
+    requires: []
+  - id: journeys.upgrade_path
+    description: An upgrade journey is an existing dbt v1 project's own steps plus an upgrade phase whose steps run only on the subjects they name (dbt-autofix on the autofix column); on every other subject those steps are skipped, never run. Each run and each reference build starts from a pristine copy of the project, so one run's rewrite never reaches another.
+    requires: []

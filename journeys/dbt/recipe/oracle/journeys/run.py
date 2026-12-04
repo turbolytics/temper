@@ -13,7 +13,8 @@ from typing import Callable, Dict, List, Optional
 
 from journeys import normalize
 from journeys.compare import Comparison, compare_tables
-from journeys.verdict import NOT_REACHED, STOPPED, journey_outcome, step_outcome
+from journeys.load import applies
+from journeys.verdict import NOT_REACHED, SKIPPED, STOPPED, journey_outcome, step_outcome
 
 
 @dataclass
@@ -75,6 +76,9 @@ def _one_run(journey, subject, reference, io) -> RunResult:
         for idx, st in enumerate(steps):
             if stopped:
                 outcomes.append(None)
+                continue
+            if not applies(st, subject):
+                outcomes.append(SKIPPED)
                 continue
             try:
                 ex = io.exec_step(subject, st, idx)

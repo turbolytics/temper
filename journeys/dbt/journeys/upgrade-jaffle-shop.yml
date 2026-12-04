@@ -1,0 +1,81 @@
+# Generated once from journeys/project-build.yml: the same v1 project and steps, plus the
+# upgrade phase from dbt-autofix's README, run only on the autofix column.
+id: upgrade-jaffle-shop
+name: jaffle-shop (v1 edition)
+why: 'dbt Labs'' demo project as it stood for dbt v1 (its jaffle-shop-old branch): community packages
+  (dbt_utils, dbt_date, audit-helper), a year of sample data, and one dbt build. Upgrading a project with
+  packages is where most v1 projects meet dbt v2.'
+source: https://github.com/dbt-labs/jaffle-shop
+commit: 7be2c5838dbdeca8e915d4e46db70e910753d7f6
+phases:
+- id: connect
+  steps:
+  - cmd:
+    - dbt
+    - debug
+    does: Checks that dbt can reach the database. Nothing is created yet.
+    quote: $ dbt debug
+    source: https://github.com/dbt-labs/jaffle-shop/tree/jaffle-shop-old#-load-the-data
+    read: 2026-12-04
+- id: upgrade
+  steps:
+  - cmd:
+    - dbt-autofix
+    - deprecations
+    only:
+    - redshift.dbt2.autofix
+    does: Rewrites the project's deprecated code (configs, test arguments) into the form dbt v2 accepts.
+    quote: dbt-autofix deprecations
+    source: https://github.com/dbt-labs/dbt-autofix
+    read: '2026-12-04'
+  - cmd:
+    - dbt-autofix
+    - packages
+    only:
+    - redshift.dbt2.autofix
+    does: Raises any package version that does not support dbt v2 to one that does.
+    quote: dbt-autofix packages
+    source: https://github.com/dbt-labs/dbt-autofix
+    read: '2026-12-04'
+  - cmd:
+    - dbt
+    - deps
+    only:
+    - redshift.dbt2.autofix
+    does: Installs the package versions dbt-autofix chose.
+    quote: If any packages are upgraded, you must run `dbt deps` in your project to install the new versions
+      and update your lock file.
+    source: https://github.com/dbt-labs/dbt-autofix
+    read: '2026-12-04'
+- id: deps
+  steps:
+  - cmd:
+    - dbt
+    - deps
+    does: Installs the packages the project depends on (dbt_utils, dbt_date and dbt-audit-helper).
+    quote: run a `dbt deps` ... This will install the dbt packages configured in the `packages.yml` file.
+    source: https://github.com/dbt-labs/jaffle-shop/tree/jaffle-shop-old#-load-the-data
+    read: 2026-12-04
+- id: load
+  steps:
+  - cmd:
+    - dbt
+    - seed
+    - --full-refresh
+    - --vars
+    - '{"load_source_data": true}'
+    does: Loads a year of sample jaffle shop data from the project's CSVs into raw tables, replacing any
+      earlier load.
+    quote: 'dbt seed --full-refresh --vars ''{"load_source_data": true}'''
+    source: https://github.com/dbt-labs/jaffle-shop/tree/jaffle-shop-old#-load-the-data
+    read: 2026-12-04
+- id: build
+  steps:
+  - cmd:
+    - dbt
+    - build
+    does: Builds and tests every model in dependency order, from staging to marts such as customers and
+      orders. One failing test fails the build.
+    quote: Run a `dbt build` to build the project.
+    source: https://github.com/dbt-labs/jaffle-shop/tree/jaffle-shop-old#-build-the-project
+    read: 2026-12-04

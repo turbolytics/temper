@@ -24,6 +24,14 @@ class Step:
     answer_key: Optional[List[str]] = None
     # What this step does, in plain words, for the report's walkthrough.
     does: Optional[str] = None
+    # Subject ids this step runs on; None means every subject. A step limited to
+    # some subjects (an upgrade tool, say) is skipped, never run, on the others.
+    only: Optional[List[str]] = None
+
+
+def applies(step: "Step", subject) -> bool:
+    """Whether a step runs on this subject."""
+    return not step.only or subject.id in step.only
 
 
 @dataclass
@@ -60,6 +68,7 @@ def _step(phase_id: str, raw: dict) -> Step:
         read=str(raw["read"]),
         answer_key=list(answer_key) if answer_key else None,
         does=raw.get("does"),
+        only=list(raw["only"]) if raw.get("only") else None,
     )
 
 

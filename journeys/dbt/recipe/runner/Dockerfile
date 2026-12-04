@@ -17,6 +17,10 @@ RUN pip install --no-cache-dir "dbt-redshift==1.11.2"
 # prebuilt wheel for this platform and checks it against a pinned sha256.
 RUN python -m venv /opt/dbt2 && /opt/dbt2/bin/pip install --no-cache-dir "dbt==2.0.12" \
     && /opt/dbt2/bin/dbt --version
+# dbt-autofix, dbt Labs' upgrade helper, in its own environment, for the
+# upgrade journeys' autofix steps (dbt-autofix deprecations / packages).
+RUN python -m venv /opt/autofix && /opt/autofix/bin/pip install --no-cache-dir "dbt-autofix==0.22.6" \
+    && ln -s /opt/autofix/bin/dbt-autofix /usr/local/bin/dbt-autofix && dbt-autofix --help >/dev/null
 
 # The journey projects, pinned by commit. One clone per journey source.
 WORKDIR /projects

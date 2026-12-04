@@ -281,6 +281,18 @@ func TestJourneysSummaryShowsErrorsIssuesAndDefinesCrashSignals(t *testing.T) {
 	}
 }
 
+func TestJourneysWalkthroughNamesTheColumnsALimitedStepRunsOn(t *testing.T) {
+	temper.Covers(t, "site.journeys_published")
+	dir := mutatedJourneys(t, func(v map[string]any) {
+		j := v["journeys"].([]any)[0].(map[string]any)
+		j["steps"].([]any)[0].(map[string]any)["only"] = "Only on dbt v2 after dbt-autofix."
+	})
+	body := reportBody(t, read(t, filepath.Join(buildJourneys(t, dir), journeysReportPage)))
+	if !strings.Contains(body, `<span class="only">Only on dbt v2 after dbt-autofix.</span>`) {
+		t.Error("the walkthrough does not say which columns a limited step runs on")
+	}
+}
+
 func TestJourneysSiteComputesNothing(t *testing.T) {
 	temper.Covers(t, "site.journeys_published")
 	dir := mutatedJourneys(t, func(v map[string]any) { v["page_version"] = "journeys-2" })
