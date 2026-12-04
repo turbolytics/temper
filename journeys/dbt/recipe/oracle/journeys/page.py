@@ -298,6 +298,7 @@ def build_page(report, journeys, subjects: Dict, cells: Dict[Tuple[str, str], ob
         for j in journeys
     ]
 
+    lead = _lead(journeys, report, cells, answer_label)
     return {
         "page_version": PAGE_VERSION,
         "report_id": report.id,
@@ -305,7 +306,9 @@ def build_page(report, journeys, subjects: Dict, cells: Dict[Tuple[str, str], ob
         "answer_key": answer_key,
         "answer_key_label": answer_label,
         "method": method,
-        "lead": _lead(journeys, report, cells, answer_label),
+        "lead": lead,
+        # The Case Studies card, generated like everything else on the page.
+        "card": {"type": "Onboarding journeys", "title": report.title, "summary": " ".join([lead] + lines)},
         "subjects": [{"id": sid, "label": label_of(sid)} for sid in report.subjects],
         "journeys": [_journey_view(j, invalid, answer_label, control[j.id]) for j in journeys],
         "matrix": matrix,

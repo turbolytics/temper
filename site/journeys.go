@@ -16,17 +16,23 @@ const journeysPageVersion = "journeys-1"
 // as the results pipeline wrote it (oracle page). The site renders it and
 // computes nothing: every count, label and outcome was decided by the pipeline.
 type journeysPage struct {
-	PageVersion    string     `json:"page_version"`
-	ReportID       string     `json:"report_id"`
-	Title          string     `json:"title"`
-	AnswerKey      string     `json:"answer_key"`
-	AnswerKeyLabel string     `json:"answer_key_label"`
-	Method         string     `json:"method"`
-	Lead           string     `json:"lead"` // generated from the results by oracle page
-	Subjects       []jSubject `json:"subjects"`
-	Journeys       []jJourney `json:"journeys"`
-	Rows           []jRow     `json:"rows"`
-	Findings       []jFinding `json:"findings"`
+	PageVersion    string `json:"page_version"`
+	ReportID       string `json:"report_id"`
+	Title          string `json:"title"`
+	AnswerKey      string `json:"answer_key"`
+	AnswerKeyLabel string `json:"answer_key_label"`
+	Method         string `json:"method"`
+	Lead           string `json:"lead"` // generated from the results by oracle page
+	// Card is the report's Case Studies card, written by the pipeline.
+	Card struct {
+		Type    string `json:"type"`
+		Title   string `json:"title"`
+		Summary string `json:"summary"`
+	} `json:"card"`
+	Subjects []jSubject `json:"subjects"`
+	Journeys []jJourney `json:"journeys"`
+	Rows     []jRow     `json:"rows"`
+	Findings []jFinding `json:"findings"`
 	// Notes explain every cell that is not a plain pass (where it stopped,
 	// which models differ and why, an exemption's reason), as visible text.
 	Notes   []string `json:"notes"`

@@ -434,3 +434,14 @@ def test_an_invalid_journey_never_colours_a_product_cell_as_a_break():
              ("obs", "yugabyte"): cell("obs", "yugabyte", ["stopped at step 1"] * 5)}
     page = build_page(report([PG, "yugabyte"]), [jny("obs")], SUBJECTS, cells, review={})
     assert _cell(page, "yugabyte")["tone"] == "exempt"
+
+
+def test_page_carries_a_case_study_card_generated_from_the_results():
+    cells = {("a", PG): cell("a", PG, COMPLETED * 5), ("a", "yugabyte"): cell("a", "yugabyte", ["stopped at step 1"] * 5)}
+    page = build_page(report([PG, "yugabyte"]), [jny("a")], SUBJECTS, cells, review={})
+    assert page["card"] == {
+        "type": "Onboarding journeys",
+        "title": "dbt onboarding on Postgres-compatible databases",
+        "summary": "1 journey on 2 databases, 5 runs each on fresh state. Local PostgreSQL is the answer key. "
+                   "1 of 1 journey stops on YugabyteDB.",
+    }
