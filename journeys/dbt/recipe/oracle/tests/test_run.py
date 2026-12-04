@@ -147,3 +147,74 @@ def test_end_run_called_after_every_run():
     io = EndIO([StepExec(exit_code=0)])
     run_cell(journey([step(["dbt", "seed"])]), subject(), REF, k=3, io=io)
     assert io.ended == 3
+
+
+class BoomIO(FakeIO):
+    """Raises from chosen seam calls, the way a crashed or recovering server does."""
+
+    def __init__(self, execs, fresh_fails=(), step_fails=(), compare_fails=False):
+        super().__init__(execs)
+        self.fresh_fails, self.step_fails, self.compare_fails = set(fresh_fails), set(step_fails), compare_fails
+        self.ended = 0
+
+    def fresh(self, subj):
+        self.fresh_calls += 1
+        if self.fresh_calls in self.fresh_fails:
+            raise RuntimeError("the database system is in recovery mode")
+
+    def exec_step(self, subj, step, index):
+        if index in self.step_fails:
+            raise RuntimeError("connection refused")
+        return super().exec_step(subj, step, index)
+
+    def compare_outputs(self, subj):
+        if self.compare_fails:
+            raise RuntimeError("server closed the connection")
+        return {"public.t": {"equal": True, "difference": None}}
+
+    def end_run(self, subj):
+        self.ended += 1
+
+
+def test_a_failed_fresh_start_is_a_stopped_run_not_a_lost_cell():
+    io = BoomIO([StepExec(exit_code=0), StepExec(exit_code=0)], fresh_fails={3})
+    cell = run_cell(journey([step(["dbt", "seed"]), step(["dbt", "run"])]), subject(), REF, k=5, io=io)
+    assert len(cell.runs) == 5
+    assert cell.runs[2].ending == "stopped at step 1"
+    assert "recovery mode" in cell.runs[2].evidence[0]["error"]
+    assert cell.runs[3].ending == "completed"
+
+
+def test_a_step_that_raises_is_stopped_with_evidence():
+    io = BoomIO([StepExec(exit_code=0), StepExec(exit_code=0)], step_fails={1})
+    run = run_cell(journey([step(["dbt", "seed"]), step(["dbt", "run"])]), subject(), REF, k=1, io=io).runs[0]
+    assert run.step_outcomes == ["passed", "stopped"]
+    assert "connection refused" in run.evidence[1]["error"]
+
+
+def test_a_failed_comparison_records_no_outputs_and_says_why():
+    io = BoomIO([StepExec(exit_code=0)], compare_fails=True)
+    run = run_cell(journey([step(["dbt", "run"])]), subject(), REF, k=1, io=io).runs[0]
+    assert run.ending == "completed" and run.outputs == {}
+    assert "server closed" in run.evidence["compare"]["error"]
+
+
+def test_end_run_happens_even_when_the_run_fails():
+    io = BoomIO([StepExec(exit_code=0)], fresh_fails={1, 2})
+    run_cell(journey([step(["dbt", "run"])]), subject(), REF, k=2, io=io)
+    assert io.ended == 2
+
+
+def test_each_run_is_handed_out_as_it_finishes():
+    seen = []
+    run_cell(journey([step(["dbt", "run"])]), subject(), REF, k=3, io=FakeIO([StepExec(exit_code=0)]),
+             on_run=lambda c: seen.append(len(c.runs)))
+    assert seen == [1, 2, 3]
+
+
+def test_reference_ending_roundtrips_the_ledger(tmp_path):
+    cell = run_cell(journey([step(["dbt", "run"])]), subject(), REF, k=1, io=FakeIO([StepExec(exit_code=0)]))
+    cell.reference_ending = "stopped at step 2"
+    path = os.path.join(tmp_path, "runs.jsonl")
+    write_ledger(cell, path)
+    assert read_ledger(path).reference_ending == "stopped at step 2"

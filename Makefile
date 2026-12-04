@@ -151,24 +151,17 @@ check-correctness-clickhouse:
 	@if [ -n "$(RESULTS)" ]; then $(TEMPER) --root $(CH) matrix --check --all-levels --out $(abspath $(RESULTS))/clickhouse || test $$? -eq 1; fi
 
 # dbt onboarding journeys. journeys/dbt holds the method only; its results (the
-# per-run ledger and the generated page.json) go to the private results repo.
-#   make journeys-dbt RESULTS=../compat-results
-# Each journey runs with real dbt against PostgreSQL 17 and each subject,
-# JOURNEYS_K times on fresh state. The oracle drives dbt in the pinned runner
-# container; it names its own Compose project per subject and tears it down.
-JOURNEYS         := journeys/dbt
-JOURNEYS_SUBJECTS := pg_duckdb pg_clickhouse yugabyte
-REPORT           ?= dbt-postgres
-JOURNEYS_K       ?= 5
+# per-run ledger and the generated page.json) go to the private results repo,
+# one directory per report: RESULTS/dbt/<report>/.
+#   make journeys-dbt REPORT=dbt-postgres RESULTS=../compat-results
+# Every cell the report's manifest names runs in the pinned runner container,
+# K times on fresh state (fewer for credentialed subjects); a failed cell fails
+# the target.
+JOURNEYS := journeys/dbt
+REPORT   ?= dbt-postgres
 journeys-dbt:
 	@test -n "$(RESULTS)" || { echo "set RESULTS to a checkout of the private results repository"; exit 2; }
-	docker compose -f $(JOURNEYS)/compose.yml build runner
-	for j in $$(ls $(JOURNEYS)/journeys | sed 's/\.yml$$//'); do \
-	  for s in postgres.local $(JOURNEYS_SUBJECTS); do \
-	    k=$(JOURNEYS_K); case $$s in *.remote|snowflake|bigquery|redshift|motherduck) k=2;; esac; \
-	    sh $(JOURNEYS)/recipe/run.sh $$j $$s $$k $(abspath $(RESULTS))/dbt || true; \
-	  done; \
-	done
+	sh $(JOURNEYS)/recipe/run.sh $(REPORT) $(abspath $(RESULTS))/dbt/$(REPORT)
 
 # Publish one journeys report: oracle page reads the private ledger + review.yml
 # and writes the page under site/journeys/<report>/. Commit the snapshot in a PR.
@@ -177,7 +170,7 @@ publish-journeys-report:
 	@test -n "$(RESULTS)" || { echo "set RESULTS to a checkout of the private results repository"; exit 2; }
 	mkdir -p site/journeys
 	docker compose -f $(JOURNEYS)/compose.yml run --rm --no-deps \
-		-v $(abspath $(RESULTS))/dbt:/results:ro -v $(CURDIR)/site/journeys:/site-journeys \
+		-v $(abspath $(RESULTS))/dbt/$(REPORT):/results:ro -v $(CURDIR)/site/journeys:/site-journeys \
 		oracle page --report $(REPORT) --root /journeys --results /results --out /site-journeys/$(REPORT)
 
 # Render a journeys report that is sent, not published (e.g. one with hosted

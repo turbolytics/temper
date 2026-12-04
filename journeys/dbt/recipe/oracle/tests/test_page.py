@@ -356,6 +356,75 @@ def test_cli_page_follows_manifest_journey_order(tmp_path):
         "subjects: [postgres.local]\njourneys: [zulu, alpha]\n")
     out = str(tmp_path / "site")
     page_mod.main(["--report", "dbt-postgres", "--root", str(root),
-                   "--results", str(tmp_path / "none"), "--out", out])
+                   "--results", str(tmp_path / "none"), "--out", out, "--partial"])
     doc = json.load(open(os.path.join(out, "page.json")))
     assert [j["id"] for j in doc["journeys"]] == ["zulu", "alpha"]
+
+
+# --- what the reader is told: every cell that is not a plain pass explains itself ---
+
+def test_a_stopped_cell_names_the_step_it_stopped_at():
+    cells = {("obs", PG): cell("obs", PG, COMPLETED), ("obs", "yugabyte"): cell("obs", "yugabyte", ["stopped at step 1"] * 5)}
+    page = build_page(report([PG, "yugabyte"]), [jny("obs")], SUBJECTS, cells, review={})
+    assert _cell(page, "yugabyte")["detail"].startswith("stopped at dbt run in 5 of 5 runs")
+    assert any(n.startswith("YugabyteDB · Obs: stopped at dbt run in 5 of 5 runs") for n in page["notes"])
+
+
+def test_differing_models_are_a_visible_note():
+    cells = {("j", PG): ocell("j", PG, CONTROL), ("j", "yugabyte"): ocell("j", "yugabyte", [{"a": True, "b": False}] * 5)}
+    page = build_page(report([PG, "yugabyte"]), [jny("j")], SUBJECTS, cells, review={})
+    assert "YugabyteDB · J: b: b row 1 differs." in page["notes"]
+
+
+def test_an_exemption_reason_is_a_visible_note():
+    review = {"exemptions": [{"journey": "obs", "subject": "yugabyte", "reason": "credentialed, K=1 budget"}]}
+    page = build_page(report([PG, "yugabyte"]), [jny("obs")], SUBJECTS, {("obs", PG): cell("obs", PG, COMPLETED)}, review)
+    assert "YugabyteDB · Obs: credentialed, K=1 budget." in page["notes"]
+
+
+def test_an_undeclared_missing_cell_says_no_result_and_is_listed():
+    page = build_page(report([PG, "yugabyte"]), [jny("obs")], SUBJECTS, {("obs", PG): cell("obs", PG, COMPLETED)}, review={})
+    yb = _cell(page, "yugabyte")
+    assert (yb["label"], yb["tone"]) == ("no result", "missing")
+    assert page["missing"] == [{"journey": "obs", "subject": "yugabyte"}]
+
+
+def test_oracle_page_refuses_missing_cells_unless_partial(tmp_path):
+    root = tmp_path / "proj"
+    for sub in ("journeys", "subjects", "reports"):
+        os.makedirs(root / sub)
+    (root / "journeys" / "first-project.yml").write_text(textwrap.dedent(J))
+    (root / "subjects" / "postgres.local.yml").write_text(S_PG)
+    (root / "reports" / "dbt-postgres.yml").write_text(
+        "id: dbt-postgres\ntitle: t\nanswer_key: postgres.local\nsubjects: [postgres.local]\n")
+    args = ["--report", "dbt-postgres", "--root", str(root), "--results", str(tmp_path / "none"), "--out", str(tmp_path / "s")]
+    assert page_mod.main(args) == 1
+    assert page_mod.main(args + ["--partial"]) == 0
+
+
+def _with_ref(c, ending):
+    c.reference_ending = ending
+    return c
+
+
+def test_a_failed_reference_build_on_the_answer_key_invalidates_the_journey():
+    cells = {("j", PG): _with_ref(ocell("j", PG, CONTROL), "stopped at step 2"),
+             ("j", "yugabyte"): ocell("j", "yugabyte", CONTROL)}
+    page = build_page(report([PG, "yugabyte"]), [jny("j")], SUBJECTS, cells, review={})
+    assert page["journeys"][0]["invalid"] is True
+    assert any("reference build stopped at step 2" in n for n in page["notes"])
+
+
+def test_a_failed_reference_build_on_a_subject_is_not_compared():
+    cells = {("j", PG): ocell("j", PG, CONTROL),
+             ("j", "yugabyte"): _with_ref(ocell("j", "yugabyte", CONTROL), "stopped at step 2")}
+    yb = _cell(build_page(report([PG, "yugabyte"]), [jny("j")], SUBJECTS, cells, review={}), "yugabyte")
+    assert yb["label"] == "completed · not compared"
+    assert "reference build stopped at step 2" in yb["detail"]
+
+
+def test_an_invalid_journey_never_colours_a_product_cell_as_a_break():
+    cells = {("obs", PG): cell("obs", PG, ["stopped at step 1"] * 5),
+             ("obs", "yugabyte"): cell("obs", "yugabyte", ["stopped at step 1"] * 5)}
+    page = build_page(report([PG, "yugabyte"]), [jny("obs")], SUBJECTS, cells, review={})
+    assert _cell(page, "yugabyte")["tone"] == "exempt"

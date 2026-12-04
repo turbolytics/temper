@@ -1563,7 +1563,7 @@
         10,
         10
       ],
-      "detail": "",
+      "detail": "stopped at dbt run in 4 of 5 runs (crash signals per run: 10, 10, 10, 10)",
       "differences": {},
       "distribution": {
         "passed": 1,
@@ -1662,6 +1662,11 @@
     }
   ],
   "method": null,
+  "missing": [],
+  "notes": [
+    "pg_duckdb \u00b7 Observability package: public.orders: row {'order_id': '7', 'amount': '61.00000000000001'} has no match in the answer key.",
+    "YugabyteDB \u00b7 Observability package: stopped at dbt run in 4 of 5 runs (crash signals per run: 10, 10, 10, 10)."
+  ],
   "page_version": "journeys-1",
   "report_id": "dbt-postgres",
   "rows": [
@@ -2967,7 +2972,7 @@
             10,
             10
           ],
-          "detail": "",
+          "detail": "stopped at dbt run in 4 of 5 runs (crash signals per run: 10, 10, 10, 10)",
           "differences": {},
           "distribution": {
             "passed": 1,

@@ -391,6 +391,10 @@ main > section.studies { border-top: 0; padding-top: 0; }
 .cell.pass { background: rgb(92 201 138 / 0.14); border-color: rgb(92 201 138 / 0.45); color: var(--ok); }
 .cell.fail, .cell.warn { background: rgb(224 176 90 / 0.16); border-color: rgb(224 176 90 / 0.55); color: var(--accent); }
 .cell.exempt { background: var(--bg-raised); border: 1px dashed var(--border-strong); color: var(--text-faint); }
+.cell.missing { background: rgb(241 128 111 / 0.08); border: 1px dashed var(--warn); color: var(--warn); }
+.swatch.missing { background: rgb(241 128 111 / 0.15); border: 1px dashed var(--warn); }
+.journeys-notes { margin: 8px 0 0; padding-left: 18px; font-size: 14px; color: var(--text-muted); max-width: var(--measure); }
+.journeys-notes li { margin: 4px 0; overflow-wrap: anywhere; }
 .journeys-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; font: 13px var(--font-mono); color: var(--text-faint); }
 .journeys-legend .swatch { display: inline-block; width: 14px; height: 14px; border-radius: 4px; margin-right: -10px; vertical-align: -2px; border: 1px solid transparent; }
 .swatch.pass { background: rgb(92 201 138 / 0.35); border-color: var(--ok); }

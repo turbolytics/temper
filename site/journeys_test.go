@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"html"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -70,7 +71,7 @@ func TestJourneysExemptCellRendersReason(t *testing.T) {
 			for _, c := range r.(map[string]any)["cells"].([]any) {
 				cell := c.(map[string]any)
 				if cell["journey"] == "observability" && cell["subject"] == "pg_clickhouse" {
-					cell["label"], cell["tone"], cell["exempt_reason"] = "not run", "exempt", reason
+					cell["label"], cell["tone"], cell["exempt_reason"], cell["detail"] = "not run", "exempt", reason, reason
 				}
 			}
 		}
@@ -173,6 +174,46 @@ func TestJourneysExternalLinksOpenInANewTab(t *testing.T) {
 		if !strings.Contains(a, `target="_blank"`) || !strings.Contains(a, `rel="noopener"`) {
 			t.Errorf("an external link does not open in a new tab: %s", a)
 		}
+	}
+}
+
+func TestJourneysShowTheGeneratedOutputComparison(t *testing.T) {
+	temper.Covers(t, "site.journeys_published")
+	page := read(t, filepath.Join(buildJourneys(t, journeysGolden), journeysReportPage))
+	for _, want := range []string{
+		"control · 4 models",      // the answer key's own cell
+		"completed · same output", // a subject whose tables match
+		"Outputs compared with Local PostgreSQL: 4 models.",
+	} {
+		if !strings.Contains(page, want) {
+			t.Errorf("the output comparison is missing %q", want)
+		}
+	}
+}
+
+func TestJourneysNotesExplainEveryCellThatIsNotAPass(t *testing.T) {
+	temper.Covers(t, "site.journeys_published")
+	body := reportBody(t, read(t, filepath.Join(buildJourneys(t, journeysGolden), journeysReportPage)))
+	// Visible text, not only a tooltip: where a cell stopped, and which model differs and why.
+	for _, want := range []string{
+		`<ul class="journeys-notes">`,
+		"YugabyteDB · Observability package: stopped at dbt run in 4 of 5 runs",
+		"pg_duckdb · Observability package: public.orders: row",
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("the notes are missing %q", want)
+		}
+	}
+}
+
+func TestJourneysDescriptionIsTheReportsGeneratedLead(t *testing.T) {
+	temper.Covers(t, "site.journeys_published")
+	b, _ := os.ReadFile(filepath.Join(journeysGolden, "dbt-postgres", "page.json"))
+	var v map[string]any
+	json.Unmarshal(b, &v)
+	page := read(t, filepath.Join(buildJourneys(t, journeysGolden), journeysReportPage))
+	if want := `<meta name="description" content="` + html.EscapeString(v["lead"].(string)) + `">`; !strings.Contains(page, want) {
+		t.Errorf("the page description is not the report's lead; want %s", want)
 	}
 }
 

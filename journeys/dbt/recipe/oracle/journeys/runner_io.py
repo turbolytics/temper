@@ -31,6 +31,19 @@ def count_crashes(log_text: str) -> int:
     )
 
 
+def run_with_timeout(cmd: List[str], timeout: float):
+    """(exit code, output, timed out). A step that hangs is killed, never waited on
+    forever, and its partial output is kept as evidence."""
+    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    try:
+        out, _ = proc.communicate(timeout=timeout)
+        return proc.returncode, out or "", False
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        out, _ = proc.communicate()
+        return -9, out or "", True
+
+
 def dbt_cmd(cmd: List[str], profiles_dir: str, project_dir: str) -> List[str]:
     """A journey step's dbt command with the profiles and project dirs pinned."""
     return list(cmd) + ["--profiles-dir", profiles_dir, "--project-dir", project_dir]
@@ -148,9 +161,11 @@ class LocalRunnerIO:
     """
 
     def __init__(self, subject, reference, project_dir, profiles_dir, log_dir, threads=4,
-                 work_dir=None):
+                 work_dir=None, secrets=None, step_timeout=1800):
         import tempfile
 
+        self.secrets = list(secrets or [])
+        self.step_timeout = step_timeout
         self.subject = subject
         self.reference = reference
         self.project_dir = project_dir
@@ -238,7 +253,8 @@ class LocalRunnerIO:
             ok = self.exec_step(self.reference, st, f"ref{i}").exit_code == 0
             self._record_built(self._ref_built, schema)
             if not ok:
-                break
+                return f"stopped at step {i + 1}"
+        return "completed"
 
     def exec_step(self, subject, step, index):
         from journeys.run import StepExec
@@ -249,19 +265,23 @@ class LocalRunnerIO:
             os.remove(os.path.join(self.project_dir, "target", "run_results.json"))
         except OSError:
             pass
-        proc = subprocess.run(cmd, capture_output=True, text=True)
+        code, out, timed_out = run_with_timeout(cmd, self.step_timeout)
         if self._db != self._ref_db:
             self._record_built(self._built, self._loc(subject, self._db)["schema"])
-        out = (proc.stdout or "") + (proc.stderr or "")
+        from journeys.run import redact_text
+
+        out = redact_text(out, self.secrets)  # a log never carries a credential
         os.makedirs(self.log_dir, exist_ok=True)
         log = os.path.join(self.log_dir, f"{subject.id}.{self._db}.{index}.log")
         with open(log, "w") as fh:
             fh.write(out)
         evidence = {"log": os.path.basename(log)}
+        if timed_out:
+            evidence["timeout"] = f"killed after {self.step_timeout}s"
         crashes = count_crashes(out)
         if crashes:
             evidence["crash"] = True
-        return StepExec(exit_code=proc.returncode, crash_count=crashes, evidence=evidence)
+        return StepExec(exit_code=code, crash_count=crashes, evidence=evidence)
 
     # -- reading tables ----------------------------------------------------
     def _duck(self, loc):

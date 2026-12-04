@@ -99,3 +99,24 @@ def test_duckdb_types_map_to_the_comparison_types():
     assert duck_type("TIMESTAMP") == "timestamp"
     assert duck_type("TIMESTAMP WITH TIME ZONE") == "timestamptz"
     assert duck_type("DATE") == "date"
+
+
+def test_a_step_that_hangs_is_cut_off_and_says_so():
+    from journeys.runner_io import run_with_timeout
+
+    code, out, timed_out = run_with_timeout(["sh", "-c", "echo started; sleep 5"], timeout=0.5)
+    assert timed_out and code != 0
+    assert "started" in out  # the partial output is kept as evidence
+
+
+def test_a_step_that_finishes_is_unchanged():
+    from journeys.runner_io import run_with_timeout
+
+    assert run_with_timeout(["sh", "-c", "echo ok; exit 3"], timeout=5) == (3, "ok\n", False)
+
+
+def test_logs_never_carry_a_secret():
+    from journeys.run import redact_text
+
+    assert redact_text("connecting with md_SECRET123 to md:pg_test1", ["md_SECRET123"]) == \
+        "connecting with ***REDACTED*** to md:pg_test1"

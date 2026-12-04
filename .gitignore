@@ -3,3 +3,6 @@
 
 # The website build (make site)
 /site/_build/
+
+# Credentials for hosted subjects (MotherDuck). Never committed.
+.motherduck-token

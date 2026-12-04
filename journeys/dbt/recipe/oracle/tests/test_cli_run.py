@@ -88,3 +88,32 @@ def test_cli_run_writes_ledger_path(tmp_path):
     ledger = os.path.join(out, "ledger", "first-project.pg_duckdb", "runs.jsonl")
     assert os.path.exists(ledger)
     assert len([l for l in open(ledger) if l.strip()]) == 2  # k=2 runs
+
+
+class RefIO(FakeIO):
+    def build_reference(self, journey):
+        return "stopped at step 1"
+
+
+def _args(root, out, k="1"):
+    return ["--journey", "first-project", "--subject", "pg_duckdb", "--reference", "postgres.local",
+            "--k", k, "--root", root, "--out", out]
+
+
+def test_the_reference_build_outcome_is_recorded(tmp_path):
+    from journeys.run import read_ledger
+
+    root, out = _root(tmp_path), str(tmp_path / "results")
+    cli_run.main(_args(root, out), io=RefIO())
+    cell = read_ledger(os.path.join(out, "ledger", "first-project.pg_duckdb", "runs.jsonl"))
+    assert cell.reference_ending == "stopped at step 1"
+
+
+def test_a_stale_ledger_never_survives_a_rerun(tmp_path):
+    root, out = _root(tmp_path), str(tmp_path / "results")
+    ledger_dir = os.path.join(out, "ledger", "first-project.pg_duckdb")
+    os.makedirs(ledger_dir)
+    with open(os.path.join(ledger_dir, "runs.jsonl"), "w") as fh:
+        fh.write('{"stale": true}\n' * 7)
+    cli_run.main(_args(root, out, k="2"), io=FakeIO())
+    assert len([l for l in open(os.path.join(ledger_dir, "runs.jsonl")) if l.strip()]) == 2

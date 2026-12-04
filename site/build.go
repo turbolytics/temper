@@ -267,7 +267,7 @@ func Build(opts Options) error {
 		out = append(out, struct{ path, tmpl, title, rel, url, description string }{
 			path + "index.html", "journeys-report.html",
 			r.Title + " · Temper by Turbolytics", "../../", path,
-			"Real dbt onboarding journeys run against Postgres-compatible databases, with PostgreSQL 17 as the answer key, and every break linked to the issue it maps to."})
+			r.Lead}) // the description is the report's own generated lead, never site copy
 	}
 	for _, o := range out {
 		p := base

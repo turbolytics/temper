@@ -7,6 +7,7 @@ COMMANDS = {
     "run": "cli_run",
     "page": "page",
     "standalone": "standalone",
+    "plan": "plan",
 }
 
 

@@ -19,9 +19,16 @@ This folder is the method only. Results — the per-run ledger and the generated
 `page.json` — live in the private results repository:
 
 ```
-make journeys-dbt RESULTS=../compat-results
-make publish-journeys-report REPORT=dbt-postgres RESULTS=../compat-results
+make journeys-dbt REPORT=dbt-postgres RESULTS=../compat-results           # run every cell the manifest names
+make publish-journeys-report REPORT=dbt-postgres RESULTS=../compat-results # write site/journeys/dbt-postgres/
+
+# A report that is sent, not published (e.g. hosted results): one HTML file, never under site/.
+make private-journeys-report REPORT=dbt-motherduck RESULTS=<ledger dir> OUT=<private dir>
 ```
+
+Every completed run's output tables are compared with a reference build of the
+answer key, table by table. Models that change between two answer-key builds
+are excluded and named on the page.
 
 Design and plan:
 - `docs/superpowers/specs/2026-12-03-journeys-design.md`

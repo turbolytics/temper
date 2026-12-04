@@ -26,3 +26,12 @@ features:
   - id: subject.yugabyte
     description: YugabyteDB 2026.1.3.1 (yugabytedb/yugabyte:2026.1.3.1-b6), one yugabyted node reusing PostgreSQL 15's query layer.
     requires: []
+  - id: subject.duckdb_local
+    description: DuckDB 2.0.1 in the runner, the version MotherDuck runs, through dbt-duckdb 1.11.1; a fresh database file per run. The answer key for the dbt-duckdb report.
+    requires: []
+  - id: subject.motherduck
+    description: MotherDuck through dbt-duckdb (path md:pg_test1). Credentialed (MOTHERDUCK_TOKEN, never written to a profile, log or ledger); a fresh schema per run, dropped after the run; fewer repeats per cell.
+    requires: []
+  - id: journeys.output_equivalence
+    description: Every model, seed and snapshot a completed run built is compared table by table with a reference build under the declared rules (type_alias, numeric_scale, float_precision, row_order). Models that differ between two builds of the answer key are excluded and named, so a cell reads "same output" only for tables that are stable on the answer key.
+    requires: []

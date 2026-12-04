@@ -27,7 +27,10 @@ type journeysPage struct {
 	Journeys       []jJourney `json:"journeys"`
 	Rows           []jRow     `json:"rows"`
 	Findings       []jFinding `json:"findings"`
-	Summary        struct {
+	// Notes explain every cell that is not a plain pass (where it stopped,
+	// which models differ and why, an exemption's reason), as visible text.
+	Notes   []string `json:"notes"`
+	Summary struct {
 		// Lines are the summary sentences, in the report's subject order.
 		Lines []string `json:"lines"`
 	} `json:"summary"`
@@ -66,7 +69,8 @@ type jPhase struct {
 type jJourney struct {
 	ID      string   `json:"id"`
 	Name    string   `json:"name"`
-	Why     string   `json:"why"` // why this journey matters to a new user
+	Why     string   `json:"why"`     // why this journey matters to a new user
+	Outputs string   `json:"outputs"` // generated: models compared with the answer key, and any excluded
 	Source  string   `json:"source"`
 	Invalid bool     `json:"invalid"`
 	Phases  []jPhase `json:"phases"`
@@ -86,6 +90,7 @@ type jCell struct {
 	Label        string `json:"label"` // the cell's text, e.g. "stopped 4/5"
 	Tone         string `json:"tone"`  // pass, warn, fail or exempt: the colour class
 	ExemptReason string `json:"exempt_reason"`
+	Detail       string `json:"detail"` // why the cell reads as it does; also listed in Notes
 	Runs         []jRun `json:"runs"`
 }
 

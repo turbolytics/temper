@@ -14,6 +14,10 @@ import re
 
 def standalone(html: str, css: str, site_url: str) -> str:
     site_url = site_url.rstrip("/") + "/"
+    # A private report has no public address: never point search engines or
+    # link previews at a page that is not published.
+    html = re.sub(r'\s*<link rel="canonical"[^>]*>', "", html)
+    html = re.sub(r'\s*<meta property="og:url"[^>]*>', "", html)
     html = re.sub(r'<link rel="stylesheet" href="[^"]*style\.css[^"]*">',
                   lambda _m: f"<style>{css}</style>", html, count=1)
     html = re.sub(r'((?:href|src|content)=")(?:\.\./)+', lambda m: m.group(1) + site_url, html)

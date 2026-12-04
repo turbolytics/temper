@@ -31,6 +31,16 @@ def project_dir_for(journey) -> str:
     return "/projects/" + name
 
 
+def _secrets(*subjects):
+    """Every credential a run could echo: secret values, and the value of the
+    environment variable a subject reads its token from."""
+    out = []
+    for subj in subjects:
+        out.append(subj.connect.get("secret_value"))
+        out.append(os.environ.get(subj.connect.get("secret_env", ""), ""))
+    return [x for x in out if x]
+
+
 def _default_io(out: str, journey, subject, reference):
     from journeys.runner_io import LocalRunnerIO
 
@@ -41,6 +51,8 @@ def _default_io(out: str, journey, subject, reference):
         profiles_dir="/runner",
         log_dir=os.path.join(out, "logs"),
         threads=int(os.environ.get("DBT_THREADS", "4")),
+        secrets=_secrets(subject, reference),
+        step_timeout=int(os.environ.get("JOURNEYS_STEP_TIMEOUT", "1800")),
     )
 
 
@@ -58,27 +70,30 @@ def main(argv, io=None) -> int:
     subject = load_subject(os.path.join(args.root, "subjects", args.subject + ".yml"))
     reference = load_subject(os.path.join(args.root, "subjects", args.reference + ".yml"))
 
+    ledger_dir = os.path.join(args.out, "ledger", f"{journey.id}.{subject.id}")
+    os.makedirs(ledger_dir, exist_ok=True)
+    ledger = os.path.join(ledger_dir, "runs.jsonl")
+    if os.path.exists(ledger):
+        os.remove(ledger)  # an earlier run's results never survive a rerun
+    redact = _secrets(subject, reference) or None
+
     if io is None:
         io = _default_io(args.out, journey, subject, reference)
 
     # Build the journey once on the reference first. Every run's outputs are
     # compared with it; on the reference itself that comparison is the negative
-    # control (a model that differs between two reference builds is not comparable).
+    # control (a model that differs between two reference builds is not
+    # comparable). Its outcome is recorded: a failed reference build must not
+    # pass silently as "nothing to compare".
+    reference_ending = None
     if hasattr(io, "build_reference"):
-        io.build_reference(journey)
+        try:
+            reference_ending = io.build_reference(journey) or "completed"
+        except Exception as e:
+            reference_ending = f"stopped: {(str(e).splitlines() or [type(e).__name__])[0][:200]}"
 
-    cell = run_cell(journey, subject, reference, args.k, io)
-
-    ledger_dir = os.path.join(args.out, "ledger", f"{journey.id}.{subject.id}")
-    os.makedirs(ledger_dir, exist_ok=True)
-    # Never write a credential into the ledger: redact a subject's secret value,
-    # and the value of the environment variable it reads its token from.
-    secrets = [subject.connect.get("secret_value"), os.environ.get(subject.connect.get("secret_env", ""), "")]
-    write_ledger(
-        cell,
-        os.path.join(ledger_dir, "runs.jsonl"),
-        redact=[x for x in secrets if x] or None,
-    )
+    run_cell(journey, subject, reference, args.k, io, reference_ending=reference_ending,
+             on_run=lambda cell: write_ledger(cell, ledger, redact=redact))
     if hasattr(io, "teardown"):
         io.teardown()
     return 0

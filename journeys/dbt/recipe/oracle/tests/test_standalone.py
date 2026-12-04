@@ -23,3 +23,10 @@ def test_site_links_point_at_the_public_site():
 def test_a_private_report_is_not_indexed():
     out = standalone(PAGE, "", "https://temper.turbolytics.io/")
     assert '<meta name="robots" content="noindex, nofollow">' in out
+
+
+def test_a_private_report_claims_no_public_address():
+    page = PAGE.replace("<title>T</title>", '<title>T</title>\\n<link rel="canonical" href="https://temper.turbolytics.io/journeys/dbt-motherduck/">\\n<meta property="og:url" content="https://temper.turbolytics.io/journeys/dbt-motherduck/">')
+    out = standalone(page, "", "https://temper.turbolytics.io/")
+    assert 'rel="canonical"' not in out
+    assert 'og:url' not in out

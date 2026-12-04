@@ -178,42 +178,74 @@ def _broke(aggregate) -> bool:
     return aggregate in ("stopped", "wrong result")
 
 
+def _ref_failed(cell) -> bool:
+    return cell is not None and bool(cell.reference_ending) and not cell.reference_ending.startswith("completed")
+
+
+def _join(*parts) -> str:
+    return "; ".join(p for p in parts if p)
+
+
 def build_page(report, journeys, subjects: Dict, cells: Dict[Tuple[str, str], object], review: dict,
                method: str = None) -> dict:
     review = review or {}
-    answer_label = subjects[report.answer_key].label if report.answer_key in subjects else None
+    answer_key = report.answer_key
+    answer_label = subjects[answer_key].label if answer_key in subjects else None
     by_journey = {j.id: j for j in journeys}
+    label_of = lambda sid: subjects[sid].label if sid in subjects else sid
     exemptions = {(e["journey"], e["subject"]): e["reason"] for e in review.get("exemptions", [])}
 
-    # Which journeys are invalid: the answer key ran them and did not complete.
-    # A journey not yet run on the answer key is "not run", never invalid.
-    answer_key = report.answer_key
+    # A journey is invalid when the answer key ran it and did not complete, or
+    # when the answer key's own reference build did not complete (there is then
+    # nothing trustworthy to compare with). Not yet run is never invalid.
     control = {j.id: control_models(cells.get((j.id, answer_key))) for j in journeys}
-    invalid = set()
+    invalid = {}
     for j in journeys:
         key_cell = cells.get((j.id, answer_key))
-        if key_cell and _cell_view(key_cell, control[j.id][0], True)["aggregate"] != "passed":
-            invalid.add(j.id)
+        if key_cell is None:
+            continue
+        if _ref_failed(key_cell):
+            invalid[j.id] = f"the answer key's reference build {key_cell.reference_ending}"
+        elif _cell_view(key_cell, control[j.id][0], True)["aggregate"] != "passed":
+            invalid[j.id] = "did not complete on the answer key"
 
-    matrix = []
+    matrix, missing = [], []
     for j in journeys:
         for sid in report.subjects:
             key = (j.id, sid)
             if key in cells:
-                matrix.append(_cell_view(cells[key], control[j.id][0], sid == answer_key))
+                c = cells[key]
+                ref_failed = sid != answer_key and _ref_failed(c)
+                view = _cell_view(c, [] if ref_failed else control[j.id][0], sid == answer_key)
+                if view["aggregate"] == "stopped":
+                    crashes = view["crash_counts"]
+                    view["detail"] = _join(
+                        f"stopped at {_stopped_at(j, c)} in {view['distribution']['stopped']} of {view['total_runs']} runs"
+                        + (f" (crash signals per run: {', '.join(map(str, crashes))})" if crashes else ""),
+                        view["detail"])
+                if ref_failed:
+                    if view["aggregate"] == "passed":
+                        view["label"], view["tone"] = "completed · not compared", "exempt"
+                    view["detail"] = _join(view["detail"], f"not compared: the reference build {c.reference_ending}")
+            elif key in exemptions:
+                view = {"journey": j.id, "subject": sid, "aggregate": None, "label": "not run",
+                        "tone": "exempt", "distribution": {}, "exempt_reason": exemptions[key],
+                        "detail": exemptions[key]}
             else:
-                matrix.append({
-                    "journey": j.id,
-                    "subject": sid,
-                    "aggregate": None,
-                    "label": "not run",
-                    "tone": "exempt",
-                    "distribution": {},
-                    "exempt_reason": exemptions.get(key, "not run"),
-                    "detail": exemptions.get(key, "not run"),
-                })
+                missing.append({"journey": j.id, "subject": sid})
+                view = {"journey": j.id, "subject": sid, "aggregate": None, "label": "no result",
+                        "tone": "missing", "distribution": {}, "detail": "no result recorded for this cell"}
+            if j.id in invalid:
+                view["tone"] = "exempt"  # an invalid journey is never a product finding
+            matrix.append(view)
 
     by_cell = {(c["journey"], c["subject"]): c for c in matrix}
+
+    # Every cell that is not a plain pass explains itself, as visible text.
+    notes = [f"{by_journey[jid].name}: invalid, {why}." for jid, why in invalid.items()]
+    for c in matrix:
+        if c.get("detail"):
+            notes.append(f"{label_of(c['subject'])} · {by_journey[c['journey']].name}: {c['detail']}.")
 
     # Findings: review.yml says only which cell maps to which issue. Everything
     # the page says about a finding is generated from the results; free text in
@@ -230,7 +262,7 @@ def build_page(report, journeys, subjects: Dict, cells: Dict[Tuple[str, str], ob
             "journey": f["journey"],
             "subject": f["subject"],
             "journey_name": by_journey[f["journey"]].name,
-            "subject_label": subjects[f["subject"]].label if f["subject"] in subjects else f["subject"],
+            "subject_label": label_of(f["subject"]),
             "issue": f.get("issue"),
             "aggregate": c.get("aggregate"),
             "label": c.get("label"),
@@ -247,7 +279,7 @@ def build_page(report, journeys, subjects: Dict, cells: Dict[Tuple[str, str], ob
         )
         by_subject[sid] = {"broke": broke}
         if broke:
-            lines.append(f"{broke} of {len(journeys)} journeys break on {subjects[sid].label}.")
+            lines.append(f"{broke} of {len(journeys)} journeys break on {label_of(sid)}.")
 
     rows = [
         {
@@ -267,10 +299,12 @@ def build_page(report, journeys, subjects: Dict, cells: Dict[Tuple[str, str], ob
         "answer_key_label": answer_label,
         "method": method,
         "lead": _lead(journeys, report, cells, answer_label),
-        "subjects": [{"id": sid, "label": subjects[sid].label} for sid in report.subjects],
+        "subjects": [{"id": sid, "label": label_of(sid)} for sid in report.subjects],
         "journeys": [_journey_view(j, invalid, answer_label, control[j.id]) for j in journeys],
         "matrix": matrix,
         "rows": rows,
+        "notes": notes,
+        "missing": missing,
         "findings": findings,
         "summary": {"journeys_total": len(journeys), "by_subject": by_subject, "lines": lines},
     }
@@ -309,6 +343,8 @@ def main(argv) -> int:
     ap.add_argument("--root", default=os.path.normpath(os.path.join(os.path.dirname(__file__), "..", "..", "..")))
     ap.add_argument("--results", required=True)
     ap.add_argument("--out", required=True)
+    ap.add_argument("--partial", action="store_true",
+                    help="allow cells with no result (a preview while runs are still going)")
     args = ap.parse_args(argv)
     report, journeys, subjects, cells, review = _load_inputs(args.root, args.results, args.report)
     method = None
@@ -317,6 +353,13 @@ def main(argv) -> int:
         with open(method_path) as fh:
             method = fh.read().strip()
     page = build_page(report, journeys, subjects, cells, review, method=method)
+    if page["missing"] and not args.partial:
+        import sys
+
+        cells_txt = ", ".join(f"{m['journey']} x {m['subject']}" for m in page["missing"])
+        print(f"oracle page: no result for {cells_txt}; rerun them, declare an exemption, "
+              f"or pass --partial for a preview", file=sys.stderr)
+        return 1
     os.makedirs(args.out, exist_ok=True)
     with open(os.path.join(args.out, "page.json"), "w") as fh:
         json.dump(page, fh, indent=2, sort_keys=True)
