@@ -32,8 +32,42 @@ def _cell_view(cell) -> dict:
         "subject": cell.subject,
         "aggregate": aggregate,
         "distribution": dict(dist),
-        "runs": len(cell.runs),
+        "total_runs": len(cell.runs),
         "crash_counts": crashes,
+        "runs": [
+            {
+                "ending": r.ending,
+                "crash_count": r.crash_count,
+                "step_outcomes": r.step_outcomes,
+                "evidence": r.evidence,
+            }
+            for r in cell.runs
+        ],
+    }
+
+
+def _journey_view(j, invalid) -> dict:
+    return {
+        "id": j.id,
+        "name": j.name,
+        "source": j.source,
+        "invalid": j.id in invalid,
+        "phases": [
+            {
+                "id": ph.id,
+                "steps": [
+                    {
+                        "quote": st.quote,
+                        "source": st.source,
+                        "read": st.read,
+                        "cmd": " ".join(st.cmd),
+                        "answer_key": st.answer_key,
+                    }
+                    for st in ph.steps
+                ],
+            }
+            for ph in j.phases
+        ],
     }
 
 
@@ -102,7 +136,7 @@ def build_page(report, journeys, subjects: Dict, cells: Dict[Tuple[str, str], ob
         "method": review.get("method"),
         "review": review.get("narrative"),
         "subjects": [{"id": sid, "label": subjects[sid].label} for sid in report.subjects],
-        "journeys": [{"id": j.id, "name": j.name, "invalid": j.id in invalid} for j in journeys],
+        "journeys": [_journey_view(j, invalid) for j in journeys],
         "matrix": matrix,
         "findings": findings,
         "summary": {"journeys_total": len(journeys), "by_subject": by_subject},

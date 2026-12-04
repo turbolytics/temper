@@ -34,6 +34,27 @@ SUBJECTS = {PG: subj(PG, "Local PostgreSQL"), "yugabyte": subj("yugabyte", "Yuga
 COMPLETED = ["completed"]
 
 
+def test_journeys_carry_step_attribution():
+    page = build_page(report([PG]), [jny("first-project")], SUBJECTS,
+                      {("first-project", PG): cell("first-project", PG, COMPLETED)}, review={})
+    row = next(j for j in page["journeys"] if j["id"] == "first-project")
+    step = row["phases"][0]["steps"][0]
+    assert step["quote"] == "$ dbt run"
+    assert step["source"] == "s"
+    assert step["read"] == "2026-12-03"
+    assert step["cmd"] == "dbt run"
+
+
+def test_cell_carries_per_run_detail():
+    c = cell("obs", "yugabyte", ["stopped at step 2"] * 5)
+    page = build_page(report([PG, "yugabyte"]), [jny("obs")], SUBJECTS,
+                      {("obs", PG): cell("obs", PG, COMPLETED), ("obs", "yugabyte"): c}, review={})
+    yb = next(x for x in page["matrix"] if x["journey"] == "obs" and x["subject"] == "yugabyte")
+    assert len(yb["runs"]) == 5
+    assert yb["runs"][0]["ending"] == "stopped at step 2"
+    assert yb["runs"][0]["crash_count"] == 3
+
+
 def test_page_version_is_stamped():
     page = build_page(report([PG]), [jny("first-project")], SUBJECTS,
                       {("first-project", PG): cell("first-project", PG, COMPLETED)}, review={})
