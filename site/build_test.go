@@ -505,13 +505,29 @@ func TestHowItWorksPage(t *testing.T) {
 	page := read(t, filepath.Join(out, "how-it-works", "index.html"))
 	for _, want := range []string{
 		"We run the environments. You get the alerts.", `id="terms"`, "<strong>A target</strong> is", "<strong>A scenario</strong> is",
-		"Kickoff call", "Baseline matrix, within one week", "Walkthrough call", "Monitoring starts",
+		"Within one week", "30 minutes", "Ongoing",
 		"How we judge differences", "only when something changes", "What you get",
 		`data-ph="how-pricing" href="../pricing/"`,
 	} {
 		if !strings.Contains(page, want) {
 			t.Errorf("how it works page lacks %q", want)
 		}
+	}
+	i := strings.Index(page, `<ol class="pipeline">`)
+	if i < 0 {
+		t.Fatal("how it works page draws no getting-started pipeline")
+	}
+	pipe := page[i : i+strings.Index(page[i:], "</ol>")]
+	if n := strings.Count(pipe, `<li class="stage">`); n != 5 {
+		t.Errorf("the pipeline has %d stages, want 5", n)
+	}
+	last := -1
+	for _, stage := range []string{"Kickoff call", "Access", "Baseline matrix", "Walkthrough call", "Monitoring"} {
+		at := strings.Index(pipe, `<h3>`+stage+`</h3>`)
+		if at < last {
+			t.Errorf("stage %q is missing or out of order", stage)
+		}
+		last = at
 	}
 	old := read(t, filepath.Join(out, "capabilities", "index.html"))
 	if !strings.Contains(old, `<meta http-equiv="refresh" content="0; url=../how-it-works/">`) {
