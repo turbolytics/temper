@@ -44,7 +44,7 @@
 <h3>Data ecosystem</h3>
 <p>Your users model, move and stream data.</p>
 <ul>
-<li><a href="https://www.getdbt.com/">dbt</a>{{range .JourneysReports}}: <a href="{{$.Base}}journeys/{{.ReportID}}/">our report</a>{{end}}</li>
+<li><a href="https://www.getdbt.com/">dbt</a>{{with .JourneysReports}}{{if eq (len .) 1}}{{range .}}: <a href="{{$.Base}}journeys/{{.ReportID}}/">our report</a>{{end}}{{else}}: <a href="{{$.Base}}reports/">our reports</a>{{end}}{{end}}</li>
 <li><a href="https://airflow.apache.org/">Apache Airflow</a></li>
 <li><a href="https://debezium.io/">Debezium</a></li>
 <li><a href="https://spark.apache.org/">Apache Spark</a></li>

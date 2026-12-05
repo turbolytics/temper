@@ -433,6 +433,7 @@ def build_page(report, journeys, subjects: Dict, cells: Dict[Tuple[str, str], ob
         "rows": rows,
         "notes": notes,
         "synopsis": synopsis,
+        "synopsis_has_issues": any(r["issue"] for r in synopsis),
         # One generated line defining "crash signals", shown only when a cell has them.
         "crash_note": crash_signal_definition() if any(c.get("crash_counts") for c in matrix) else "",
         "missing": missing,
