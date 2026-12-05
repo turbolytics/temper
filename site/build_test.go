@@ -116,7 +116,7 @@ func TestBuildWritesEveryPageWithFooter(t *testing.T) {
 	}
 	for _, p := range pages {
 		page := read(t, filepath.Join(out, p))
-		for _, want := range []string{"Temper by Turbolytics", "https://turbolytics.io", "Integration monitoring for data systems.", `data-ph="cta-contact"`} {
+		for _, want := range []string{"Temper by Turbolytics", "https://turbolytics.io", "Continuous monitoring for tech ecosystems.", `data-ph="cta-contact"`} {
 			if !strings.Contains(page, want) {
 				t.Errorf("%s: footer lacks %q", p, want)
 			}
@@ -871,8 +871,8 @@ func TestHomeLeadsWithResults(t *testing.T) {
 		t.Fatal(err)
 	}
 	home := read(t, filepath.Join(out, "index.html"))
-	for _, want := range []string{"Integration monitoring for data systems", "<h1>Know when the ecosystem breaks your integrations, before your users do.</h1>",
-		"Nobody checks the connections.", "<h2>How it works</h2>", "Pick your top 3", "Anything that runs in Docker works.", "What your team stops maintaining", "We set those up on request", "Why your CI doesn",
+	for _, want := range []string{"<p class=\"eyebrow\">Continuous monitoring for tech ecosystems</p>", "<strong>We continuously verify that your key integrations work.</strong>", "<strong>Get notified when your ecosystem is unhealthy.</strong>", "<h1>Know when the ecosystem breaks your integrations, before your users do.</h1>",
+		"Nobody checks the connections.", "<h2>How it works</h2>", "<strong>Pick your top 3 critical integrations.</strong> Name the ones that would hurt most if they broke.", "Anything that runs in Docker works.", "What your team stops maintaining", "We set those up on request", "Why your CI doesn",
 		`data-ph="home-pricing" href="./pricing/"`, `data-ph="home-call" href="./contact/"`, `data-ph="home-findings" href="./findings/"`,
 		`href="https://github.com/ClickHouse/ClickHouse/issues/135840">ClickHouse/ClickHouse</a> <span class="status status-reported">reported</span>`,
 		`<span class="status status-fixed">fixed</span>`, "A stale read.", "Lost writes."} {

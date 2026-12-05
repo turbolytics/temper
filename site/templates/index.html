@@ -1,6 +1,6 @@
 {{define "content"}}
 <section class="hero">
-<p class="eyebrow">Integration monitoring for data systems</p>
+<p class="eyebrow">Continuous monitoring for tech ecosystems</p>
 <h1>Know when the ecosystem breaks your integrations, before your users do.</h1>
 <p class="lead">Everything in the data stack is connected. Nobody checks the connections. We do, every day and on every release.</p>
 <p>We run the environments, watch every release of the tools your users connect, such as dbt and PostgreSQL drivers, and alert you with a repro when something breaks.</p>
@@ -10,9 +10,9 @@
 <section>
 <h2>How it works</h2>
 <ol>
-<li><strong>Pick your top 3.</strong> Name the three integrations that would hurt most if they broke. Anything that runs in Docker works. We bring a suggested list from your docs and your issue tracker.</li>
-<li><strong>We watch both sides.</strong> We check your current and previous release with each one every day, and again whenever either side ships.</li>
-<li><strong>You hear about changes.</strong> When a result changes, you get an alert with a repro. Every week, you get a summary, even when nothing changed.</li>
+<li><strong>Pick your top 3 critical integrations.</strong> Name the ones that would hurt most if they broke. Anything that runs in Docker works. We bring a suggested list from your docs and your issue tracker.</li>
+<li><strong>We continuously verify that your key integrations work.</strong> We check your current and previous release every day, and again whenever any component ships a new version.</li>
+<li><strong>Get notified when your ecosystem is unhealthy.</strong> When a result changes, you get an alert with a repro. Every week, you get a summary, even when nothing changed.</li>
 </ol>
 <p>For example, a Postgres vendor picks Spring Boot, Node.js and Rails, and 5 scenarios every web app runs. That's 5 scenarios × 2 releases × 3 targets = 30 combinations, verified every day:</p>
 {{template "example-grid" .}}

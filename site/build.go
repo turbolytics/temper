@@ -219,7 +219,7 @@ func Build(opts Options) error {
 		path, tmpl, title, rel, url, description string
 	}{
 		{"index.html", "index.html", "Temper by Turbolytics", "./", "",
-			"Integration monitoring for data systems. We watch every release of the tools your users connect and alert you with a repro when something breaks, before your users find it."},
+			"Continuous monitoring for tech ecosystems. We watch every release of the tools your users connect and alert you with a repro when something breaks, before your users find it."},
 		{"findings/index.html", "findings.html", "Findings · Temper by Turbolytics", "../", "findings/",
 			fmt.Sprintf("Bugs Temper helped find in %d open-source projects with %s GitHub stars. Each finding links to the issue, the fix and a Temper matrix.", h.Projects, h.Stars)},
 		{"tutorial/index.html", "tutorial.html", "Design with Temper · Temper by Turbolytics", "../", "tutorial/",
@@ -229,7 +229,7 @@ func Build(opts Options) error {
 		{"how-it-works/index.html", "how-it-works.html", "How it works · Temper by Turbolytics", "../", "how-it-works/",
 			"You pick the three integrations your users depend on most. We run them in Docker every day and on every release, and alert you with a repro when a result changes."},
 		{"pricing/index.html", "pricing.html", "Pricing · Temper by Turbolytics", "../", "pricing/",
-			"Integration monitoring for data systems: $2,500 a month for your project on 3 targets, current and previous release, 5 scenarios, checked daily."},
+			"Continuous monitoring for tech ecosystems: $2,500 a month for your project on 3 targets, current and previous release, 5 scenarios, checked daily."},
 		{"integrations/index.html", "integrations.html", "Integrations · Temper by Turbolytics", "../", "integrations/",
 			"The integrations you can pick: dbt onboarding scenarios and PostgreSQL compatibility today, Django, Prisma and Spring Boot next, and cloud platforms on request."},
 		{"contact/index.html", "contact.html", "Contact · Temper by Turbolytics", "../", "contact/",
