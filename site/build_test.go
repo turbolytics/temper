@@ -529,6 +529,21 @@ func TestHowItWorksPage(t *testing.T) {
 		}
 		last = at
 	}
+	ex := strings.Index(page, `id="example"`)
+	if ex < strings.Index(page, `id="terms"`) || ex > strings.Index(page, `<ol class="pipeline">`) {
+		t.Error("the example does not sit between What you pick and Getting started")
+	}
+	for _, want := range []string{"Spring Boot", "Node.js", "Rails", "5 scenarios × 2 releases × 3 targets = 30 combinations",
+		"Example only, not real results."} {
+		if !strings.Contains(page[ex:], want) {
+			t.Errorf("the example lacks %q", want)
+		}
+	}
+	grid := page[strings.Index(page, `<table class="example-grid">`):]
+	grid = grid[:strings.Index(grid, "</table>")]
+	if n := strings.Count(grid, "<td class=\"cell-"); n != 30 {
+		t.Errorf("the example grid has %d cells, want 30", n)
+	}
 	old := read(t, filepath.Join(out, "capabilities", "index.html"))
 	if !strings.Contains(old, `<meta http-equiv="refresh" content="0; url=../how-it-works/">`) {
 		t.Error("the old Capabilities address does not forward to How it works")
@@ -541,7 +556,7 @@ func TestPricingPage(t *testing.T) {
 	temper.Covers(t, "site.pricing")
 	page := read(t, filepath.Join(build(t, false), "pricing", "index.html"))
 	for _, want := range []string{
-		"$2,500", "per month", "Your project on 3 targets, current and previous release, 10 scenarios, checked daily.",
+		"$2,500", "per month", "Your project on 3 targets, current and previous release, 5 scenarios, checked daily.",
 		"Docker", "First matrix within one week", "Cancel anytime",
 		"Snowflake, BigQuery, Databricks or Redshift", "one-time setup fee", "first three customers",
 		`href="../how-it-works/#terms"`, `data-ph="pricing-call" href="../contact/"`,

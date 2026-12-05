@@ -229,7 +229,7 @@ func Build(opts Options) error {
 		{"how-it-works/index.html", "how-it-works.html", "How it works · Temper by Turbolytics", "../", "how-it-works/",
 			"You pick the three integrations your users depend on most. We run them in Docker every day and on every release, and alert you with a repro when a result changes."},
 		{"pricing/index.html", "pricing.html", "Pricing · Temper by Turbolytics", "../", "pricing/",
-			"Integration monitoring for data systems: $2,500 a month for your project on 3 targets, current and previous release, 10 scenarios, checked daily."},
+			"Integration monitoring for data systems: $2,500 a month for your project on 3 targets, current and previous release, 5 scenarios, checked daily."},
 		{"integrations/index.html", "integrations.html", "Integrations · Temper by Turbolytics", "../", "integrations/",
 			"The integrations you can pick: dbt onboarding scenarios and PostgreSQL compatibility today, Django, Prisma and Spring Boot next, and cloud platforms on request."},
 		{"contact/index.html", "contact.html", "Contact · Temper by Turbolytics", "../", "contact/",
