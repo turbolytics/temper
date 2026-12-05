@@ -116,7 +116,7 @@ func TestBuildWritesEveryPageWithFooter(t *testing.T) {
 	}
 	for _, p := range pages {
 		page := read(t, filepath.Join(out, p))
-		for _, want := range []string{"Temper by Turbolytics", "https://turbolytics.io", "Continuous monitoring for tech ecosystems.", `data-ph="cta-contact"`} {
+		for _, want := range []string{"Temper by Turbolytics", "https://turbolytics.io", "Integration monitoring for data systems.", `data-ph="cta-contact"`} {
 			if !strings.Contains(page, want) {
 				t.Errorf("%s: footer lacks %q", p, want)
 			}
@@ -871,25 +871,27 @@ func TestCaseStudiesLiveOnTheFindingsPage(t *testing.T) {
 }
 
 // The home page sells integration monitoring: its hero never says test, it
-// offers pricing and a call, and it shows the featured findings from
-// findings.csv with their live status. It never opens with the tool: no install command and no declaration
+// offers pricing and a call, and it leads its results with the featured
+// compatibility findings from findings.csv, with their live status. The
+// correctness audits stay on Findings, and Feldera is called an audit. It never opens with the tool: no install command and no declaration
 // walkthrough.
 func TestHomeLeadsWithResults(t *testing.T) {
 	temper.Covers(t, "site.home")
 	rows := csvHeader +
 		"ClickHouse/ClickHouse,issue,135840,https://github.com/ClickHouse/ClickHouse/issues/135840,A stale read.,reported,,2026-11-30,,\n" +
-		"dolthub/doltgresql,issue,3617,https://github.com/dolthub/doltgresql/issues/3617,Lost writes.,fixed,,2026-11-18,,\n" +
+		"ClickHouse/pg_clickhouse,issue,491,https://github.com/ClickHouse/pg_clickhouse/issues/491,Wrong rows.,reported,,2026-12-02,,\n" +
+		"duckdb/duckdb,issue,29610,https://github.com/duckdb/duckdb/issues/29610,An interval lands early.,fixed,,2026-12-04,,\n" +
 		"zeta/db,issue,1,https://github.com/zeta/db/issues/1,Not featured.,reported,,2026-11-18,,\n"
 	out := t.TempDir()
 	if err := Build(Options{Root: fakeRoot(t, rows, `{"posthog_key": "", "posthog_host": ""}`), Out: out}); err != nil {
 		t.Fatal(err)
 	}
 	home := read(t, filepath.Join(out, "index.html"))
-	for _, want := range []string{"<p class=\"eyebrow\">Continuous monitoring for tech ecosystems</p>", "<strong>We continuously verify that your key integrations work.</strong>", "<strong>Get notified when your ecosystem is unhealthy.</strong>", "<h1>Know when the ecosystem breaks your integrations, before your users do.</h1>",
-		"Nobody checks the connections.", "<h2>How it works</h2>", "<strong>Pick your top 3 critical integrations.</strong> Start with the partner integrations most of your users rely on.", "Anything that runs in Docker works.", `<a data-ph="home-how" href="./how-it-works/">How it works</a>`, "picks Spring Boot, Node.js and Rails, and the 5 most important scenarios for their users.", "What your team stops maintaining", "We set them up on request and manage the accounts.", "Why your CI doesn",
+	for _, want := range []string{"<p class=\"eyebrow\">Integration monitoring for data systems</p>", "<strong>We continuously verify that your key integrations work.</strong>", "<strong>Get notified when your ecosystem is unhealthy.</strong>", "<h1>Know when the ecosystem breaks your integrations, before your users do.</h1>",
+		"Nobody checks the connections.", "<h2>How it works</h2>", "<strong>Pick your top 3 integrations.</strong> Start with the partner integrations most of your users rely on.", "Anything that runs in Docker works.", `<a data-ph="home-how" href="./how-it-works/">How it works</a>`, "picks Spring Boot, Node.js and Rails, and the 5 most important scenarios for their users.", "What your team stops maintaining", "We set them up on request and manage the accounts.", "Why your CI doesn",
 		`data-ph="home-pricing" href="./pricing/"`, `data-ph="home-call" href="./contact/"`, `data-ph="home-findings" href="./findings/"`,
-		`href="https://github.com/ClickHouse/ClickHouse/issues/135840">ClickHouse/ClickHouse</a> <span class="status status-reported">reported</span>`,
-		`<span class="status status-fixed">fixed</span>`, "A stale read.", "Lost writes."} {
+		`href="https://github.com/ClickHouse/pg_clickhouse/issues/491">ClickHouse/pg_clickhouse</a> <span class="status status-reported">reported</span>`,
+		`<span class="status status-fixed">fixed</span>`, "An interval lands early.", "Wrong rows.", "Audit: <a"} {
 		if !strings.Contains(home, want) {
 			t.Errorf("home page lacks %q", want)
 		}
@@ -905,14 +907,14 @@ func TestHomeLeadsWithResults(t *testing.T) {
 			t.Errorf("the home page's How it works lacks %q", want)
 		}
 	}
-	if a, b := strings.Index(home, "A stale read."), strings.Index(home, "Lost writes."); a > b {
-		t.Errorf("featured findings are out of order")
+	if a, b, c := strings.Index(home, "An interval lands early."), strings.Index(home, "Wrong rows."), strings.Index(home, "open-source projects with"); a > b || b > c {
+		t.Errorf("featured compatibility findings should come first, in order, before the audit counts")
 	}
 	hero := home[strings.Index(home, `<section class="hero">`):strings.Index(home, "<h2>How it works</h2>")]
 	if strings.Contains(strings.ToLower(hero), "test") {
 		t.Errorf("the hero says test: the offer is monitoring, not testing")
 	}
-	for _, bad := range []string{"Not featured.", "brew install", "go install", "features.yml", "temper run", "LLM"} {
+	for _, bad := range []string{"Not featured.", "A stale read.", "Case study", "brew install", "go install", "features.yml", "temper run", "LLM"} {
 		if strings.Contains(home, bad) {
 			t.Errorf("home page has %q", bad)
 		}
