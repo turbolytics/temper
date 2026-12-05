@@ -599,7 +599,7 @@ func TestContactPagePointsToTheOffer(t *testing.T) {
 	page := read(t, filepath.Join(build(t, false), "contact", "index.html"))
 	for _, want := range []string{
 		`href="https://calendly.com/turbolytics/turbolytics-io-intro"`, `href="mailto:danny@turbolytics.io"`,
-		"What to send us", "three integrations", `data-ph="contact-how" href="../how-it-works/"`, `data-ph="contact-pricing" href="../pricing/"`, ">Book a call</a>",
+		"What to send us", "three most used partner integrations", `data-ph="contact-how" href="../how-it-works/"`, `data-ph="contact-pricing" href="../pricing/"`, ">Book a call</a>",
 	} {
 		if !strings.Contains(page, want) {
 			t.Errorf("contact page lacks %q", want)
@@ -872,7 +872,7 @@ func TestHomeLeadsWithResults(t *testing.T) {
 	}
 	home := read(t, filepath.Join(out, "index.html"))
 	for _, want := range []string{"<p class=\"eyebrow\">Continuous monitoring for tech ecosystems</p>", "<strong>We continuously verify that your key integrations work.</strong>", "<strong>Get notified when your ecosystem is unhealthy.</strong>", "<h1>Know when the ecosystem breaks your integrations, before your users do.</h1>",
-		"Nobody checks the connections.", "<h2>How it works</h2>", "<strong>Pick your top 3 critical integrations.</strong> Name the ones that would hurt most if they broke.", "Anything that runs in Docker works.", "What your team stops maintaining", "We set those up on request", "Why your CI doesn",
+		"Nobody checks the connections.", "<h2>How it works</h2>", "<strong>Pick your top 3 critical integrations.</strong> Start with the partner integrations most of your users rely on.", "Anything that runs in Docker works.", "What your team stops maintaining", "We set those up on request", "Why your CI doesn",
 		`data-ph="home-pricing" href="./pricing/"`, `data-ph="home-call" href="./contact/"`, `data-ph="home-findings" href="./findings/"`,
 		`href="https://github.com/ClickHouse/ClickHouse/issues/135840">ClickHouse/ClickHouse</a> <span class="status status-reported">reported</span>`,
 		`<span class="status status-fixed">fixed</span>`, "A stale read.", "Lost writes."} {
@@ -905,5 +905,18 @@ func TestHomeLeadsWithResults(t *testing.T) {
 	}
 	if strings.Contains(hero, "Temper") {
 		t.Errorf("the hero names the tool")
+	}
+}
+
+// Sales pages write the word out: "reproduction", never "repro".
+func TestSalesPagesSayReproduction(t *testing.T) {
+	temper.Covers(t, "site.home")
+	out := build(t, false)
+	short := regexp.MustCompile(`\brepros?\b`)
+	for _, p := range []string{"index.html", "how-it-works/index.html", "pricing/index.html", "integrations/index.html", "contact/index.html"} {
+		page := read(t, filepath.Join(out, p))
+		if m := short.FindString(page); m != "" {
+			t.Errorf("%s says %q, want reproduction", p, m)
+		}
 	}
 }
