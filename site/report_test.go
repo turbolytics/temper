@@ -275,8 +275,10 @@ func TestReportsPageListsEveryPublishedCompatibilityReport(t *testing.T) {
 	if strings.Contains(page, `href="../case-studies/feldera/"`) {
 		t.Error("the reports page lists a case study; case studies belong on Findings")
 	}
-	if !strings.Contains(read(t, filepath.Join(out, "capabilities/index.html")), `data-ph="capabilities-reports" href="../reports/"`) {
-		t.Error("the capabilities page's reports button does not open the Reports page")
+	for _, want := range []string{"<h1>Live examples</h1>", `href="../findings/"`} {
+		if !strings.Contains(page, want) {
+			t.Errorf("reports page lacks %q", want)
+		}
 	}
 	card := golden(t, "acmedb.release")["card"].(map[string]any)
 	for _, want := range []string{`<p class="study-type">` + card["type"].(string) + `</p>`, `href="../compatibility/postgres-17/acmedb-2.0.1/"`,

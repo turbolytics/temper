@@ -1,0 +1,50 @@
+{{define "content"}}
+<p class="eyebrow">Integrations</p>
+<h1>What you can pick</h1>
+<p class="lead">Each integration is a set of scenarios we maintain. You pick your top three, and we point them at your project.</p>
+
+<section>
+<h2>Live</h2>
+<div class="studies">
+<article class="study">
+<h3>dbt</h3>
+<p>What a new dbt user does first, run end to end and checked after every step:</p>
+{{range .JourneysReports}}<ul>
+{{range .Journeys}}<li>{{.Name}}</li>
+{{end}}</ul>
+<p>Live example: <a href="{{$.Base}}journeys/{{.ReportID}}/">{{.Card.Title}}</a>. {{.Card.Summary}}</p>
+{{end}}</article>
+{{with .Inventory}}<article class="study">
+<h3>PostgreSQL compatibility</h3>
+<p>{{commas .Total}} PostgreSQL 17 features, exercised by PostgreSQL's own tests and by {{.AppNames}}. Every answer is compared with PostgreSQL's.</p>
+<p>Live examples: <a href="{{$.Base}}compatibility/">the compatibility reports</a>.</p>
+</article>{{end}}
+</div>
+</section>
+
+<section>
+<h2>Next</h2>
+<div class="studies">
+<article class="study">
+<h3>Django</h3>
+<p>Migrations, the admin and the test suite of a Django project.</p>
+</article>
+<article class="study">
+<h3>Prisma</h3>
+<p>Migrations and the queries Prisma's generated client sends.</p>
+</article>
+<article class="study">
+<h3>Spring Boot</h3>
+<p>A Spring Boot application with Hibernate and Flyway migrations.</p>
+</article>
+</div>
+</section>
+
+<section>
+<h2>On request</h2>
+<p>Snowflake, BigQuery, Databricks and Redshift. We set them up on request, with the accounts on our side. <a data-ph="integrations-call" href="{{.Base}}contact/">Let's talk</a>.</p>
+<p>Don't see yours? We build new scenarios from your docs and your users' issues.</p>
+</section>
+
+{{template "cta" .}}
+{{end}}

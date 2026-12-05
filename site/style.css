@@ -443,3 +443,10 @@ table.journeys-summary { width: 100%; border-collapse: collapse; margin: 14px 0 
 .journeys-summary .synopsis-error { display: block; margin-top: 4px; font: 12px var(--font-mono); color: var(--text-muted); }
 .journeys-summary td a { white-space: nowrap; }
 .crash-note { margin: 10px 0 0; font-size: 13px; color: var(--text-faint); }
+
+/* Pricing: the one plan as a card, its price large. */
+main > section.plan { margin-top: 32px; padding: 24px 28px 16px; background: var(--bg-raised); border: 1px solid var(--border); border-left: 2px solid var(--accent); border-radius: 10px; }
+.plan h2 { margin-top: 0; }
+.plan .price { margin: 0 0 16px; font: 500 15px var(--font-mono); color: var(--text-muted); }
+.plan .price strong { font: 600 2.4rem var(--font-display); color: var(--text); margin-right: 6px; }
+main > section.plan + section { border-top: 0; }

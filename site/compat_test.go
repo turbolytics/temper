@@ -14,12 +14,12 @@ import (
 	"github.com/turbolytics/temper/internal/load"
 )
 
-// The Compatibility page is reached from the Reports and What we test
+// The Compatibility page is reached from the Reports and Integrations
 // pages, and every compatibility page is in the sitemap.
 func TestCompatibilityPagesLinkedAndInSitemap(t *testing.T) {
 	temper.Covers(t, "site.compatibility")
 	out := build(t, false)
-	for _, p := range []string{"reports/index.html", "capabilities/index.html"} {
+	for _, p := range []string{"reports/index.html", "integrations/index.html"} {
 		if !strings.Contains(read(t, filepath.Join(out, p)), `href="../compatibility/"`) {
 			t.Errorf("%s has no link to the Compatibility page", p)
 		}

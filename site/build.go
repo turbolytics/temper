@@ -65,11 +65,14 @@ type page struct {
 	// ReportRequest is the compatibility button's email: it asks for the
 	// product, the Postgres version it targets and a reply address.
 	ReportRequest  template.URL
-	Reports        []pageData   // every published compatibility report, for the index
-	CaseStudyCards []studyCard  // the Findings page's case studies
-	ReportCards    []studyCard  // the Reports page: every published report
-	Report         pageData     // the report a compat-report.html page shows
-	JourneysReport journeysPage // the report a journeys-report.html page shows
+	Reports        []pageData  // every published compatibility report, for the index
+	CaseStudyCards []studyCard // the Findings page's case studies
+	ReportCards    []studyCard // the Reports and home pages: every published report
+	// JourneysReports are the published onboarding-journeys reports, for the
+	// Integrations page.
+	JourneysReports []journeysPage
+	Report          pageData     // the report a compat-report.html page shows
+	JourneysReport  journeysPage // the report a journeys-report.html page shows
 }
 
 // reportRequest is a mailto with its subject and body already filled in.
@@ -210,20 +213,25 @@ func Build(opts Options) error {
 	}
 	base := page{Inventory: inv, CaseStudies: caseStudies, Snippet: snippet, Home: h, SiteURL: cfg.SiteURL, GoogleCode: cfg.GoogleVerification,
 		CSS: "style.css?v=" + contentHash(css), ReportRequest: reportRequest, Reports: reports,
-		CaseStudyCards: caseStudyCards(caseStudies), ReportCards: reportCards(reports, journeysReports)}
+		CaseStudyCards: caseStudyCards(caseStudies), ReportCards: reportCards(reports, journeysReports),
+		JourneysReports: journeysReports}
 	out := []struct {
 		path, tmpl, title, rel, url, description string
 	}{
 		{"index.html", "index.html", "Temper by Turbolytics", "./", "",
-			"Independent correctness and compatibility reports for databases and streaming systems. We test what your documentation promises, under real failures, and give you a reproduction for every bug."},
+			"Integration monitoring for data systems. We watch every release of the tools your users connect and alert you with a repro when something breaks, before your users find it."},
 		{"findings/index.html", "findings.html", "Findings · Temper by Turbolytics", "../", "findings/",
 			fmt.Sprintf("Bugs Temper helped find in %d open-source projects with %s GitHub stars. Each finding links to the issue, the fix and a Temper matrix.", h.Projects, h.Stars)},
 		{"tutorial/index.html", "tutorial.html", "Design with Temper · Temper by Turbolytics", "../", "tutorial/",
 			"A seven-step tutorial that designs Temper itself with Temper: levels, features, invariants, complete lists of cases, tests and the matrix."},
 		{"reports/index.html", "reports.html", "Reports · Temper by Turbolytics", "../", "reports/",
 			"Published compatibility and onboarding journey reports. Each one tests a product the way its users would and shows every difference with a way to reproduce it."},
-		{"capabilities/index.html", "capabilities.html", "What we test · Temper by Turbolytics", "../", "capabilities/",
-			"Compatibility tests, correctness tests and onboarding journey tests for data systems. We find what breaks for a new user before the user does."},
+		{"how-it-works/index.html", "how-it-works.html", "How it works · Temper by Turbolytics", "../", "how-it-works/",
+			"You pick the three integrations your users depend on most. We run them in Docker every day and on every release, and alert you with a repro when a result changes."},
+		{"pricing/index.html", "pricing.html", "Pricing · Temper by Turbolytics", "../", "pricing/",
+			"Integration monitoring for data systems: $2,500 a month for your project on 3 targets, current and previous release, 10 scenarios, checked daily."},
+		{"integrations/index.html", "integrations.html", "Integrations · Temper by Turbolytics", "../", "integrations/",
+			"The integrations you can pick: dbt onboarding scenarios and PostgreSQL compatibility today, Django, Prisma and Spring Boot next, and cloud platforms on request."},
 		{"contact/index.html", "contact.html", "Contact · Temper by Turbolytics", "../", "contact/",
 			"Book a call or email Turbolytics about compatibility, correctness and onboarding journey tests for your data system."},
 		{"compatibility/index.html", "compatibility.html", "Postgres compatibility reports · Temper by Turbolytics", "../", "compatibility/",
@@ -331,6 +339,10 @@ func Build(opts Options) error {
 	// The Case Studies index held the published reports, so its address
 	// forwards to the Reports page.
 	if err := write(filepath.Join(opts.Out, "case-studies", "index.html"), movedPage("../reports/", cfg.SiteURL+"reports/")); err != nil {
+		return err
+	}
+	// The Capabilities page became How it works.
+	if err := write(filepath.Join(opts.Out, "capabilities", "index.html"), movedPage("../how-it-works/", cfg.SiteURL+"how-it-works/")); err != nil {
 		return err
 	}
 	var sm strings.Builder
@@ -582,16 +594,16 @@ func caseStudyCards(studies []caseStudy) []studyCard {
 
 // reportCards lists every published compatibility report, then every
 // published onboarding-journeys report. Each card is the one its page.json
-// carries.
+// carries, and each Href is from the site root.
 func reportCards(reports []pageData, journeys []journeysPage) []studyCard {
 	var out []studyCard
 	for _, r := range reports {
 		out = append(out, studyCard{r.Card.Type, r.Card.Title, r.Card.Summary,
-			"../compatibility/postgres-17/" + r.Slug + "/", "Read the report"})
+			"compatibility/postgres-17/" + r.Slug + "/", "Read the report"})
 	}
 	for _, j := range journeys {
 		out = append(out, studyCard{j.Card.Type, j.Card.Title, j.Card.Summary,
-			"../journeys/" + j.ReportID + "/", "Read the report"})
+			"journeys/" + j.ReportID + "/", "Read the report"})
 	}
 	return out
 }
