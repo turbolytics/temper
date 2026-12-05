@@ -5,8 +5,8 @@
 <p>Temper helped find these bugs. We reported each one to the project's maintainers, with a reproduction and a Temper matrix, which is the table of what we tested and what passed. The list also shows the pull requests that fix or test them. The status shows where each one stands. When an audit found no bug worth filing, the list links to the report we posted instead.</p>
 
 {{if .CaseStudyCards}}<section class="studies" id="case-studies">
-<h2>Case studies</h2>
-<p>Audits written up with the project's approval.</p>
+<h2>Audit write-ups</h2>
+<p>Unpaid audits of open-source projects, written up with the project's approval.</p>
 {{range .CaseStudyCards}}<article class="study">
 <p class="study-type">{{.Type}}</p>
 <h3><a href="{{$.Base}}{{.Href}}">{{.Title}}</a></h3>
@@ -32,7 +32,7 @@
 <section class="project" id="{{.Anchor}}">
 <h2><a href="{{.URL}}">{{.Repo}}</a></h2>
 <p class="project-meta">★ {{.Stars}} · {{.Language}}{{if .Ours}} · Our project{{end}}</p>
-{{if .CaseStudy}}<p class="case-link"><a href="{{$.Base}}{{.CaseStudy}}">Read the case study</a></p>
+{{if .CaseStudy}}<p class="case-link"><a href="{{$.Base}}{{.CaseStudy}}">Read the audit</a></p>
 {{end}}
 <ul class="findings">
 {{range .Items}}<li>
