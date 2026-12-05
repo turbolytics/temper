@@ -15,7 +15,7 @@ import (
 )
 
 var pages = []string{"index.html", "findings/index.html", "tutorial/index.html", "reports/index.html", "case-studies/feldera/index.html", "contact/index.html", "how-it-works/index.html", "pricing/index.html", "integrations/index.html",
-	"compatibility/index.html", "compatibility/method/index.html", "compatibility/postgres-17/index.html"}
+	"compatibility/method/index.html", "compatibility/postgres-17/index.html"}
 
 // build builds the real repository into a temp directory.
 func build(t *testing.T, analytics bool) string {
@@ -478,7 +478,7 @@ func TestContactOnEveryPage(t *testing.T) {
 	out := build(t, false)
 	rel := map[string]string{"index.html": "./", "findings/index.html": "../", "tutorial/index.html": "../",
 		"reports/index.html": "../", "case-studies/feldera/index.html": "../../", "contact/index.html": "../", "how-it-works/index.html": "../", "pricing/index.html": "../", "integrations/index.html": "../",
-		"compatibility/index.html": "../", "compatibility/method/index.html": "../../", "compatibility/postgres-17/index.html": "../../"}
+		"compatibility/method/index.html": "../../", "compatibility/postgres-17/index.html": "../../"}
 	for _, p := range pages {
 		page := read(t, filepath.Join(out, p))
 		if !strings.Contains(page, `<a class="button nav-call" data-ph="nav-call" href="`+rel[p]+`contact/">Book a call</a>`) {
@@ -586,12 +586,12 @@ func TestIntegrationsPage(t *testing.T) {
 	want := []string{
 		"<h1>Every ecosystem your product connects to</h1>", "<h2>Ecosystems we watch</h2>", "These are examples, not a limit.",
 		"<h3>Databases</h3>", `<a href="https://www.postgresql.org/">PostgreSQL</a>`, `<a href="https://www.yugabyte.com/">YugabyteDB</a>`,
-		`<a href="https://www.mysql.com/">MySQL</a>`, `href="../compatibility/postgres-17/"`,
+		`<a href="https://www.mysql.com/">MySQL</a>`,
 		"<h3>MVC web frameworks</h3>", "<h3>JavaScript web stack</h3>", "<h3>Data ecosystem</h3>", "<h3>Library ecosystem</h3>",
 		`<a href="https://www.djangoproject.com/">Django</a>`, `<a href="https://spring.io/projects/spring-boot">Spring Boot</a>`,
 		`<a href="https://rubyonrails.org/">Rails</a>`, `<a href="https://www.prisma.io/">Prisma</a>`, `<a href="https://www.getdbt.com/">dbt</a>`,
 		`<a href="https://www.psycopg.org/">psycopg</a>`,
-		`href="../journeys/dbt-postgres/"`, `href="../compatibility/"`, commas(inv.Total) + " PostgreSQL 17 features",
+		`href="../journeys/dbt-postgres/"`, `href="../reports/"`, commas(inv.Total) + " PostgreSQL 17 features",
 		"Don't see yours? If it runs in Docker, you can pick it.",
 		"<h2>Cloud platforms</h2>", "Snowflake, BigQuery, Databricks and Redshift.", "We set them up on request and manage the accounts.",
 		"You take on no test credentials and no cloud billing, just continuous compatibility.",

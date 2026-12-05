@@ -54,7 +54,7 @@ features:
     description: "Every page's header names five items, in the order a buyer asks: How it works, Integrations, Reports, Pricing, and a Book a call button to the Contact page. The footer lists the same five, plus Findings."
     requires: [unit]
   - id: site.reports
-    description: "Builds the Reports page, titled Live examples: one card for every published compatibility report and every published onboarding-journeys report, each card taken from its page.json and linking to its report page, plus links to the compatibility method, the Compatibility page and Findings. The old Case Studies address forwards to it."
+    description: "Builds the Reports page, titled Live examples: one card for every published compatibility report and every published onboarding-journeys report, each card taken from its page.json and linking to its report page, the onboarding-journeys reports first (dbt onboarding leads), plus links to the compatibility method, the PostgreSQL 17 inventory and Findings. The old Case Studies and Compatibility addresses forward to it."
     requires: [unit]
   - id: site.case_studies
     description: "Lists the case studies, audits written up with the project's approval, at the top of the Findings page. Each card says its type, and each project's findings link its case study. Each case study keeps its own page under case-studies/."
@@ -87,7 +87,7 @@ features:
     description: "Renders a published onboarding-journeys report from the page.json the results pipeline writes (oracle page): a matrix of journeys against Postgres-compatible subjects with PostgreSQL as the answer key, each cell showing the outcome and the distribution over repeated runs; a per-journey view of its phases and steps, each step with the command as the tutorial prints it, the source link and the date read; and every finding linked to the vendor issue it maps to; under the matrix, a summary table (source, target, journey, synopsis, issue) whose rows name each stop error dbt printed with its run count, and a line defining crash signals from the markers the runner counts. The site computes nothing: every count, label and outcome comes from page.json."
     requires: [unit]
   - id: site.compatibility_offer
-    description: "The Compatibility page is one short page for a buyer: what is checked, the one line every report opens with (filled from each published report, blank when there is none), why to trust it, and a button that opens an email asking for the product, the Postgres version it targets and a reply address. It links to the method page and the inventory."
+    description: "The Compatibility page is folded into Reports: its old address forwards there, and the inventory and each report lead back to Reports. The method page keeps the button that opens an email asking for the product, the Postgres version it targets and a reply address, and the method and inventory link each other."
     requires: [unit]
   - id: site.reading_measure
     description: "Prose on every page shares one right edge: each paragraph and list placed directly in a page or in a top-level section stops at the same reading width, and the larger lead text stops there too."

@@ -234,8 +234,6 @@ func Build(opts Options) error {
 			"The databases, web frameworks, data tools and libraries your product connects to, linked to our reports. Anything that runs in Docker can be picked."},
 		{"contact/index.html", "contact.html", "Contact · Temper by Turbolytics", "../", "contact/",
 			"Book a call or email Turbolytics about compatibility, correctness and onboarding journey tests for your data system."},
-		{"compatibility/index.html", "compatibility.html", "Postgres compatibility reports · Temper by Turbolytics", "../", "compatibility/",
-			"Is your database really Postgres-compatible? We run real Postgres statements against your product and plain Postgres 17, and show you exactly where the answers differ."},
 		{"compatibility/method/index.html", "compat-method.html", "Compatibility method · Temper by Turbolytics", "../../", "compatibility/method/",
 			"How a compatibility matrix tests a Postgres-compatible claim: the PostgreSQL 17 inventory, the corpus, how answers are compared and what counts as a pass."},
 		{"compatibility/postgres-17/index.html", "compat-postgres-17.html", "PostgreSQL 17 feature inventory · Temper by Turbolytics", "../../", "compatibility/postgres-17/",
@@ -339,6 +337,10 @@ func Build(opts Options) error {
 	// The Case Studies index held the published reports, so its address
 	// forwards to the Reports page.
 	if err := write(filepath.Join(opts.Out, "case-studies", "index.html"), movedPage("../reports/", cfg.SiteURL+"reports/")); err != nil {
+		return err
+	}
+	// The Compatibility page was folded into Reports.
+	if err := write(filepath.Join(opts.Out, "compatibility", "index.html"), movedPage("../reports/", cfg.SiteURL+"reports/")); err != nil {
 		return err
 	}
 	// The Capabilities page became How it works.
@@ -596,14 +598,15 @@ func caseStudyCards(studies []caseStudy) []studyCard {
 // published onboarding-journeys report. Each card is the one its page.json
 // carries, and each Href is from the site root.
 func reportCards(reports []pageData, journeys []journeysPage) []studyCard {
+	// The onboarding-journeys reports lead: dbt onboarding is the featured one.
 	var out []studyCard
-	for _, r := range reports {
-		out = append(out, studyCard{r.Card.Type, r.Card.Title, r.Card.Summary,
-			"compatibility/postgres-17/" + r.Slug + "/", "Read the report"})
-	}
 	for _, j := range journeys {
 		out = append(out, studyCard{j.Card.Type, j.Card.Title, j.Card.Summary,
 			"journeys/" + j.ReportID + "/", "Read the report"})
+	}
+	for _, r := range reports {
+		out = append(out, studyCard{r.Card.Type, r.Card.Title, r.Card.Summary,
+			"compatibility/postgres-17/" + r.Slug + "/", "Read the report"})
 	}
 	return out
 }
