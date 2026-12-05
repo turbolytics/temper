@@ -880,6 +880,17 @@ func TestHomeLeadsWithResults(t *testing.T) {
 			t.Errorf("home page lacks %q", want)
 		}
 	}
+	how, grid, team := strings.Index(home, "<h2>How it works</h2>"), strings.Index(home, `<table class="example-grid">`), strings.Index(home, "What your team stops maintaining")
+	if grid < how || grid > team {
+		t.Error("the home page does not show the example grid under How it works")
+	} else if n := strings.Count(home[grid:team], "<td class=\"cell-"); n != 30 {
+		t.Errorf("the home page's example grid has %d cells, want 30", n)
+	}
+	for _, want := range []string{"Example only, not real results.", `href="./how-it-works/#example"`} {
+		if !strings.Contains(home[how:team], want) {
+			t.Errorf("the home page's How it works lacks %q", want)
+		}
+	}
 	if a, b := strings.Index(home, "A stale read."), strings.Index(home, "Lost writes."); a > b {
 		t.Errorf("featured findings are out of order")
 	}
