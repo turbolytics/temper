@@ -1,3 +1,4 @@
+import os
 from journeys.runner_io import count_crashes, dbt_cmd
 
 
@@ -201,3 +202,208 @@ def test_the_crash_signal_definition_names_every_counted_marker():
     assert text.startswith("Crash signals are lines in dbt's output that say")
     for m in CRASH_MARKERS:
         assert f"“{m.pattern}”" in text
+
+
+def test_dbt_cmd_runs_the_subjects_dbt():
+    cmd = dbt_cmd(["dbt", "run", "--select", "x"], profiles_dir="/p", project_dir="/j", dbt_bin="/opt/dbt2/bin/dbt")
+    assert cmd[:4] == ["/opt/dbt2/bin/dbt", "run", "--select", "x"]
+    assert dbt_cmd(["dbt", "run"], profiles_dir="/p", project_dir="/j")[0] == "dbt"
+
+
+def test_redshift_profile_reads_the_password_from_the_environment():
+    import yaml
+    from journeys.runner_io import profile_yaml
+    rs = yaml.safe_load(profile_yaml("jaffle_shop", "dbt-redshift", host="h.example", port=5439, user="admin",
+                                     password="secret", password_env="REDSHIFT_PASSWORD", dbname="temper_dbt",
+                                     schema="j_1", threads=4))
+    out = rs["jaffle_shop"]["outputs"]["subject"]
+    assert out == {"type": "redshift", "host": "h.example", "port": 5439, "user": "admin",
+                   "password": "{{ env_var('REDSHIFT_PASSWORD') }}", "dbname": "temper_dbt", "schema": "j_1",
+                   "threads": 4}
+
+
+def test_a_hosted_subject_can_read_its_host_from_the_environment(monkeypatch):
+    from journeys.runner_io import _cp
+    from journeys.subjects import Subject
+    monkeypatch.setenv("RS_HOST", "wg.example.com")
+    s = Subject(id="rs", adapter="dbt-redshift", label="rs",
+                connect={"via": "hosted", "host_env": "RS_HOST", "port": 5439, "user": "admin", "dbname": "d"})
+    assert (_cp(s)["host"], _cp(s)["port"]) == ("wg.example.com", 5439)
+
+
+def test_teardown_sql_avoids_functions_redshift_lacks():
+    import inspect
+    from journeys.runner_io import LocalRunnerIO
+    src = inspect.getsource(LocalRunnerIO._drop_schemas)
+    pg_part = src[src.rindex("with _conn("):]  # the Postgres-protocol query (Redshift), not DuckDB's
+    assert "starts_with(schema_name" not in pg_part  # Redshift has no starts_with(); left() works on both
+    assert "left(schema_name" in pg_part
+
+
+def test_teardown_drops_the_reference_builds_schemas_on_a_shared_database(tmp_path):
+    """A shared answer key (one database for every run) must not keep a ref_ schema per cell."""
+    import duckdb
+    from journeys.runner_io import LocalRunnerIO
+    from journeys.subjects import Subject
+    db = str(tmp_path / "shared.duckdb")
+    con = duckdb.connect(db)
+    for s in ("ref_abc", "ref_abc_elementary", "ref_abcd", "keep_me"):
+        con.execute(f'CREATE SCHEMA "{s}"')
+    con.close()
+    ref = Subject(id="shared", adapter="dbt-duckdb", label="s", connect={"via": "duckdb", "path": db, "shared": True})
+    io = LocalRunnerIO(ref, ref, project_dir=str(tmp_path), profiles_dir=str(tmp_path), log_dir=str(tmp_path))
+    io._ref_db = "ref_abc"
+    io.teardown()
+    con = duckdb.connect(db)
+    left = {r[0] for r in con.execute("select schema_name from information_schema.schemata "
+                                      "where catalog_name = current_database()").fetchall()}
+    con.close()
+    assert "ref_abc" not in left and "ref_abc_elementary" not in left
+    assert {"ref_abcd", "keep_me"} <= left  # only this cell's reference schemas go
+
+
+def test_a_non_dbt_step_runs_as_written():
+    assert dbt_cmd(["dbt-autofix", "deprecations"], profiles_dir="/p", project_dir="/j") == ["dbt-autofix", "deprecations"]
+
+
+def test_every_run_starts_from_a_pristine_copy_of_the_project(tmp_path):
+    """A step may edit the project (dbt-autofix does); the next run must not see the edit."""
+    from journeys.runner_io import LocalRunnerIO
+    from journeys.subjects import Subject
+    src = tmp_path / "proj"
+    src.mkdir()
+    (src / "dbt_project.yml").write_text("name: p\nprofile: p\n")
+    duck = Subject(id="duckdb.local", adapter="dbt-duckdb", label="d", connect={"via": "file"})
+    io = LocalRunnerIO(duck, duck, project_dir=str(src), profiles_dir=str(tmp_path / "prof"),
+                       log_dir=str(tmp_path / "logs"), work_dir=str(tmp_path / "work"))
+    io.fresh(duck)
+    first = io.project_dir
+    assert first != str(src)
+    with open(os.path.join(first, "dbt_project.yml"), "a") as fh:
+        fh.write("edited: true\n")
+    io.fresh(duck)
+    assert io.project_dir != first
+    assert "edited" not in open(os.path.join(io.project_dir, "dbt_project.yml")).read()
+    assert "edited" not in (src / "dbt_project.yml").read_text()
+
+
+def test_a_hosted_database_per_run_is_dropped_after_the_run_and_the_cell(monkeypatch, tmp_path):
+    """A project that writes to a fixed schema (jaffle-shop's raw) needs its own database
+    per run; on a hosted service that database must not outlive the run."""
+    import contextlib
+    from journeys import runner_io
+    from journeys.runner_io import LocalRunnerIO
+    from journeys.subjects import Subject
+    sql = []
+
+    class Conn:
+        def execute(self, q, *a):
+            sql.append(q)
+
+    monkeypatch.setattr(runner_io, "_conn", lambda cp, db: contextlib.nullcontext(Conn()))
+    rs = Subject(id="rs", adapter="dbt-redshift", label="rs", teardown={"drop_database": True},
+                 connect={"via": "hosted", "host": "h", "port": 5439, "user": "admin", "dbname": "temper_dbt"})
+    io = LocalRunnerIO(rs, rs, project_dir=str(tmp_path), profiles_dir=str(tmp_path), log_dir=str(tmp_path))
+    io._db, io._ref_db = "j_1", "ref_1"
+    io.end_run(rs)
+    io.teardown()
+    assert sql == ['DROP DATABASE "j_1"', 'DROP DATABASE "ref_1"']
+
+
+def test_stop_errors_reads_dbt_v2_errors_too():
+    from journeys.runner_io import stop_errors
+    log = "\n".join([
+        "=================== Errors and Warnings ====================",
+        "\x1b[33m[warning]\x1b[0m [SemanticModelDeprecated (dbt1157)]: The package uses legacy YAML. Please migrate.",
+        "[error] [SerializationError (dbt1013)]: Invalid model definition `jaffle_shop.materialized`: Unrecognized key `jaffle_shop.materialized`. Custom keys must go under `+meta`.",
+        "  --> ../projects/jaffle-shop-classic/dbt_project.yml:24:21",
+        "[error] [DbtYamlValidationError (dbt1159)]: Deprecated test arguments: [\"values\"] at top-level detected. Please migrate to the new format.",
+        "[error] [DbtYamlValidationError (dbt1159)]: Deprecated test arguments: [\"values\"] at top-level detected. Please migrate to the new format.",
+        "Finished 'seed' with 3 errors for target 'subject' [232ms]",
+    ])
+    # errors only (not warnings), first sentence, each distinct message once
+    assert stop_errors(log) == [
+        "Invalid model definition `jaffle_shop.materialized`: Unrecognized key `jaffle_shop.materialized`",
+        'Deprecated test arguments: ["values"] at top-level detected',
+    ]
+
+
+def test_the_lock_file_records_which_package_versions_dbt_deps_resolved():
+    from journeys.runner_io import parse_package_lock
+    lock = """packages:
+  - package: dbt-labs/dbt_utils
+    version: 1.3.3
+  - git: https://github.com/dbt-labs/dbt-audit-helper.git
+    revision: 6c2bb2b8b8e3a3c6c9d0f1e2a3b4c5d6e7f8a9b0
+sha1_hash: abc
+"""
+    assert parse_package_lock(lock) == [
+        "dbt-labs/dbt_utils 1.3.3",
+        "https://github.com/dbt-labs/dbt-audit-helper.git @ 6c2bb2b8b8e3a3c6c9d0f1e2a3b4c5d6e7f8a9b0",
+    ]
+    assert parse_package_lock("") == []
+
+
+def test_a_hosted_database_can_be_force_dropped(monkeypatch, tmp_path):
+    """A session a tool left open (seen on Redshift after an Elementary cell) must not keep
+    a run's database alive: teardown drop_database: force ends such sessions."""
+    import contextlib
+    from journeys import runner_io
+    from journeys.runner_io import LocalRunnerIO
+    from journeys.subjects import Subject
+    sql = []
+
+    class Conn:
+        def execute(self, q, *a):
+            sql.append(q)
+
+    monkeypatch.setattr(runner_io, "_conn", lambda cp, db: contextlib.nullcontext(Conn()))
+    rs = Subject(id="rs", adapter="dbt-redshift", label="rs", teardown={"drop_database": "force"},
+                 connect={"via": "hosted", "host": "h", "port": 5439, "user": "admin", "dbname": "temper_dbt"})
+    io = LocalRunnerIO(rs, rs, project_dir=str(tmp_path), profiles_dir=str(tmp_path), log_dir=str(tmp_path))
+    io._db, io._ref_db = "j_1", "ref_1"
+    io.end_run(rs)
+    io.teardown()
+    assert sql == ['DROP DATABASE "j_1" FORCE', 'DROP DATABASE "ref_1" FORCE']
+
+
+def test_stop_errors_name_this_runs_database_not_its_generated_id():
+    # Each run gets its own database (j_<8 hex>, ref_<8 hex> for the reference),
+    # so the same error would read as a different one in every run, and the id
+    # looks like a fault in the setup rather than a message from dbt.
+    from journeys.runner_io import stop_errors
+    log = '[error] [DbDriverFailed (dbt1308)]: [redshift] Could not prepare statement: ERROR: "j_502d960d" does not exist (SQLSTATE 3D000)'
+    assert stop_errors(log) == [
+        "[redshift] Could not prepare statement: ERROR: \"<this run's database>\" does not exist (SQLSTATE 3D000)"]
+    assert stop_errors('[error] [X]: "ref_0a1b2c3d" does not exist') == ['"<this run\'s database>" does not exist']
+    assert stop_errors('[error] [X]: "temper_dbt" does not exist') == ['"temper_dbt" does not exist']
+
+
+def test_seeded_tables_reads_dbt_v1_and_v2_seed_logs():
+    from journeys.runner_io import seeded_tables
+    v1 = "\n".join([
+        "\x1b[0m22:12:12  1 of 3 START seed file public.raw_customers .......... [RUN]",
+        "\x1b[0m22:12:13  3 of 3 OK loaded seed file public.raw_payments ........ [\x1b[32mINSERT 113\x1b[0m in 1.13s]",
+        "\x1b[0m22:12:13  1 of 3 OK loaded seed file public.raw_customers ....... [\x1b[32mINSERT 100\x1b[0m in 1.32s]",
+    ])
+    v2 = "\n".join([
+        " Succeeded seed  raw.raw_products (table) [3 of 6 in 1.21s]",
+        " Succeeded seed  raw.raw_items (table) [5 of 6 in 2m17s]",
+        "Processed: 6 seeds",
+    ])
+    assert seeded_tables(v1) == ["public.raw_customers", "public.raw_payments"]
+    assert seeded_tables(v2) == ["raw.raw_items", "raw.raw_products"]
+    assert seeded_tables("Found 5 models, 3 seeds") == []
+
+
+def test_failed_nodes_reads_what_failed_inside_a_step():
+    from journeys.runner_io import failed_nodes
+    v2 = "\n".join([
+        " Succeeded seed  public.raw_customers (table) [3 of 3 in 1.28s]",
+        "   Failed [  1.23s] hook  elementary-on-run-end-0",
+        "Summary: 5 total | 4 success | 1 error",
+    ])
+    v1 = "\x1b[0m13:09:55  2 of 5 ERROR creating sql view model public.stg_orders ... [\x1b[31mERROR\x1b[0m in 0.17s]"
+    assert failed_nodes(v2) == ["hook elementary-on-run-end-0"]
+    assert failed_nodes(v1) == ["model public.stg_orders"]
+    assert failed_nodes("Done. PASS=5 ERROR=0") == []

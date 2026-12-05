@@ -31,6 +31,26 @@ def count_crashes(log_text: str) -> int:
     )
 
 
+def parse_package_lock(text: str) -> List[str]:
+    """The package versions dbt deps resolved, from package-lock.yml: one line each,
+    "owner/name version" or "git-url @ revision"."""
+    import yaml
+
+    try:
+        doc = yaml.safe_load(text) or {}
+    except yaml.YAMLError:
+        return []
+    out = []
+    for p in doc.get("packages") or []:
+        if p.get("package"):
+            out.append(f"{p['package']} {p.get('version', '')}".strip())
+        elif p.get("git"):
+            out.append(f"{p['git']} @ {p.get('revision', '')}".strip())
+        elif p.get("local"):
+            out.append(f"local {p['local']}")
+    return out
+
+
 def crash_signal_definition() -> str:
     """What the page calls a crash signal, generated from the markers counted above."""
     markers = ", ".join(f"“{m.pattern}”" for m in CRASH_MARKERS)
@@ -40,6 +60,40 @@ def crash_signal_definition() -> str:
 
 _ANSI = re.compile(r"\x1b\[[0-9;]*m")
 _DBT_ERROR = re.compile(r"\b(Database|Runtime|Compilation) Error in ")
+# dbt v2 prints each error on one line: "[error] [SerializationError (dbt1013)]: message"
+_DBT2_ERROR = re.compile(r"^\[error\] \[[^\]]*\]: (.+)$")
+
+
+# The databases this runner creates: j_<8 hex> for a run, ref_<8 hex> for a
+# reference build (see fresh() and build_reference()). An error that names one
+# names "this run's database", so one error reads the same in every run.
+RUN_DATABASE = re.compile(r"\b(?:j|ref)_[0-9a-f]{8}\b")
+
+# A seed table as dbt v1 ("OK loaded seed file public.raw_orders") and dbt v2
+# ("Succeeded seed  public.raw_orders (table)") report it.
+_SEEDED = re.compile(r"(?:OK loaded seed file|Succeeded seed)\s+([\w$]+\.[\w$]+)")
+
+
+# What failed inside a step: dbt v2 prints "Failed [  1.23s] hook  <name>",
+# dbt v1 "ERROR creating sql view model public.stg_orders".
+_FAILED_V2 = re.compile(r"^\s*Failed \[[^\]]*\]\s+(\w+)\s+(\S+)")
+_FAILED_V1 = re.compile(r"ERROR creating .*?\b(model|seed|snapshot) ([\w$]+\.[\w$]+)")
+
+
+def failed_nodes(log_text: str) -> List[str]:
+    """The nodes a dbt log says failed ("hook elementary-on-run-end-0",
+    "model public.stg_orders"), in order of first appearance."""
+    out = []
+    for line in _ANSI.sub("", log_text).splitlines():
+        m = _FAILED_V2.match(line) or _FAILED_V1.search(line)
+        if m and f"{m.group(1)} {m.group(2)}" not in out:
+            out.append(f"{m.group(1)} {m.group(2)}")
+    return out
+
+
+def seeded_tables(log_text: str) -> List[str]:
+    """The schema.table names a `dbt seed` log says it loaded, sorted."""
+    return sorted({m.group(1) for m in _SEEDED.finditer(_ANSI.sub("", log_text))})
 
 
 def stop_errors(log_text: str) -> List[str]:
@@ -52,22 +106,26 @@ def stop_errors(log_text: str) -> List[str]:
     """
     lines = [_ANSI.sub("", line) for line in log_text.splitlines()]
     out = []
-    for i, line in enumerate(lines[:-1]):
-        if not _DBT_ERROR.search(line):
+    for i, line in enumerate(lines):
+        v2 = _DBT2_ERROR.match(line.strip())
+        if v2:
+            msg = v2.group(1).strip()
+        elif _DBT_ERROR.search(line) and i + 1 < len(lines):
+            msg = lines[i + 1].strip()
+            if not msg or msg.startswith("["):
+                continue
+        else:
             continue
-        msg = lines[i + 1].strip()
-        if not msg or msg.startswith("["):
-            continue
-        msg = msg.split(". ", 1)[0].rstrip(".")
+        msg = RUN_DATABASE.sub("<this run's database>", msg.split(". ", 1)[0].rstrip("."))
         if msg not in out:
             out.append(msg)
     return out
 
 
-def run_with_timeout(cmd: List[str], timeout: float):
+def run_with_timeout(cmd: List[str], timeout: float, cwd: str = None):
     """(exit code, output, timed out). A step that hangs is killed, never waited on
     forever, and its partial output is kept as evidence."""
-    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, cwd=cwd)
     try:
         out, _ = proc.communicate(timeout=timeout)
         return proc.returncode, out or "", False
@@ -77,9 +135,15 @@ def run_with_timeout(cmd: List[str], timeout: float):
         return -9, out or "", True
 
 
-def dbt_cmd(cmd: List[str], profiles_dir: str, project_dir: str) -> List[str]:
-    """A journey step's dbt command with the profiles and project dirs pinned."""
-    return list(cmd) + ["--profiles-dir", profiles_dir, "--project-dir", project_dir]
+def dbt_cmd(cmd: List[str], profiles_dir: str, project_dir: str, dbt_bin: str = "dbt") -> List[str]:
+    """A journey step's dbt command, run with the subject's dbt, with the profiles
+    and project dirs pinned. The journey quotes the command as `dbt ...`; only the
+    executable changes."""
+    cmd = list(cmd)
+    if not cmd or cmd[0] != "dbt":
+        return cmd  # another tool (dbt-autofix): run as written, in the project directory
+    cmd[0] = dbt_bin
+    return cmd + ["--profiles-dir", profiles_dir, "--project-dir", project_dir]
 
 
 def _conn(cp, dbname):
@@ -103,7 +167,9 @@ def _cp(subj):
     c = subj.connect
     secret_env = c.get("secret_env")
     return {
-        "host": c.get("host") or c.get("service", subj.id),
+        # host_env: a host kept out of the repository (it may carry an account id)
+        "host": (os.environ.get(c["host_env"], "") if c.get("host_env") else None)
+        or c.get("host") or c.get("service", subj.id),
         "port": int(c.get("port", 5432)),
         "user": c.get("user", "postgres"),
         "password": os.environ.get(secret_env, "") if secret_env else c.get("password", "postgres"),
@@ -172,6 +238,10 @@ def profile_yaml(name: str, adapter: str, threads: int, **f) -> str:
 
     if adapter == "dbt-duckdb":
         out = {"type": "duckdb", "path": f["path"], "schema": f["schema"], "threads": threads}
+    elif adapter == "dbt-redshift":
+        password = "{{ env_var('%s') }}" % f["password_env"] if f.get("password_env") else f["password"]
+        out = {"type": "redshift", "host": f["host"], "port": f["port"], "user": f["user"],
+               "password": password, "dbname": f["dbname"], "schema": f["schema"], "threads": threads}
     else:
         password = "{{ env_var('%s') }}" % f["password_env"] if f.get("password_env") else f["password"]
         out = {"type": "postgres", "host": f["host"], "port": f["port"], "user": f["user"],
@@ -218,6 +288,8 @@ class LocalRunnerIO:
         self.subject = subject
         self.reference = reference
         self.project_dir = project_dir
+        self._src_project = project_dir  # never written to: each run copies it
+        self.server_version = None
         self.profiles_dir = profiles_dir
         self.log_dir = log_dir
         self.threads = threads
@@ -270,10 +342,37 @@ class LocalRunnerIO:
         with open(os.path.join(self.profiles_dir, "profiles.yml"), "w") as fh:
             fh.write(text)
 
+    def _fresh_project(self, run: str) -> None:
+        """Point dbt at a pristine copy of the journey's project for this run. A step
+        may edit the project (dbt-autofix does), and no run may see another's edits."""
+        import shutil
+
+        dst = os.path.join(self.work_dir, "projects", run)
+        shutil.copytree(self._src_project, dst)
+        self.project_dir = dst
+
     def fresh(self, subject) -> None:
         self._db = "j_" + uuid.uuid4().hex[:8]
+        self._fresh_project(self._db)
         self._start(subject, self._db)
         self._built = {}
+        if self.server_version is None:
+            self.server_version = self._version(subject)
+
+    def _version(self, subj):
+        """What the subject's server says it is; None if it cannot be asked."""
+        try:
+            loc = self._loc(subj, self._db)
+            if loc["kind"] == "duck":
+                con = self._duck(loc)
+                try:
+                    return "DuckDB " + con.execute("select version()").fetchone()[0]
+                finally:
+                    con.close()
+            with _conn(loc["cp"], loc["dbname"] if not loc["shared"] else loc["cp"]["maintdb"]) as c:
+                return c.execute("select version()").fetchone()[0]
+        except Exception:
+            return None
 
     def _record_built(self, into: dict, target_schema: str) -> None:
         import json
@@ -299,12 +398,17 @@ class LocalRunnerIO:
         itself, that comparison is the negative control.
         """
         self._ref_db = "ref_" + uuid.uuid4().hex[:8]
+        self._fresh_project(self._ref_db)
         self._start(self.reference, self._ref_db)
         self._db = self._ref_db
         self._ref_built = {}
         schema = self._loc(self.reference, self._ref_db)["schema"]
         steps = [st for ph in journey.phases for st in ph.steps]
+        from journeys.load import applies
+
         for i, st in enumerate(steps):
+            if not applies(st, self.reference):
+                continue
             ok = self.exec_step(self.reference, st, f"ref{i}").exit_code == 0
             self._record_built(self._ref_built, schema)
             if not ok:
@@ -314,13 +418,13 @@ class LocalRunnerIO:
     def exec_step(self, subject, step, index):
         from journeys.run import StepExec
 
-        cmd = dbt_cmd(step.cmd, self.profiles_dir, self.project_dir)
+        cmd = dbt_cmd(step.cmd, self.profiles_dir, self.project_dir, getattr(subject, "dbt_bin", "dbt"))
         # Not every command writes run_results.json (debug, deps); never read a stale one.
         try:
             os.remove(os.path.join(self.project_dir, "target", "run_results.json"))
         except OSError:
             pass
-        code, out, timed_out = run_with_timeout(cmd, self.step_timeout)
+        code, out, timed_out = run_with_timeout(cmd, self.step_timeout, cwd=self.project_dir)
         if self._db != self._ref_db:
             self._record_built(self._built, self._loc(subject, self._db)["schema"])
         from journeys.run import redact_text
@@ -336,6 +440,11 @@ class LocalRunnerIO:
         crashes = count_crashes(out)
         if crashes:
             evidence["crash"] = True
+        if step.cmd[:2] == ["dbt", "deps"]:  # which package versions this run really installed
+            lock = os.path.join(self.project_dir, "package-lock.yml")
+            if os.path.exists(lock):
+                with open(lock) as fh:
+                    evidence["packages"] = parse_package_lock(fh.read())
         return StepExec(exit_code=code, crash_count=crashes, evidence=evidence)
 
     # -- reading tables ----------------------------------------------------
@@ -402,22 +511,41 @@ class LocalRunnerIO:
     def end_run(self, subject) -> None:
         """Remove what a run left on a shared database: its own schemas, j_<id> and
         j_<id>_*, and nothing else."""
-        loc = self._loc(subject, self._db)
+        if self._db and self._db != self._ref_db:
+            self._drop_schemas(subject, self._db)
+
+    def teardown(self) -> None:
+        """After the cell: remove the reference build's schemas, ref_<id> and
+        ref_<id>_*, when the answer key is a shared database."""
+        if self._ref_db:
+            self._drop_schemas(self.reference, self._ref_db)
+
+    def _drop_schemas(self, subj, run: str) -> None:
+        loc = self._loc(subj, run)
         if not loc["shared"]:
+            # A database per run on a hosted service (teardown: drop_database) must not
+            # outlive the run. Local services are discarded with their container.
+            how = (subj.teardown or {}).get("drop_database")
+            if loc["kind"] == "pg" and how:
+                # force (Redshift): end any session a tool left open on the run's database
+                with _conn(loc["cp"], loc["cp"]["maintdb"]) as c:
+                    c.execute(f'DROP DATABASE "{run}"' + (" FORCE" if how == "force" else ""))
             return
         if loc["kind"] == "duck":
             con = self._duck(loc)
             try:
                 for (schema,) in con.execute(
                     "select schema_name from information_schema.schemata where catalog_name = current_database() "
-                    "and (schema_name = ? or starts_with(schema_name, ?))", [self._db, self._db + "_"]).fetchall():
+                    "and (schema_name = ? or starts_with(schema_name, ?))", [run, run + "_"]).fetchall():
                     con.execute(f'DROP SCHEMA IF EXISTS "{schema}" CASCADE')
             finally:
                 con.close()
             return
         with _conn(loc["cp"], loc["dbname"]) as c:
             schemas = [r[0] for r in c.execute(
+                # left(), not starts_with(): Redshift has no starts_with()
                 "select schema_name from information_schema.schemata "
-                "where schema_name = %s or starts_with(schema_name, %s)", [self._db, self._db + "_"]).fetchall()]
+                "where schema_name = %s or left(schema_name, %s) = %s",
+                [run, len(run) + 1, run + "_"]).fetchall()]
             for schema in schemas:
                 c.execute(f'DROP SCHEMA IF EXISTS "{schema}" CASCADE')

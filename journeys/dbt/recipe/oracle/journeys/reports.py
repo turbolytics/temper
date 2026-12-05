@@ -20,6 +20,9 @@ class Report:
     # The journeys this report shows, in the order a reader should meet them.
     # Empty means every committed journey, in file-name order.
     journeys: List[str] = field(default_factory=list)
+    # What a column is, for the lead ("5 journeys on 3 <noun>s"): a database by
+    # default; "dbt setup" when every column is one database under different dbt.
+    subject_noun: str = "database"
 
 
 def load_report(path: str) -> Report:
@@ -31,4 +34,5 @@ def load_report(path: str) -> Report:
         answer_key=doc.get("answer_key"),
         subjects=list(doc.get("subjects", [])),
         journeys=list(doc.get("journeys", [])),
+        subject_noun=doc.get("subject_noun", "database"),
     )

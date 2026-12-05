@@ -10,7 +10,7 @@ import re
 from collections import Counter
 from typing import Dict, List, Tuple
 
-from journeys.runner_io import crash_signal_definition, stop_errors
+from journeys.runner_io import crash_signal_definition, failed_nodes, seeded_tables, stop_errors
 
 PAGE_VERSION = "journeys-1"
 
@@ -49,6 +49,48 @@ def control_models(cell):
     return sorted(models - unstable), sorted(unstable)
 
 
+_TYPE_FLAG = re.compile(r"^[^:]+: (.+) vs (.+)$")
+
+
+def _type_changes(type_flags) -> List[str]:
+    """Each distinct column type change, "answer-key type → this column's type",
+    in model order: ["int → bigint"] for flags like "id: bigint vs int"."""
+    out = []
+    for _, flags in sorted(type_flags.items()):
+        for f in flags:
+            m = _TYPE_FLAG.match(f)
+            change = f"{m.group(2)} → {m.group(1)}" if m else f
+            if change not in out:
+                out.append(change)
+    return out
+
+
+def _names(models) -> str:
+    return ", ".join(sorted(m.split(".", 1)[-1] for m in models))
+
+
+def _tables(models) -> str:
+    return f"{_n(len(models), 'table')}: {_names(models)}"
+
+
+def _type_sentence(c) -> str:
+    """Which type change, and in which tables, seed tables first when the logs
+    say which tables dbt seeded: a change there is in the data dbt loads."""
+    changes = c.get("type_changes") or []
+    what = (f"Columns change from {changes[0].replace(' → ', ' to ')}" if len(changes) == 1
+            else f"Column types differ ({', '.join(changes)})")
+    flagged = sorted(c["type_flags"])
+    seeds = set(c.get("seeds") or [])
+    in_seeds = [m for m in flagged if m in seeds]
+    if not in_seeds:
+        return f"{what} in {_tables(flagged)}"
+    others = [m for m in flagged if m not in seeds]
+    text = f"{what} in {len(in_seeds)} of {_n(len(seeds), 'seed table')} ({_names(in_seeds)})"
+    if others:
+        text += f" and in {len(others)} other {'table' if len(others) == 1 else 'tables'} ({_names(others)})"
+    return text
+
+
 def _cell_view(cell, comparable=(), is_control=False) -> dict:
     comparable = list(comparable)
     buckets = [_bucket(r, comparable) for r in cell.runs]
@@ -66,6 +108,13 @@ def _cell_view(cell, comparable=(), is_control=False) -> dict:
                 flags = r.outputs.get(m, {}).get("types") or []
                 if flags:
                     type_flags.setdefault(m, flags)
+    changes = _type_changes(type_flags)
+    seeds = sorted(set().union(*[set((r.evidence or {}).get("seeds") or []) for r in cell.runs]))
+    failed = []
+    for r in cell.runs:
+        for f in (r.evidence or {}).get("failed") or []:
+            if f not in failed:
+                failed.append(f)
     # label: the full sentence (notes, tooltips, findings); headline + sub: the
     # cell's face, a short headline over one short line.
     if aggregate is None:
@@ -87,8 +136,9 @@ def _cell_view(cell, comparable=(), is_control=False) -> dict:
         label = f"control · {_n(len(comparable), 'model')}" if comparable else "control"
         headline, sub = "control", _keep(_n(len(comparable), "model")) if comparable else ""
     elif type_flags:
-        label = f"completed · same values · types differ ({len(type_flags)} of {len(comparable)})"
-        headline, sub = "same values", _keep("types differ") + " " + _keep(f"({len(type_flags)} of {len(comparable)})")
+        what = changes[0] if len(changes) == 1 else "types differ"
+        label = f"completed · same values · {what} ({len(type_flags)} of {len(comparable)})"
+        headline, sub = "same values", _keep(what) + " " + _keep(f"({len(type_flags)} of {len(comparable)})")
     else:
         label = "completed · same output" if comparable else "completed"
         headline, sub = ("same output", "") if comparable else ("completed", "")
@@ -119,6 +169,9 @@ def _cell_view(cell, comparable=(), is_control=False) -> dict:
         "models_differ": sorted(differences),
         "differences": differences,
         "type_flags": type_flags,
+        "type_changes": changes,
+        "seeds": seeds,
+        "failed": failed,
         "detail": detail,
         "runs": [
             {
@@ -165,7 +218,46 @@ def attach_stop_errors(results: str, cells) -> None:
             path = os.path.join(results, "logs", log) if log else None
             if path and os.path.exists(path):
                 with open(path) as fh:
-                    r.evidence["errors"] = stop_errors(fh.read())
+                    text = fh.read()
+                r.evidence["errors"] = stop_errors(text)
+                r.evidence["failed"] = failed_nodes(text)
+
+
+def attach_seeds(results: str, cells) -> None:
+    """Record which tables each run seeded, read from its step logs (dbt seed,
+    dbt build), so a type change can be traced to the data dbt loads."""
+    for cell in cells.values():
+        for r in cell.runs:
+            seeds = set()
+            for ev in list((r.evidence or {}).values()):
+                log = ev.get("log") if isinstance(ev, dict) else None
+                path = os.path.join(results, "logs", log) if log else None
+                if path and os.path.exists(path):
+                    with open(path) as fh:
+                        seeds.update(seeded_tables(fh.read()))
+            if seeds:
+                r.evidence["seeds"] = sorted(seeds)
+
+
+def _short_version(v: str) -> str:
+    """'Redshift 1.0.567997' from Redshift's long version(); 'PostgreSQL 17.12' from
+    PostgreSQL's; anything else up to its first ' on ' or ','."""
+    m = re.search(r"Redshift [0-9.]+", v)
+    if m:
+        return m.group(0)
+    return re.split(r" on |,", v, maxsplit=1)[0].strip()
+
+
+def _tested(report, cells, label_of) -> List[str]:
+    found = []
+    for sid in report.subjects:
+        v = next((c.server_version for (j, s), c in cells.items() if s == sid and getattr(c, "server_version", None)), None)
+        if v:
+            found.append((sid, _short_version(v)))
+    versions = {v for _, v in found}
+    if len(found) > 1 and len(found) == len(report.subjects) and len(versions) == 1:
+        return [f"{versions.pop()} (every column)"]
+    return [f"{label_of(sid)}: {v}" for sid, v in found]
 
 
 def _keep(phrase: str) -> str:
@@ -177,7 +269,7 @@ def _n(n: int, word: str) -> str:
     return f"{n} {word}" + ("" if n == 1 else "s")
 
 
-def _step_view(phase_id, st, answer_label) -> dict:
+def _step_view(phase_id, st, answer_label, label_of=lambda s: s) -> dict:
     compared = None
     if st.answer_key and answer_label:
         compared = f"Compared with {answer_label}: {', '.join(st.answer_key)}."
@@ -190,6 +282,7 @@ def _step_view(phase_id, st, answer_label) -> dict:
         "source": st.source,
         "read": st.read,
         "answer_key": st.answer_key,
+        "only": f"Only on {', '.join(label_of(s) for s in st.only)}." if st.only else None,
     }
 
 
@@ -204,7 +297,7 @@ def _outputs_line(answer_label, comparable, unstable):
     return text
 
 
-def _journey_view(j, invalid, answer_label, control=((), ())) -> dict:
+def _journey_view(j, invalid, answer_label, control=((), ()), label_of=lambda s: s) -> dict:
     return {
         "id": j.id,
         "name": j.name,
@@ -213,11 +306,11 @@ def _journey_view(j, invalid, answer_label, control=((), ())) -> dict:
         "source": j.source,
         "invalid": j.id in invalid,
         "phases": [
-            {"id": ph.id, "steps": [_step_view(ph.id, st, answer_label) for st in ph.steps]}
+            {"id": ph.id, "steps": [_step_view(ph.id, st, answer_label, label_of) for st in ph.steps]}
             for ph in j.phases
         ],
         # The walkthrough table: every step in order, each naming its phase.
-        "steps": [_step_view(ph.id, st, answer_label) for ph in j.phases for st in ph.steps],
+        "steps": [_step_view(ph.id, st, answer_label, label_of) for ph in j.phases for st in ph.steps],
     }
 
 
@@ -236,7 +329,7 @@ def _stopped_at(journey, cell):
 
 
 def _lead(journeys, report, cells, answer_label) -> str:
-    text = f"{_n(len(journeys), 'journey')} on {_n(len(report.subjects), 'database')}"
+    text = f"{_n(len(journeys), 'journey')} on {_n(len(report.subjects), getattr(report, 'subject_noun', 'database'))}"
     runs = sorted({len(c.runs) for c in cells.values()})
     if len(runs) == 1:
         text += f", {_n(runs[0], 'run')} each on fresh state"
@@ -246,6 +339,17 @@ def _lead(journeys, report, cells, answer_label) -> str:
     if answer_label:
         return text + f" {answer_label} is the answer key."
     return text + " No row-level answer key: a step passes when it completes."
+
+
+_EXPECT_NOTE = {"stopped": "expected to stop", "wrong result": "expected to differ", "passed": "expected to complete"}
+
+
+def _subject_view(sid, subjects, label_of) -> dict:
+    view = {"id": sid, "label": label_of(sid)}
+    exp = getattr(subjects.get(sid), "expect", None) or {}
+    if exp.get("outcome") in _EXPECT_NOTE:
+        view["note"] = _EXPECT_NOTE[exp["outcome"]]
+    return view
 
 
 def _broke(aggregate) -> bool:
@@ -310,6 +414,9 @@ def build_page(report, journeys, subjects: Dict, cells: Dict[Tuple[str, str], ob
                 missing.append({"journey": j.id, "subject": sid})
                 view = {"journey": j.id, "subject": sid, "aggregate": None, "label": "no result",
                         "headline": "no result", "sub": "", "tone": "missing", "distribution": {}, "detail": "no result recorded for this cell"}
+            exp = getattr(subjects.get(sid), "expect", None) or {}
+            if exp and sid != answer_key and view.get("aggregate") == exp.get("outcome"):
+                view["tone"], view["expected"] = "expected", exp.get("why") or ""
             if j.id in invalid:
                 view["tone"] = "exempt"  # an invalid journey is never a product finding
             matrix.append(view)
@@ -325,10 +432,6 @@ def build_page(report, journeys, subjects: Dict, cells: Dict[Tuple[str, str], ob
     # The high-level summary: one row per cell that is not a plain pass, naming
     # the source (answer key), the target and a one-line synopsis. The detail
     # behind each row stays in the cell's detail and in page.json.
-    def _tables(models):
-        names = sorted(m.split(".", 1)[-1] for m in models)
-        return f"{len(names)} {'table' if len(names) == 1 else 'tables'}: {', '.join(names)}"
-
     issue_of = {(f["journey"], f["subject"]): f.get("issue") for f in review.get("findings", [])}
     synopsis = [{"source": answer_label or "none", "target": answer_label or "none",
                  "journey": by_journey[jid].name, "text": f"Invalid: {why}",
@@ -345,11 +448,17 @@ def build_page(report, journeys, subjects: Dict, cells: Dict[Tuple[str, str], ob
                     f"{c['distribution']['stopped']} of {c['total_runs']} runs")
             if c.get("crash_counts"):
                 text += f", crash signals in {len(c['crash_counts'])} of {c['total_runs']} runs"
+            if c.get("tone") == "expected":
+                text += f", as expected: {c['expected']}" if c.get("expected") else ", as expected"
+            if c.get("failed"):
+                what = ", ".join(c["failed"])
+                text += (f". The {_n(len(c['seeds']), 'seed table')} loaded, then {what} failed" if c.get("seeds")
+                         else f". {what[0].upper() + what[1:]} failed")
         elif c["aggregate"] == "wrong result":
             text = f"Output differs in {_tables(c['differences'])}" if c.get("differences") else \
                 "Wrong result at a compared step"
         elif c.get("tone") == "flag":
-            text = f"Same values, column types differ in {_tables(c['type_flags'])}"
+            text = "Same values. " + _type_sentence(c)
         elif c.get("headline") == "completed" and c.get("sub") == "not compared":
             text = f"Not compared: the reference build {cells[key].reference_ending}"
         if text:
@@ -390,21 +499,37 @@ def build_page(report, journeys, subjects: Dict, cells: Dict[Tuple[str, str], ob
             if j.id not in invalid and _broke(by_cell[(j.id, sid)].get("aggregate"))
         )
         by_subject[sid] = {"broke": broke}
+        J = len(journeys)
+        journeys_word = "journey" if J == 1 else "journeys"
+        cells_of = [(j, by_cell[(j.id, sid)]) for j in journeys if j.id not in invalid]
+        flagged = [c for _, c in cells_of if c.get("tone") == "flag"]
+        if flagged:
+            n = len(flagged)
+            verb = "returns" if n == 1 else "return"
+            changes = sorted({ch for c in flagged for ch in c.get("type_changes") or []})
+            if len(changes) == 1:
+                lines.append(f"{n} of {J} {journeys_word} {verb} the same values on {label_of(sid)}, "
+                             f"but columns change from {changes[0].replace(' → ', ' to ')}.")
+            else:
+                lines.append(f"{n} of {J} {journeys_word} {verb} different column types on "
+                             f"{label_of(sid)}, with the same values.")
         # A stop and a different output are different claims; never lump them as "break".
         for agg, verb_one, verb_many in (("stopped", "stops", "stop"),
                                          ("wrong result", "gives different output", "give different output")):
-            n = sum(1 for j in journeys
-                    if j.id not in invalid and by_cell[(j.id, sid)].get("aggregate") == agg)
-            if n:
-                journeys_word = "journey" if len(journeys) == 1 else "journeys"
-                verb = verb_one if n == 1 and len(journeys) == 1 else verb_many
-                lines.append(f"{n} of {len(journeys)} {journeys_word} {verb} on {label_of(sid)}.")
-        n = sum(1 for j in journeys if j.id not in invalid and by_cell[(j.id, sid)].get("tone") == "flag")
-        if n:
-            journeys_word = "journey" if len(journeys) == 1 else "journeys"
-            verb = "returns" if n == 1 and len(journeys) == 1 else "return"
-            lines.append(f"{n} of {len(journeys)} {journeys_word} {verb} different column types on "
-                         f"{label_of(sid)}, with the same values.")
+            hit = [(j, c) for j, c in cells_of if c.get("aggregate") == agg]
+            expected = [j for j, c in hit if c.get("tone") == "expected"]
+            other = [j for j, c in hit if c.get("tone") != "expected"]
+            if expected:
+                n = len(expected)
+                why = subjects[sid].expect.get("why")
+                lines.append(f"{n} of {J} {journeys_word} {verb_one if n == 1 else verb_many} on {label_of(sid)}, "
+                             f"as expected{': ' + why if why else ''}.")
+            if other:
+                n = len(other)
+                text = f"{n} of {J} {journeys_word} {verb_one if n == 1 else verb_many} on {label_of(sid)}"
+                if n < J:
+                    text += ": " + ", ".join(j.name for j in other)
+                lines.append(text + ".")
 
     rows = [
         {
@@ -427,13 +552,16 @@ def build_page(report, journeys, subjects: Dict, cells: Dict[Tuple[str, str], ob
         "lead": lead,
         # The Case Studies card, generated like everything else on the page.
         "card": {"type": "Onboarding journeys", "title": report.title, "summary": " ".join([lead] + lines)},
-        "subjects": [{"id": sid, "label": label_of(sid)} for sid in report.subjects],
-        "journeys": [_journey_view(j, invalid, answer_label, control[j.id]) for j in journeys],
+        "subjects": [_subject_view(sid, subjects, label_of) for sid in report.subjects],
+        "journeys": [_journey_view(j, invalid, answer_label, control[j.id], label_of) for j in journeys],
         "matrix": matrix,
         "rows": rows,
         "notes": notes,
         "synopsis": synopsis,
+        # The Issue column shows only when a row links one.
         "synopsis_has_issues": any(r["issue"] for r in synopsis),
+        # The exact server version each column ran on, as its server reports it.
+        "tested": _tested(report, cells, label_of),
         # One generated line defining "crash signals", shown only when a cell has them.
         "crash_note": crash_signal_definition() if any(c.get("crash_counts") for c in matrix) else "",
         "missing": missing,
@@ -462,6 +590,7 @@ def _load_inputs(root: str, results: str, report_id: str):
             if os.path.exists(path):
                 cells[(j.id, sid)] = read_ledger(path)
     attach_stop_errors(results, cells)
+    attach_seeds(results, cells)
     review_path = os.path.join(results, "review.yml")
     review = {}
     if os.path.exists(review_path):

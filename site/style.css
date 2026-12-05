@@ -396,6 +396,11 @@ main > section.studies { border-top: 0; padding-top: 0; }
 .cell.exempt { background: var(--bg-raised); border: 1px dashed var(--border-strong); color: var(--text-faint); }
 .cell.flag { background: rgb(92 201 138 / 0.14); border: 1px dashed rgb(224 176 90 / 0.8); color: var(--ok); }
 .swatch.flag { background: rgb(92 201 138 / 0.35); border: 1px dashed var(--accent); }
+.cell.expected { background: var(--bg-raised); border: 1px solid var(--border-strong); color: var(--text-muted); }
+.swatch.expected { background: var(--border); border: 1px solid var(--text-muted); }
+.journeys-matrix th .col-note { display: block; margin-top: 3px; text-transform: none; letter-spacing: 0; font-style: italic; color: var(--text-faint); }
+.report ul.journeys-key { margin: 10px 0 14px; padding-left: 1.2em; color: var(--text); }
+.report ul.journeys-key li { margin: 4px 0; }
 .cell.missing { background: rgb(241 128 111 / 0.08); border: 1px dashed var(--warn); color: var(--warn); }
 .swatch.missing { background: rgb(241 128 111 / 0.15); border: 1px dashed var(--warn); }
 .journeys-notes { margin: 8px 0 0; padding-left: 18px; font-size: 14px; color: var(--text-muted); max-width: var(--measure); }
@@ -481,3 +486,5 @@ main > section.plan + section { border-top: 0; }
 .example-legend { list-style: none; padding: 0; margin: 16px 0 0; }
 .example-legend li { display: flex; align-items: baseline; gap: 10px; margin: 0 0 6px; font-size: 15px; }
 .example-legend .key { flex: none; width: 12px; height: 12px; border-radius: 3px; border: 1px solid transparent; transform: translateY(1px); }
+
+.step-does .only { display: block; margin-top: 6px; font: 600 12px var(--font-mono); color: var(--accent); }

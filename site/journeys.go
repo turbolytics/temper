@@ -42,7 +42,9 @@ type journeysPage struct {
 	SynopsisHasIssues bool `json:"synopsis_has_issues"`
 	// CrashNote defines "crash signals"; the pipeline writes it only when a cell has them.
 	CrashNote string `json:"crash_note"`
-	Summary   struct {
+	// Tested names each column's server version, as the server reported it.
+	Tested  []string `json:"tested"`
+	Summary struct {
 		// Lines are the summary sentences, in the report's subject order.
 		Lines []string `json:"lines"`
 	} `json:"summary"`
@@ -71,6 +73,7 @@ type jSynopsis struct {
 type jSubject struct {
 	ID    string `json:"id"`
 	Label string `json:"label"`
+	Note  string `json:"note"` // e.g. "expected to stop", from the subject's declared expectation
 }
 
 type jStep struct {
@@ -82,6 +85,7 @@ type jStep struct {
 	Source    string   `json:"source"`
 	Read      string   `json:"read"`
 	AnswerKey []string `json:"answer_key"`
+	Only      string   `json:"only"` // "Only on <columns>." for a step limited to some subjects
 }
 
 type jPhase struct {

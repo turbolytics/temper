@@ -218,3 +218,40 @@ def test_reference_ending_roundtrips_the_ledger(tmp_path):
     path = os.path.join(tmp_path, "runs.jsonl")
     write_ledger(cell, path)
     assert read_ledger(path).reference_ending == "stopped at step 2"
+
+
+def test_a_step_for_other_subjects_is_skipped_not_run():
+    only = step(["dbt-autofix", "deprecations"])
+    only.only = ["somebody-else"]
+    calls = []
+
+    class IO(FakeIO):
+        def exec_step(self, subj, st, index):
+            calls.append(index)
+            return StepExec(exit_code=0)
+
+    cell = run_cell(journey([step(["dbt", "deps"]), only, step(["dbt", "build"])]), subject(), REF, 1, IO([]))
+    run = cell.runs[0]
+    assert run.step_outcomes == ["passed", "skipped", "passed"]
+    assert run.ending == "completed"
+    assert calls == [0, 2]  # the skipped step never reached the runner
+
+
+def test_a_cells_server_version_roundtrips_the_ledger(tmp_path):
+    from journeys.run import CellResult, RunResult
+    cell = CellResult(journey="j", subject="s", reference="r", server_version="Redshift 1.0.567997",
+                      runs=[RunResult(step_outcomes=["passed"], ending="completed")])
+    path = str(tmp_path / "runs.jsonl")
+    write_ledger(cell, path)
+    assert read_ledger(path).server_version == "Redshift 1.0.567997"
+
+
+def test_a_single_run_cell_records_the_version_the_runner_learned_during_it():
+    class IO(FakeIO):
+        server_version = None
+
+        def fresh(self, subj):
+            self.server_version = "Redshift 1.0.567997"
+
+    cell = run_cell(journey([step(["dbt", "run"])]), subject(), REF, 1, IO([StepExec(exit_code=0)]))
+    assert cell.server_version == "Redshift 1.0.567997"

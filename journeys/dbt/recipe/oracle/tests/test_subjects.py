@@ -22,3 +22,15 @@ def test_subject_id_is_compound_and_from_the_file():
 def test_teardown_optional():
     s = load_subject(os.path.join(SUBJECTS, "postgres.local.yml"))
     assert s.teardown is None
+
+
+def test_a_subject_names_the_dbt_it_runs_with(tmp_path):
+    p = tmp_path / "rs.yml"
+    p.write_text("id: rs.dbt2\nadapter: dbt-redshift\ndbt_bin: /opt/dbt2/bin/dbt\nconnect: {via: hosted}\n")
+    assert load_subject(str(p)).dbt_bin == "/opt/dbt2/bin/dbt"
+
+
+def test_dbt_defaults_to_the_runner_dbt_on_path(tmp_path):
+    p = tmp_path / "pg.yml"
+    p.write_text("id: pg\nadapter: dbt-postgres\nconnect: {via: compose}\n")
+    assert load_subject(str(p)).dbt_bin == "dbt"

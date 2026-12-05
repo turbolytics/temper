@@ -10,6 +10,17 @@ RUN pip install --no-cache-dir "dbt-core==1.12.8" "dbt-postgres==1.11.0" "psycop
 # DuckDB subjects run the same engine and version drift cannot look like a finding.
 RUN pip install --no-cache-dir "dbt-duckdb==1.11.1" "duckdb==2.0.1" \
     && python -c "import duckdb; duckdb.connect().execute('INSTALL motherduck')"
+# dbt-redshift for Redshift subjects run with dbt v1 (the `dbt` on PATH).
+RUN pip install --no-cache-dir "dbt-redshift==1.11.2"
+# dbt v2 in its own environment, so its `dbt` never shadows v1's. A subject
+# runs it by naming dbt_bin: /opt/dbt2/bin/dbt. The package downloads the
+# prebuilt wheel for this platform and checks it against a pinned sha256.
+RUN python -m venv /opt/dbt2 && /opt/dbt2/bin/pip install --no-cache-dir "dbt==2.0.12" \
+    && /opt/dbt2/bin/dbt --version
+# dbt-autofix, dbt Labs' upgrade helper, in its own environment, for the
+# upgrade journeys' autofix steps (dbt-autofix deprecations / packages).
+RUN python -m venv /opt/autofix && /opt/autofix/bin/pip install --no-cache-dir "dbt-autofix==0.22.6" \
+    && ln -s /opt/autofix/bin/dbt-autofix /usr/local/bin/dbt-autofix && dbt-autofix --help >/dev/null
 
 # The journey projects, pinned by commit. One clone per journey source.
 WORKDIR /projects

@@ -1,0 +1,78 @@
+# Generated once from journeys/first-project.yml: the same v1 project and steps, plus the
+# upgrade phase from dbt-autofix's README, run only on the autofix column.
+id: upgrade-first-project
+name: Original jaffle_shop
+why: 'jaffle_shop, dbt Labs'' original demo project (archived in 2024, the starting point of many v1 projects):
+  seed, run, test. The smallest real project to upgrade.'
+source: https://github.com/dbt-labs/jaffle-shop-classic
+commit: fd7bfacae4f497ff044a6a0275268676bf1b64c3
+phases:
+- id: connect
+  steps:
+  - cmd:
+    - dbt
+    - debug
+    does: Checks that dbt can reach the database with the connection in profiles.yml. Nothing is created
+      yet.
+    quote: $ dbt debug
+    source: https://github.com/dbt-labs/jaffle-shop-classic#running-this-project
+    read: 2026-12-03
+- id: upgrade
+  steps:
+  - cmd:
+    - dbt-autofix
+    - deprecations
+    only:
+    - redshift.dbt2.autofix
+    does: Rewrites the project's deprecated code (configs, test arguments) into the form dbt v2 accepts.
+    quote: dbt-autofix deprecations
+    source: https://github.com/dbt-labs/dbt-autofix
+    read: '2026-12-04'
+  - cmd:
+    - dbt-autofix
+    - packages
+    only:
+    - redshift.dbt2.autofix
+    does: Raises any package version that does not support dbt v2 to one that does.
+    quote: dbt-autofix packages
+    source: https://github.com/dbt-labs/dbt-autofix
+    read: '2026-12-04'
+  - cmd:
+    - dbt
+    - deps
+    only:
+    - redshift.dbt2.autofix
+    does: Installs the package versions dbt-autofix chose.
+    quote: If any packages are upgraded, you must run `dbt deps` in your project to install the new versions
+      and update your lock file.
+    source: https://github.com/dbt-labs/dbt-autofix
+    read: '2026-12-04'
+- id: load
+  steps:
+  - cmd:
+    - dbt
+    - seed
+    does: Loads the project's CSV files (customers, orders, payments) into the database as raw tables.
+    quote: $ dbt seed
+    source: https://github.com/dbt-labs/jaffle-shop-classic#running-this-project
+    read: 2026-12-03
+- id: build
+  steps:
+  - cmd:
+    - dbt
+    - run
+    does: Builds the models. Staging models clean up the raw tables, then the customers and orders tables
+      are built from them.
+    quote: $ dbt run
+    source: https://github.com/dbt-labs/jaffle-shop-classic#running-this-project
+    read: 2026-12-03
+- id: test
+  steps:
+  - cmd:
+    - dbt
+    - test
+    does: Runs the project's data tests (unique, not null, accepted values, relationships) against the
+      built tables.
+    quote: $ dbt test
+    source: https://github.com/dbt-labs/jaffle-shop-classic#running-this-project
+    read: 2026-12-03

@@ -1,0 +1,27 @@
+id: redshift.dbt2
+label: dbt v2 (2.0.12), before autofix
+# A v1 project nobody has upgraded yet. dbt v2 rejects the deprecated v1
+# settings dbt-autofix exists to rewrite, so this column is expected to stop;
+# it shows where and why, as the baseline the autofix column is read against.
+expect:
+  outcome: stopped
+  why: dbt v2 rejects the deprecated v1 settings that dbt-autofix rewrites
+# The same Redshift Serverless workgroup and database through dbt v2 (dbt 2.0.12),
+# installed in its own environment; only the dbt version differs from redshift.dbt1.
+# The host is read from REDSHIFT_HOST (it carries an AWS account id, so it stays
+# out of the repository) and the password from REDSHIFT_PASSWORD via dbt's
+# env_var(); neither is written to a profile, log or ledger. Each run gets its
+# own database (projects like jaffle-shop write to a fixed schema), dropped when
+# the run ends; temper_dbt is the database the runner connects to.
+adapter: dbt-redshift
+connect:
+  via: hosted
+  host_env: REDSHIFT_HOST
+  port: 5439
+  user: admin
+  dbname: temper_dbt
+  secret_env: REDSHIFT_PASSWORD
+  sslmode: require
+fresh: {new_database: true}
+teardown: {drop_database: force}  # Redshift: end sessions a tool left open
+dbt_bin: /opt/dbt2/bin/dbt

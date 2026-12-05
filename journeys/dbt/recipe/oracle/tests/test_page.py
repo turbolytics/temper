@@ -103,7 +103,7 @@ def test_summary_lines_use_labels_in_subject_order():
         ("b", PG): cell("b", PG, COMPLETED), ("b", "yugabyte"): cell("b", "yugabyte", COMPLETED),
     }
     page = build_page(report([PG, "yugabyte"]), [jny("a"), jny("b")], SUBJECTS, cells, review={})
-    assert page["summary"]["lines"] == ["1 of 2 journeys stop on YugabyteDB."]
+    assert page["summary"]["lines"] == ["1 of 2 journeys stops on YugabyteDB: A."]
 
 
 def test_summary_tells_a_different_output_apart_from_a_stop():
@@ -462,9 +462,10 @@ def test_a_type_difference_with_the_same_values_is_flagged_not_failed():
     page = build_page(report([PG, "yugabyte"]), [jny("j")], SUBJECTS, cells, review={})
     yb = _cell(page, "yugabyte")
     assert (yb["aggregate"], yb["tone"]) == ("passed", "flag")
-    assert yb["label"] == "completed · same values · types differ (1 of 2)"
+    assert yb["label"] == "completed · same values · int → double precision (1 of 2)"
     assert "types differ: b (amount: double precision vs int)" in yb["detail"]
-    assert "1 of 1 journey returns different column types on YugabyteDB, with the same values." in page["summary"]["lines"]
+    assert "1 of 1 journey returns the same values on YugabyteDB, but columns change from int to double precision." \
+        in page["summary"]["lines"]
     assert not any("give different output" in line or "gives different output" in line for line in page["summary"]["lines"])
 
 
@@ -487,7 +488,7 @@ def test_each_cell_has_a_short_headline_and_a_subline():
     }
     page = build_page(report([PG, "yugabyte"]), [jny("j")], SUBJECTS, cells, review={})
     assert _face(_cell(page, PG)) == ("control", "2\u00a0models")
-    assert _face(_cell(page, "yugabyte")) == ("same values", "types\u00a0differ (1\u00a0of\u00a02)")
+    assert _face(_cell(page, "yugabyte")) == ("same values", "int\u00a0→\u00a0double\u00a0precision (1\u00a0of\u00a02)")
 
 
 def test_headlines_for_same_output_differ_and_stopped():
@@ -520,7 +521,7 @@ def test_the_summary_is_source_target_journey_synopsis():
     page = build_page(report([PG, "yugabyte"]), [jny("j")], SUBJECTS, cells, review={})
     assert page["synopsis"] == [{
         "source": "Local PostgreSQL", "target": "YugabyteDB", "journey": "J",
-        "text": "Same values, column types differ in 1 table: b", "errors": [], "issue": None, "issue_label": None,
+        "text": "Same values. Columns change from int to double precision in 1 table: b", "errors": [], "issue": None, "issue_label": None,
     }]
 
 
@@ -544,7 +545,7 @@ def test_a_cell_subline_breaks_only_between_phrases():
     cells = {("j", PG): ocell("j", PG, CONTROL),
              ("j", "yugabyte"): tcell("j", "yugabyte", {"a": (True, ["x: double precision vs int"]), "b": (True, [])})}
     sub = _cell(build_page(report([PG, "yugabyte"]), [jny("j")], SUBJECTS, cells, review={}), "yugabyte")["sub"]
-    assert sub.split(" ") == ["types\u00a0differ", "(1\u00a0of\u00a02)"]
+    assert sub.split(" ") == ["int\u00a0→\u00a0double\u00a0precision", "(1\u00a0of\u00a02)"]
 
 
 def stopped(jid, sid, per_run):
@@ -624,3 +625,119 @@ def test_the_issue_column_shows_only_when_a_row_links_an_issue():
     assert page["synopsis_has_issues"] is False
     review = {"findings": [{"journey": "j", "subject": "yugabyte", "issue": "https://github.com/o/r/issues/1"}]}
     assert build_page(report([PG, "yugabyte"]), [jny("j")], SUBJECTS, cells, review=review)["synopsis_has_issues"] is True
+
+
+def test_the_walkthrough_says_which_columns_a_limited_step_runs_on():
+    j = jny("j")
+    j.phases[0].steps[0].only = ["yugabyte"]
+    page = build_page(report([PG, "yugabyte"]), [j], SUBJECTS, {("j", PG): cell("j", PG, COMPLETED)}, review={})
+    assert page["journeys"][0]["steps"][0]["only"] == "Only on YugabyteDB."
+
+
+def test_a_report_can_name_what_its_columns_are():
+    r = report([PG, "yugabyte"])
+    r.subject_noun = "dbt setup"
+    page = build_page(r, [jny("j")], SUBJECTS, {("j", PG): cell("j", PG, COMPLETED),
+                                                ("j", "yugabyte"): cell("j", "yugabyte", COMPLETED)}, review={})
+    assert page["lead"].startswith("1 journey on 2 dbt setups,")
+
+
+def test_columns_are_databases_unless_the_report_says_otherwise():
+    page = build_page(report([PG]), [jny("j")], SUBJECTS, {("j", PG): cell("j", PG, COMPLETED)}, review={})
+    assert page["lead"].startswith("1 journey on 1 database,")
+
+
+def test_the_page_names_each_database_version_tested():
+    a = cell("j", PG, COMPLETED)
+    a.server_version = "PostgreSQL 17.12"
+    b = cell("j", "yugabyte", COMPLETED)
+    b.server_version = "PostgreSQL 15.12-YB-2026.1.3.1"
+    page = build_page(report([PG, "yugabyte"]), [jny("j")], SUBJECTS, {("j", PG): a, ("j", "yugabyte"): b}, review={})
+    assert page["tested"] == ["Local PostgreSQL: PostgreSQL 17.12", "YugabyteDB: PostgreSQL 15.12-YB-2026.1.3.1"]
+
+
+def test_a_single_type_change_is_named_in_the_cell_and_the_summary():
+    cells = {("j", PG): tcell("j", PG, {"public.a": (True, []), "public.raw_a": (True, [])}),
+             ("j", "yugabyte"): tcell("j", "yugabyte", {"public.a": (True, ["id: bigint vs int"]),
+                                                        "public.raw_a": (True, ["id: bigint vs int", "n: bigint vs int"])})}
+    page = build_page(report([PG, "yugabyte"]), [jny("j")], SUBJECTS, cells, review={})
+    yb = _cell(page, "yugabyte")
+    assert yb["type_changes"] == ["int → bigint"]
+    assert _face(yb) == ("same values", "int → bigint (2 of 2)")
+    assert yb["label"] == "completed · same values · int → bigint (2 of 2)"
+    assert page["synopsis"][0]["text"] == "Same values. Columns change from int to bigint in 2 tables: a, raw_a"
+    assert "1 of 1 journey returns the same values on YugabyteDB, but columns change from int to bigint." \
+        in page["summary"]["lines"]
+
+
+def test_the_synopsis_picks_out_the_seed_tables_a_type_change_starts_in():
+    cells = {("j", PG): tcell("j", PG, {"public.a": (True, []), "public.raw_a": (True, []), "public.raw_b": (True, [])}),
+             ("j", "yugabyte"): tcell("j", "yugabyte", {"public.a": (True, ["id: bigint vs int"]),
+                                                        "public.raw_a": (True, ["id: bigint vs int"]),
+                                                        "public.raw_b": (True, [])})}
+    for r in cells[("j", "yugabyte")].runs:
+        r.evidence = {"seeds": ["public.raw_a", "public.raw_b"]}
+    page = build_page(report([PG, "yugabyte"]), [jny("j")], SUBJECTS, cells, review={})
+    assert page["synopsis"][0]["text"] == \
+        "Same values. Columns change from int to bigint in 1 of 2 seed tables (raw_a) and in 1 other table (a)"
+
+
+def test_the_loader_reads_which_tables_each_run_seeded(tmp_path):
+    from journeys.page import attach_seeds
+    (tmp_path / "logs").mkdir()
+    (tmp_path / "logs" / "s.log").write_text(" Succeeded seed  public.raw_a (table) [1 of 1 in 1s]\n")
+    (tmp_path / "logs" / "r.log").write_text("Succeeded model public.a\n")
+    c = cell("j", "yugabyte", COMPLETED)
+    c.runs[0].evidence = {0: {"log": "s.log"}, 1: {"log": "r.log"}, 2: {"log": "missing.log"}}
+    attach_seeds(str(tmp_path), {("j", "yugabyte"): c})
+    assert c.runs[0].evidence["seeds"] == ["public.raw_a"]
+
+
+def esubj(sid, label, outcome="stopped", why="v2 rejects v1 settings until dbt-autofix rewrites them"):
+    s = subj(sid, label)
+    s.expect = {"outcome": outcome, "why": why}
+    return s
+
+
+def test_a_column_that_is_expected_to_stop_says_so():
+    subjects = dict(SUBJECTS, yugabyte=esubj("yugabyte", "dbt v2, before autofix"))
+    cells = {("j", PG): cell("j", PG, COMPLETED), ("j", "yugabyte"): stopped("j", "yugabyte", [(0, [])] * 2)}
+    page = build_page(report([PG, "yugabyte"]), [jny("j")], subjects, cells, review={})
+    yb = _cell(page, "yugabyte")
+    assert (yb["aggregate"], yb["tone"]) == ("stopped", "expected")
+    assert page["subjects"][1] == {"id": "yugabyte", "label": "dbt v2, before autofix", "note": "expected to stop"}
+    assert page["synopsis"][0]["text"] == \
+        "Stopped at dbt run in 2 of 2 runs, as expected: v2 rejects v1 settings until dbt-autofix rewrites them"
+    assert page["summary"]["lines"] == [
+        "1 of 1 journey stops on dbt v2, before autofix, as expected: v2 rejects v1 settings until dbt-autofix rewrites them."]
+
+
+def test_an_expected_stop_that_does_not_happen_is_not_marked_expected():
+    subjects = dict(SUBJECTS, yugabyte=esubj("yugabyte", "dbt v2, before autofix"))
+    cells = {("j", PG): cell("j", PG, COMPLETED), ("j", "yugabyte"): cell("j", "yugabyte", COMPLETED)}
+    yb = _cell(build_page(report([PG, "yugabyte"]), [jny("j")], subjects, cells, review={}), "yugabyte")
+    assert yb["tone"] == "pass"
+
+
+def test_one_tested_line_when_every_column_ran_on_the_same_version():
+    a, b = cell("j", PG, COMPLETED), cell("j", "yugabyte", COMPLETED)
+    a.server_version = b.server_version = "PostgreSQL 8.0.2 on i686-pc-linux-gnu, Redshift 1.0.567997"
+    page = build_page(report([PG, "yugabyte"]), [jny("j")], SUBJECTS, {("j", PG): a, ("j", "yugabyte"): b}, review={})
+    assert page["tested"] == ["Redshift 1.0.567997 (every column)"]
+
+
+def test_the_summary_names_the_journeys_that_stop_when_only_some_do():
+    cells = {("a", PG): cell("a", PG, COMPLETED), ("b", PG): cell("b", PG, COMPLETED),
+             ("a", "yugabyte"): cell("a", "yugabyte", COMPLETED),
+             ("b", "yugabyte"): cell("b", "yugabyte", ["stopped at step 1"])}
+    page = build_page(report([PG, "yugabyte"]), [jny("a"), jny("b")], SUBJECTS, cells, review={})
+    assert page["summary"]["lines"] == ["1 of 2 journeys stops on YugabyteDB: B."]
+
+
+def test_a_stop_inside_a_step_says_what_loaded_and_what_failed():
+    cells = {("j", PG): cell("j", PG, COMPLETED), ("j", "yugabyte"): stopped("j", "yugabyte", [(0, ["e"])] * 2)}
+    for r in cells[("j", "yugabyte")].runs:
+        r.evidence.update({"seeds": ["public.raw_a", "public.raw_b"], "failed": ["hook elementary-on-run-end-0"]})
+    page = build_page(report([PG, "yugabyte"]), [jny("j")], SUBJECTS, cells, review={})
+    assert page["synopsis"][0]["text"] == \
+        "Stopped at dbt run in 2 of 2 runs. The 2 seed tables loaded, then hook elementary-on-run-end-0 failed"

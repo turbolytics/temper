@@ -233,8 +233,8 @@ func TestJourneysLegendKeepsEachSwatchWithItsWords(t *testing.T) {
 	temper.Covers(t, "site.journeys_published")
 	body := reportBody(t, read(t, filepath.Join(buildJourneys(t, journeysGolden), journeysReportPage)))
 	// Each swatch and its words are one unit, so a line break never separates them.
-	if n := strings.Count(body, `<span class="legend-item"><span class="swatch`); n != 5 {
-		t.Errorf("want 5 legend items, each a swatch with its words; got %d", n)
+	if n := strings.Count(body, `<span class="legend-item"><span class="swatch`); n != 6 {
+		t.Errorf("want 6 legend items, each a swatch with its words; got %d", n)
 	}
 }
 
@@ -281,11 +281,59 @@ func TestJourneysSummaryShowsErrorsIssuesAndDefinesCrashSignals(t *testing.T) {
 	}
 }
 
+func TestJourneysWalkthroughNamesTheColumnsALimitedStepRunsOn(t *testing.T) {
+	temper.Covers(t, "site.journeys_published")
+	dir := mutatedJourneys(t, func(v map[string]any) {
+		j := v["journeys"].([]any)[0].(map[string]any)
+		j["steps"].([]any)[0].(map[string]any)["only"] = "Only on dbt v2 after dbt-autofix."
+	})
+	body := reportBody(t, read(t, filepath.Join(buildJourneys(t, dir), journeysReportPage)))
+	if !strings.Contains(body, `<span class="only">Only on dbt v2 after dbt-autofix.</span>`) {
+		t.Error("the walkthrough does not say which columns a limited step runs on")
+	}
+}
+
+func TestJourneysNameTheVersionsTested(t *testing.T) {
+	temper.Covers(t, "site.journeys_published")
+	dir := mutatedJourneys(t, func(v map[string]any) {
+		v["tested"] = []any{"Redshift · dbt v1 (1.12.8): Redshift 1.0.567997"}
+	})
+	body := reportBody(t, read(t, filepath.Join(buildJourneys(t, dir), journeysReportPage)))
+	if !strings.Contains(body, `<p class="note tested">Tested on: Redshift · dbt v1 (1.12.8): Redshift 1.0.567997</p>`) {
+		t.Error("the report does not name the server versions tested")
+	}
+}
+
 func TestJourneysSiteComputesNothing(t *testing.T) {
 	temper.Covers(t, "site.journeys_published")
 	dir := mutatedJourneys(t, func(v map[string]any) { v["page_version"] = "journeys-2" })
 	if _, err := loadJourneysReports(dir); err == nil || !strings.Contains(err.Error(), "page_version") {
 		t.Fatalf("a page.json from another version was accepted: %v", err)
+	}
+}
+
+func TestJourneysLeadWithTheGeneratedSummaryLines(t *testing.T) {
+	temper.Covers(t, "site.journeys_published")
+	dir := mutatedJourneys(t, func(v map[string]any) {
+		v["summary"].(map[string]any)["lines"] = []any{"1 of 5 journeys stops on dbt v2: Elementary."}
+	})
+	body := reportBody(t, read(t, filepath.Join(buildJourneys(t, dir), journeysReportPage)))
+	if !strings.Contains(body, `<ul class="journeys-key"><li>1 of 5 journeys stops on dbt v2: Elementary.</li></ul>`) {
+		t.Error("the report does not lead with its summary lines")
+	}
+}
+
+func TestJourneysColumnSaysWhatItIsExpectedToDo(t *testing.T) {
+	temper.Covers(t, "site.journeys_published")
+	dir := mutatedJourneys(t, func(v map[string]any) {
+		v["subjects"].([]any)[1].(map[string]any)["note"] = "expected to stop"
+	})
+	body := reportBody(t, read(t, filepath.Join(buildJourneys(t, dir), journeysReportPage)))
+	if !strings.Contains(body, `<span class="col-note">expected to stop</span></th>`) {
+		t.Error("the column header does not say what the column is expected to do")
+	}
+	if !strings.Contains(body, `<span class="swatch expected"></span>Stopped, as the column expects`) {
+		t.Error("the legend does not explain the expected tone")
 	}
 }
 
