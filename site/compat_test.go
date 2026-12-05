@@ -14,21 +14,29 @@ import (
 	"github.com/turbolytics/temper/internal/load"
 )
 
-// The Compatibility page is reached from the Reports and What we test
-// pages, and every compatibility page is in the sitemap.
+// The compatibility pages are reached from the Reports page, the
+// Integrations page links its reports through Reports, and the sitemap
+// lists the method and the inventory but not the old Compatibility page.
 func TestCompatibilityPagesLinkedAndInSitemap(t *testing.T) {
 	temper.Covers(t, "site.compatibility")
 	out := build(t, false)
-	for _, p := range []string{"reports/index.html", "capabilities/index.html"} {
-		if !strings.Contains(read(t, filepath.Join(out, p)), `href="../compatibility/"`) {
-			t.Errorf("%s has no link to the Compatibility page", p)
+	reports := read(t, filepath.Join(out, "reports", "index.html"))
+	for _, want := range []string{`href="../compatibility/method/"`, `href="../compatibility/postgres-17/"`} {
+		if !strings.Contains(reports, want) {
+			t.Errorf("reports page lacks %s", want)
 		}
 	}
+	if integ := read(t, filepath.Join(out, "integrations", "index.html")); strings.Contains(integ, `href="../compatibility/"`) || !strings.Contains(integ, `href="../reports/"`) {
+		t.Error("the integrations page should link its reports through Reports, not the old Compatibility page")
+	}
 	sm := read(t, filepath.Join(out, "sitemap.xml"))
-	for _, u := range []string{"compatibility/", "compatibility/method/", "compatibility/postgres-17/"} {
+	for _, u := range []string{"compatibility/method/", "compatibility/postgres-17/"} {
 		if !strings.Contains(sm, "https://temper.turbolytics.io/"+u+"</loc>") {
 			t.Errorf("sitemap lacks %s", u)
 		}
+	}
+	if strings.Contains(sm, "https://temper.turbolytics.io/compatibility/</loc>") {
+		t.Error("sitemap still lists the old Compatibility page")
 	}
 }
 
@@ -119,26 +127,14 @@ func TestMethodPagePinsVersionsAndReproduces(t *testing.T) {
 
 // The compatibility pages describe the method and Postgres. They name no
 // system under test: a system's results go public only after its
-// maintainers have seen them. The one exception is the index's list of
-// published reports, which names exactly the products that have one.
+// maintainers have seen them.
 func TestCompatibilityPagesNameNoSystem(t *testing.T) {
 	temper.Covers(t, "site.compatibility")
 	out := build(t, false)
-	published, err := loadReports(filepath.Join("..", "site", "reports"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	allowed := map[string]bool{}
-	for _, r := range published {
-		allowed[strings.ToLower(r.Name)] = true
-	}
-	for _, p := range []string{"compatibility/index.html", "compatibility/method/index.html", "compatibility/postgres-17/index.html"} {
+	for _, p := range []string{"compatibility/method/index.html", "compatibility/postgres-17/index.html"} {
 		page := strings.ToLower(read(t, filepath.Join(out, p)))
 		// Whole words: PostgreSQL's own MATERIALIZED VIEW is not Materialize.
 		for _, name := range []string{"pg_duckdb", "duckdb", "motherduck", "doltgres", "dolthub", "cockroachdb", "yugabytedb", "neon", "supabase", "aurora", "alloydb", "risingwave", "materialize"} {
-			if p == "compatibility/index.html" && allowed[name] {
-				continue
-			}
 			if regexp.MustCompile(`\b` + name + `\b`).MatchString(page) {
 				t.Errorf("%s names %s", p, name)
 			}
@@ -335,29 +331,21 @@ func TestMethodPageLeadsWithTheValue(t *testing.T) {
 	}
 }
 
-// The Compatibility page is one screen for a buyer: a headline, one
-// sentence, three points and a button that opens an email asking for the
-// product, the Postgres version it targets and a reply address. The method
-// lives on its own page, for the engineer the buyer forwards it to.
-func TestCompatibilityPageIsOneScreenForABuyer(t *testing.T) {
+// The old Compatibility address forwards to Reports, so links already sent
+// keep working. The method page keeps the button that opens an email asking
+// for the product, the Postgres version it targets and a reply address. The
+// method and the inventory lead to each other, and the inventory's eyebrow
+// leads back to Reports.
+func TestCompatibilityAddressForwardsToReports(t *testing.T) {
 	temper.Covers(t, "site.compatibility_offer")
 	out := build(t, false)
-	page := html.UnescapeString(read(t, filepath.Join(out, "compatibility", "index.html")))
-	for _, want := range []string{
-		"<h1>PostgreSQL compatibility, tested</h1>",
-		"We run tens of thousands of real PostgreSQL statements on your product and on PostgreSQL 17, and compare every answer.",
-		"Every report opens with one line:",
-		"Real workloads.", "2,301 PostgreSQL 17 features, exercised by PostgreSQL's own tests and by Hibernate ORM, Django, psycopg, Prisma and pg_dump.",
-		"Every finding reproduces.", "Run against PostgreSQL itself, the harness finds no differences.",
-		"Fair by design.", "You review results first. Payment never changes them.",
-		"Get a compatibility report →",
-		`<a href="method/">How the method works</a>`, `<a href="postgres-17/">PostgreSQL 17 inventory</a>`,
-	} {
-		if !strings.Contains(page, want) {
-			t.Errorf("compatibility page lacks %q", want)
+	old := read(t, filepath.Join(out, "compatibility", "index.html"))
+	for _, want := range []string{`url=../reports/`, `content="noindex"`, `href="https://temper.turbolytics.io/reports/"`} {
+		if !strings.Contains(old, want) {
+			t.Errorf("the old Compatibility page lacks %q", want)
 		}
 	}
-	// The button opens an email that asks for the three things.
+	page := html.UnescapeString(read(t, filepath.Join(out, "compatibility", "method", "index.html")))
 	m := regexp.MustCompile(`<a class="button" data-ph="cta-compatibility" href="(mailto:[^"]+)"`).FindStringSubmatch(page)
 	if m == nil {
 		t.Fatal("the button is not a mailto link")
@@ -375,23 +363,11 @@ func TestCompatibilityPageIsOneScreenForABuyer(t *testing.T) {
 	if u.Query().Get("subject") == "" {
 		t.Error("the email has no subject")
 	}
-	// The method stays off this page.
-	for _, gone := range []string{`id="fairness"`, "Lowers the score", "Pinned versions"} {
-		if strings.Contains(page, gone) {
-			t.Errorf("compatibility page still carries the method: %q", gone)
-		}
-	}
-	if n := strings.Count(page, "<h2"); n > 0 {
-		t.Errorf("compatibility page has %d sections; it is one screen", n)
-	}
-	// The method page and the inventory lead back to each other and to the offer.
-	method := read(t, filepath.Join(out, "compatibility", "method", "index.html"))
-	if !strings.Contains(method, `href="`+m[1]+`"`) && !strings.Contains(html.UnescapeString(method), `href="`+m[1]+`"`) {
-		t.Error("the method page's button does not open the same email")
-	}
 	inv := read(t, filepath.Join(out, "compatibility", "postgres-17", "index.html"))
-	if !strings.Contains(inv, `href="../method/"`) {
-		t.Error("the inventory page does not link the method page")
+	for _, want := range []string{`href="../method/"`, `<a href="../../reports/">Reports</a>`} {
+		if !strings.Contains(inv, want) {
+			t.Errorf("the inventory page lacks %s", want)
+		}
 	}
 }
 

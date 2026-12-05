@@ -1,18 +1,19 @@
 {{define "content"}}
 <p class="eyebrow">Reports</p>
-<h1>Published reports</h1>
-<p class="lead">Each report tests one product the way its users would, and shows every difference with a way to reproduce it.</p>
+<h1>Live examples</h1>
+<p class="lead">Each public report shows what your own private matrix would look like: every difference, with a way to reproduce it.</p>
 
 <section class="studies">
 {{range .ReportCards}}<article class="study">
 <p class="study-type">{{.Type}}</p>
-<h2><a href="{{.Href}}">{{.Title}}</a></h2>
+<h2><a href="{{$.Base}}{{.Href}}">{{.Title}}</a></h2>
 <p>{{.Summary}}</p>
-<p><a href="{{.Href}}">{{.LinkText}}</a></p>
+<p><a href="{{$.Base}}{{.Href}}">{{.LinkText}}</a></p>
 </article>
 {{end}}</section>
 
-<p class="note"><a href="{{.Base}}compatibility/method/">How the compatibility method works</a> · <a href="{{.Base}}compatibility/">Get a compatibility report for your product</a></p>
+<p class="note"><a href="{{.Base}}compatibility/method/">How the compatibility method works</a> · <a href="{{.Base}}compatibility/postgres-17/">The PostgreSQL 17 feature inventory</a></p>
+<p class="note">The bugs we reported to open-source maintainers are in <a href="{{.Base}}findings/">Findings</a>.</p>
 
 {{template "cta" .}}
 {{end}}

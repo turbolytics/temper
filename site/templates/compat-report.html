@@ -1,7 +1,7 @@
 {{define "content"}}
 {{with .Report}}
 <div class="report">
-<p class="eyebrow"><a href="../../">Compatibility</a> · PostgreSQL 17 report</p>
+<p class="eyebrow"><a href="../../../reports/">Reports</a> · PostgreSQL 17 report</p>
 <h1>{{.Name}} {{.Version}}</h1>
 <div class="hero"><div class="pct">{{pct .Header.Score}}</div><div class="sub">of the PostgreSQL features we tested give PostgreSQL&#39;s answer. {{.Header.Crashes}} {{plural .Header.Crashes "statement" "statements"}} crashed the server.</div></div>
 <p class="note">Tested {{.Tested}} against PostgreSQL {{.PostgresVersion}} · Method version {{.Method.Version}} · Report {{.ReportID}}</p>

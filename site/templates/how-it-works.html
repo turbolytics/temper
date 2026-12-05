@@ -1,0 +1,87 @@
+{{define "content"}}
+<p class="eyebrow">How it works</p>
+<h1>We run the environments. You get the alerts.</h1>
+<p class="lead">You name the three integrations that matter most. We set them up in Docker, check them every day and on every release, and tell you only when something changes.</p>
+<p class="contact-ways"><a class="button" data-ph="how-pricing" href="{{.Base}}pricing/">See pricing</a> <a class="button quiet" data-ph="how-call" href="{{.Base}}contact/">Book a call</a></p>
+
+<section id="terms">
+<h2>What you pick</h2>
+<ul>
+<li><strong>Your project</strong> is the product you ship, at its current and previous release.</li>
+<li><strong>A target</strong> is something your project must work with, at a set version. For a database, that's a tool your users connect, such as dbt or Django. For a tool, that's a database it runs on, such as PostgreSQL 17 or YugabyteDB 2026.1. Any technology that runs in Docker can be a target.</li>
+<li><strong>A scenario</strong> is something a user does, from start to finish. For example: start a first dbt project, load the sample data, build the models and test them.</li>
+</ul>
+<p>Picking only three targets keeps every result on something you care about. Add more once the first three earn their place.</p>
+</section>
+
+<section id="example">
+<h2>An example</h2>
+<p>Say you sell a Postgres-compatible database. Your users build web apps, so you pick the three frameworks they use most: Spring Boot, Node.js and Rails. Then you pick the 5 most important scenarios for your users:</p>
+<ol>
+<li><strong>First app.</strong> Create, read, update and delete records.</li>
+<li><strong>Schema migration.</strong> Add a column and an index to a table that has data.</li>
+<li><strong>Concurrent writes.</strong> Many requests update the same rows at once.</li>
+<li><strong>JSON and search.</strong> Store JSON, filter on it and run a full-text search.</li>
+<li><strong>Restart.</strong> The database restarts during traffic, and the app reconnects.</li>
+</ol>
+<p><strong>5 scenarios × 2 releases × 3 targets = 30 combinations</strong>, verified every day, and again whenever your database or a framework ships a release.</p>
+{{template "example-grid" .}}
+</section>
+
+<section>
+<h2>Getting started</h2>
+<div class="pipeline-wrap">
+<ol class="pipeline">
+<li class="stage">
+<h3>Kickoff call</h3>
+<p class="stage-when">30 minutes</p>
+<p>You pick the scenarios and the three targets. We agree on versions, who gets alerts, and where they go: email or Slack.</p>
+</li>
+<li class="stage">
+<h3>Access</h3>
+<p class="stage-when">Nothing from you</p>
+<p>For open-source products, we use public releases.</p>
+</li>
+<li class="stage">
+<h3>Baseline matrix</h3>
+<p class="stage-when">Within one week</p>
+<p>The first full run, with every difference judged and a reproduction for each one.</p>
+</li>
+<li class="stage">
+<h3>Walkthrough call</h3>
+<p class="stage-when">30 minutes</p>
+<p>We go through the baseline together. You see what your users hit today.</p>
+</li>
+<li class="stage">
+<h3>Monitoring</h3>
+<p class="stage-when">Ongoing</p>
+<p>Alerts when a result changes, plus a summary every week.</p>
+</li>
+</ol>
+</div>
+</section>
+
+<section>
+<h2>How we judge differences</h2>
+<p>Most of the judging happens once, at the baseline. After that, you hear from us only when something changes.</p>
+<ul>
+<li>We judge each difference once. Later runs that show the same difference stay quiet.</li>
+<li>We compare today's run with yesterday's. A result that has been red for weeks says nothing new, so it sends no alert.</li>
+<li>We rerun every difference before we report it, so flaky results never reach you.</li>
+<li>You decide what's expected. We show you the evidence, and your decisions go on your list of known differences.</li>
+</ul>
+</section>
+
+<section>
+<h2>What you get</h2>
+<ul>
+<li>A private matrix page: every scenario on every target, with a reproduction for each red cell.</li>
+<li>An alert, with a reproduction, when a result changes.</li>
+<li>A summary every week, even when nothing changed.</li>
+<li>No environments, version tracking or flaky runs for your team to maintain.</li>
+</ul>
+<p>The <a href="{{.Base}}reports/">live examples</a> show what the matrix looks like.</p>
+</section>
+
+{{template "cta" .}}
+{{end}}

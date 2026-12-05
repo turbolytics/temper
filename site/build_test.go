@@ -14,8 +14,8 @@ import (
 	"github.com/turbolytics/temper/findings"
 )
 
-var pages = []string{"index.html", "findings/index.html", "tutorial/index.html", "reports/index.html", "case-studies/feldera/index.html", "contact/index.html", "capabilities/index.html",
-	"compatibility/index.html", "compatibility/method/index.html", "compatibility/postgres-17/index.html"}
+var pages = []string{"index.html", "findings/index.html", "tutorial/index.html", "reports/index.html", "case-studies/feldera/index.html", "contact/index.html", "how-it-works/index.html", "pricing/index.html", "integrations/index.html",
+	"compatibility/method/index.html", "compatibility/postgres-17/index.html"}
 
 // build builds the real repository into a temp directory.
 func build(t *testing.T, analytics bool) string {
@@ -116,7 +116,7 @@ func TestBuildWritesEveryPageWithFooter(t *testing.T) {
 	}
 	for _, p := range pages {
 		page := read(t, filepath.Join(out, p))
-		for _, want := range []string{"Temper by Turbolytics", "https://turbolytics.io", "Want this run on your system?", `data-ph="cta-contact"`} {
+		for _, want := range []string{"Temper by Turbolytics", "https://turbolytics.io", "Continuous monitoring for tech ecosystems.", `data-ph="cta-contact"`} {
 			if !strings.Contains(page, want) {
 				t.Errorf("%s: footer lacks %q", p, want)
 			}
@@ -336,7 +336,7 @@ func TestBreadthLeavesOutOurProjects(t *testing.T) {
 		t.Fatal(err)
 	}
 	home := read(t, filepath.Join(out, "index.html"))
-	if !strings.Contains(home, "tested 2 open-source projects with 200 GitHub stars") {
+	if !strings.Contains(home, "checked 2 open-source projects with 200 GitHub stars") {
 		t.Errorf("home breadth line is wrong:\n%s", home)
 	}
 	page := read(t, filepath.Join(out, "findings/index.html"))
@@ -477,8 +477,8 @@ func TestContactOnEveryPage(t *testing.T) {
 	temper.Covers(t, "site.contact")
 	out := build(t, false)
 	rel := map[string]string{"index.html": "./", "findings/index.html": "../", "tutorial/index.html": "../",
-		"reports/index.html": "../", "case-studies/feldera/index.html": "../../", "contact/index.html": "../", "capabilities/index.html": "../",
-		"compatibility/index.html": "../", "compatibility/method/index.html": "../../", "compatibility/postgres-17/index.html": "../../"}
+		"reports/index.html": "../", "case-studies/feldera/index.html": "../../", "contact/index.html": "../", "how-it-works/index.html": "../", "pricing/index.html": "../", "integrations/index.html": "../",
+		"compatibility/method/index.html": "../../", "compatibility/postgres-17/index.html": "../../"}
 	for _, p := range pages {
 		page := read(t, filepath.Join(out, p))
 		if !strings.Contains(page, `<a class="button nav-call" data-ph="nav-call" href="`+rel[p]+`contact/">Book a call</a>`) {
@@ -490,86 +490,150 @@ func TestContactOnEveryPage(t *testing.T) {
 	}
 	for _, p := range []string{"index.html", "findings/index.html"} {
 		page := read(t, filepath.Join(out, p))
-		if !strings.Contains(page, "Tell us what your product promises") || !strings.Contains(page, `class="button"`) {
+		if !strings.Contains(page, "Tell us the integrations your users depend on most") || !strings.Contains(page, `class="button"`) {
 			t.Errorf("%s has no call to action", p)
 		}
 	}
 }
 
-// The Capabilities page leads with the value to a vendor, names the three
-// kinds of test we run, defines an onboarding journey, and links to the
-// Contact page. Every page links to it from the header.
-func TestCapabilitiesPage(t *testing.T) {
-	temper.Covers(t, "site.capabilities")
+// The How it works page says we run the environments and the customer gets
+// the alerts, defines its terms, lists the onboarding steps, and says how a
+// difference is judged. The old Capabilities address forwards to it.
+func TestHowItWorksPage(t *testing.T) {
+	temper.Covers(t, "site.how_it_works")
 	out := build(t, false)
-	page := read(t, filepath.Join(out, "capabilities", "index.html"))
+	page := read(t, filepath.Join(out, "how-it-works", "index.html"))
 	for _, want := range []string{
-		"not your issue tracker", "break into new markets", "We have not published a journey report yet.",
-		"<h3>Compatibility tests</h3>", "<h3>Correctness tests</h3>", "<h3>Onboarding journey tests</h3>",
-		"An onboarding journey is", "What a journey looks like", "What you get",
-		`data-ph="capabilities-call" href="../contact/"`, `href="../compatibility/"`, `href="../findings/"`,
+		"We run the environments. You get the alerts.", `id="terms"`, "Any technology that runs in Docker can be a target.", "<strong>A target</strong> is", "<strong>A scenario</strong> is",
+		"Within one week", "30 minutes", "Ongoing",
+		"How we judge differences", "only when something changes", "What you get",
+		`data-ph="how-pricing" href="../pricing/"`,
 	} {
 		if !strings.Contains(page, want) {
-			t.Errorf("capabilities page lacks %q", want)
+			t.Errorf("how it works page lacks %q", want)
 		}
 	}
-	if n := strings.Count(page, `<article class="study">`); n != 3 {
-		t.Errorf("capabilities page lists %d kinds of test, want 3", n)
+	i := strings.Index(page, `<ol class="pipeline">`)
+	if i < 0 {
+		t.Fatal("how it works page draws no getting-started pipeline")
 	}
-	if lead, first := strings.Index(page, "not your issue tracker"), strings.Index(page, "<h3>"); lead < 0 || lead > first {
-		t.Errorf("the capabilities page does not lead with the value before the kinds of test")
+	pipe := page[i : i+strings.Index(page[i:], "</ol>")]
+	if n := strings.Count(pipe, `<li class="stage">`); n != 5 {
+		t.Errorf("the pipeline has %d stages, want 5", n)
 	}
-	for _, p := range []string{"index.html", "findings/index.html", "contact/index.html", "compatibility/method/index.html"} {
-		rel := strings.Repeat("../", strings.Count(p, "/"))
-		if rel == "" {
-			rel = "./"
+	last := -1
+	for _, stage := range []string{"Kickoff call", "Access", "Baseline matrix", "Walkthrough call", "Monitoring"} {
+		at := strings.Index(pipe, `<h3>`+stage+`</h3>`)
+		if at < last {
+			t.Errorf("stage %q is missing or out of order", stage)
 		}
-		if !strings.Contains(read(t, filepath.Join(out, p)), `<a href="`+rel+`capabilities/">What we test</a>`) {
-			t.Errorf("%s has no What we test link in the header", p)
+		last = at
+	}
+	ex := strings.Index(page, `id="example"`)
+	if ex < strings.Index(page, `id="terms"`) || ex > strings.Index(page, `<ol class="pipeline">`) {
+		t.Error("the example does not sit between What you pick and Getting started")
+	}
+	for _, want := range []string{"Spring Boot", "Node.js", "Rails", "5 scenarios × 2 releases × 3 targets = 30 combinations",
+		"Example only, not real results."} {
+		if !strings.Contains(page[ex:], want) {
+			t.Errorf("the example lacks %q", want)
+		}
+	}
+	grid := page[strings.Index(page, `<table class="example-grid">`):]
+	grid = grid[:strings.Index(grid, "</table>")]
+	if n := strings.Count(grid, "<td class=\"cell-"); n != 30 {
+		t.Errorf("the example grid has %d cells, want 30", n)
+	}
+	old := read(t, filepath.Join(out, "capabilities", "index.html"))
+	if !strings.Contains(old, `<meta http-equiv="refresh" content="0; url=../how-it-works/">`) {
+		t.Error("the old Capabilities address does not forward to How it works")
+	}
+}
+
+// The Pricing page shows one plan with its scope in the buyer's terms, then
+// cloud on request, custom scenarios and the design-partner offer.
+func TestPricingPage(t *testing.T) {
+	temper.Covers(t, "site.pricing")
+	page := read(t, filepath.Join(build(t, false), "pricing", "index.html"))
+	for _, want := range []string{
+		"$2,500", "per month", "Your project on 3 targets, current and previous release, 5 scenarios, checked daily.",
+		"Docker", "First matrix within one week", "Any target that runs in Docker", "Cancel anytime",
+		"Snowflake, BigQuery, Databricks or Redshift", "one-time setup fee", "first three customers",
+		`href="../how-it-works/#terms"`, `data-ph="pricing-call" href="../contact/"`,
+	} {
+		if !strings.Contains(page, want) {
+			t.Errorf("pricing page lacks %q", want)
+		}
+	}
+	if n := strings.Count(page, `class="plan"`); n != 1 {
+		t.Errorf("pricing page shows %d plans, want 1", n)
+	}
+}
+
+// The Integrations page speaks to any product: the ecosystems its users
+// pair it with, databases first, given as examples and not a limit, each project linked to its own site and, where we
+// already run it, to our report. Every application in the compatibility
+// reports is listed, and cloud platforms are offered with the accounts
+// managed by us.
+func TestIntegrationsPage(t *testing.T) {
+	temper.Covers(t, "site.integrations")
+	out := build(t, false)
+	page := read(t, filepath.Join(out, "integrations", "index.html"))
+	inv, err := loadInventory("..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{
+		"<h1>Every ecosystem your product connects to</h1>", "<h2>Ecosystems we watch</h2>", "These are examples, not a limit.",
+		"<h3>Databases</h3>", `<a href="https://www.postgresql.org/">PostgreSQL</a>`, `<a href="https://www.yugabyte.com/">YugabyteDB</a>`,
+		`<a href="https://www.mysql.com/">MySQL</a>`,
+		"<h3>MVC web frameworks</h3>", "<h3>JavaScript web stack</h3>", "<h3>Data ecosystem</h3>", "<h3>Library ecosystem</h3>",
+		`<a href="https://www.djangoproject.com/">Django</a>`, `<a href="https://spring.io/projects/spring-boot">Spring Boot</a>`,
+		`<a href="https://rubyonrails.org/">Rails</a>`, `<a href="https://www.prisma.io/">Prisma</a>`, `<a href="https://www.getdbt.com/">dbt</a>`,
+		`<a href="https://www.psycopg.org/">psycopg</a>`,
+		`href="../journeys/dbt-postgres/"`, `href="../reports/"`, commas(inv.Total) + " PostgreSQL 17 features",
+		"Don't see yours? If it runs in Docker, you can pick it.",
+		"<h2>Cloud platforms</h2>", "Snowflake, BigQuery, Databricks and Redshift.", "We set them up on request and manage the accounts.",
+		"You take on no test credentials and no cloud billing, just continuous compatibility.",
+	}
+	for _, a := range inv.Apps {
+		want = append(want, ">"+a.Name+"</a>")
+	}
+	for _, w := range want {
+		if !strings.Contains(page, w) {
+			t.Errorf("integrations page lacks %q", w)
 		}
 	}
 }
 
 // The Contact page gives the two ways to reach us (a booked call and email),
-// says what to send us, and leaves the offers to the Capabilities page.
-func TestContactPagePointsToCapabilities(t *testing.T) {
+// says what to send us, and leaves the offer to How it works and Pricing.
+func TestContactPagePointsToTheOffer(t *testing.T) {
 	temper.Covers(t, "site.contact")
 	page := read(t, filepath.Join(build(t, false), "contact", "index.html"))
 	for _, want := range []string{
 		`href="https://calendly.com/turbolytics/turbolytics-io-intro"`, `href="mailto:danny@turbolytics.io"`,
-		"What to send us", `data-ph="contact-capabilities" href="../capabilities/"`, ">Book a call</a>",
+		"What to send us", "three most used partner integrations", `data-ph="contact-how" href="../how-it-works/"`, `data-ph="contact-pricing" href="../pricing/"`, ">Book a call</a>",
 	} {
 		if !strings.Contains(page, want) {
 			t.Errorf("contact page lacks %q", want)
 		}
 	}
-	for _, gone := range []string{`<article class="study">`, "Vendor evaluation", "PDF", "badge", "matrix"} {
+	for _, gone := range []string{`<article class="study">`, "Vendor evaluation", "PDF", "badge", "correctness tests"} {
 		if strings.Contains(page, gone) {
 			t.Errorf("contact page still has %q", gone)
 		}
 	}
 }
 
-// Compatibility tests are featured on the home page, first among the three
-// kinds of test the Capabilities page describes. The home page links to a
-// report, to Capabilities and to Contact. The Capabilities page says what a
-// customer gets and that the report stays independent.
-func TestCompatibilityReportsAreFeatured(t *testing.T) {
-	temper.Covers(t, "site.compatibility_reports")
-	out := build(t, false)
-	home := read(t, filepath.Join(out, "index.html"))
-	capabilities := read(t, filepath.Join(out, "capabilities", "index.html"))
-	for _, want := range []string{`href="./contact/"`, `href="./compatibility/"`, `data-ph="home-capabilities" href="./capabilities/"`, "Postgres-compatible", "each release"} {
+// The home page shows every published report as a live example of what a
+// customer's private matrix looks like.
+func TestHomeShowsLiveExamples(t *testing.T) {
+	temper.Covers(t, "site.live_examples")
+	home := read(t, filepath.Join(buildJourneys(t, journeysGolden), "index.html"))
+	for _, want := range []string{"<h2>Live examples</h2>", "what your private matrix looks like", `href="./journeys/dbt-postgres/"`, `href="./reports/"`} {
 		if !strings.Contains(home, want) {
 			t.Errorf("home page lacks %q", want)
-		}
-	}
-	if a, b := strings.Index(home, "<h3>Compatibility tests</h3>"), strings.Index(home, "<h3>Correctness tests</h3>"); a < 0 || a > b {
-		t.Errorf("the home page does not lead its kinds of test with compatibility tests")
-	}
-	for _, want := range []string{"A hosted report", "every release", "Independently tested by Temper by Turbolytics"} {
-		if !strings.Contains(capabilities, want) {
-			t.Errorf("capabilities page lacks %q", want)
 		}
 	}
 }
@@ -713,8 +777,9 @@ func TestGoogleVerificationOnlyWithCode(t *testing.T) {
 	}
 }
 
-// The header answers a buyer's questions in order: what you test, what you
-// published, what you found, and how to talk to you. The footer repeats it.
+// The header answers a buyer's questions in order: how it works, what I can
+// pick, what it looks like, what it costs, and how to talk to you. The
+// footer repeats it and adds Findings.
 func TestNavAnswersABuyersQuestions(t *testing.T) {
 	temper.Covers(t, "site.nav")
 	out := build(t, false)
@@ -727,25 +792,31 @@ func TestNavAnswersABuyersQuestions(t *testing.T) {
 		nav := page[strings.Index(page, "<nav>"):]
 		nav = nav[:strings.Index(nav, "</nav>")+len("</nav>")]
 		want := "<nav>\n" +
-			`<a href="` + rel + `capabilities/">What we test</a>` + "\n" +
+			`<a href="` + rel + `how-it-works/">How it works</a>` + "\n" +
+			`<a href="` + rel + `integrations/">Integrations</a>` + "\n" +
 			`<a href="` + rel + `reports/">Reports</a>` + "\n" +
-			`<a href="` + rel + `findings/">Findings</a>` + "\n" +
+			`<a href="` + rel + `pricing/">Pricing</a>` + "\n" +
 			`<a class="button nav-call" data-ph="nav-call" href="` + rel + `contact/">Book a call</a>` + "\n</nav>"
 		if nav != want {
 			t.Errorf("%s: header nav is\n%s\nwant\n%s", p, nav, want)
 		}
 		footer := page[strings.Index(page, "<footer>"):]
 		for _, link := range []string{
-			`<li><a href="` + rel + `capabilities/">What we test</a></li>`,
+			`<li><a href="` + rel + `how-it-works/">How it works</a></li>`,
+			`<li><a href="` + rel + `integrations/">Integrations</a></li>`,
 			`<li><a href="` + rel + `reports/">Reports</a></li>`,
+			`<li><a href="` + rel + `pricing/">Pricing</a></li>`,
 			`<li><a href="` + rel + `findings/">Findings</a></li>`,
-			`<li><a href="` + rel + `contact/">Book a call</a></li>`,
+			`<li><a data-ph="cta-contact" href="` + rel + `contact/">Book a call</a></li>`,
 		} {
 			if !strings.Contains(footer, link) {
 				t.Errorf("%s: footer lacks %s", p, link)
 			}
 		}
-		for _, gone := range []string{">Case Studies</a>", ">Compatibility</a>", ">Contact</a>", ">Capabilities</a>"} {
+		if strings.Contains(nav, ">Findings</a>") {
+			t.Errorf("%s still names Findings in the header", p)
+		}
+		for _, gone := range []string{">Case Studies</a>", ">Compatibility</a>", ">Contact</a>", ">Capabilities</a>", ">What we test</a>"} {
 			if strings.Contains(nav, gone) || strings.Contains(footer, gone) {
 				t.Errorf("%s still names %s in the header or footer", p, gone)
 			}
@@ -799,9 +870,9 @@ func TestCaseStudiesLiveOnTheFindingsPage(t *testing.T) {
 	}
 }
 
-// The home page sells results: it leads with what a visitor gets, shows the
-// featured findings from findings.csv with their live status, and offers a
-// call. It never opens with the tool: no install command and no declaration
+// The home page sells integration monitoring: its hero never says test, it
+// offers pricing and a call, and it shows the featured findings from
+// findings.csv with their live status. It never opens with the tool: no install command and no declaration
 // walkthrough.
 func TestHomeLeadsWithResults(t *testing.T) {
 	temper.Covers(t, "site.home")
@@ -814,18 +885,33 @@ func TestHomeLeadsWithResults(t *testing.T) {
 		t.Fatal(err)
 	}
 	home := read(t, filepath.Join(out, "index.html"))
-	for _, want := range []string{"<h1>Break into new markets and ecosystems.</h1>", "not hunting down issues in your bug tracker", "before your customers do", "what works well and what breaks", "<h3>Compatibility tests</h3>", "<h3>Correctness tests</h3>", "<h3>Onboarding journey tests</h3>",
-		`data-ph="home-call" href="./contact/"`, `data-ph="home-findings" href="./findings/"`,
+	for _, want := range []string{"<p class=\"eyebrow\">Continuous monitoring for tech ecosystems</p>", "<strong>We continuously verify that your key integrations work.</strong>", "<strong>Get notified when your ecosystem is unhealthy.</strong>", "<h1>Know when the ecosystem breaks your integrations, before your users do.</h1>",
+		"Nobody checks the connections.", "<h2>How it works</h2>", "<strong>Pick your top 3 critical integrations.</strong> Start with the partner integrations most of your users rely on.", "Anything that runs in Docker works.", `<a data-ph="home-how" href="./how-it-works/">How it works</a>`, "picks Spring Boot, Node.js and Rails, and the 5 most important scenarios for their users.", "What your team stops maintaining", "We set them up on request and manage the accounts.", "Why your CI doesn",
+		`data-ph="home-pricing" href="./pricing/"`, `data-ph="home-call" href="./contact/"`, `data-ph="home-findings" href="./findings/"`,
 		`href="https://github.com/ClickHouse/ClickHouse/issues/135840">ClickHouse/ClickHouse</a> <span class="status status-reported">reported</span>`,
 		`<span class="status status-fixed">fixed</span>`, "A stale read.", "Lost writes."} {
 		if !strings.Contains(home, want) {
 			t.Errorf("home page lacks %q", want)
 		}
 	}
+	how, grid, team := strings.Index(home, "<h2>How it works</h2>"), strings.Index(home, `<table class="example-grid">`), strings.Index(home, "What your team stops maintaining")
+	if grid < how || grid > team {
+		t.Error("the home page does not show the example grid under How it works")
+	} else if n := strings.Count(home[grid:team], "<td class=\"cell-"); n != 30 {
+		t.Errorf("the home page's example grid has %d cells, want 30", n)
+	}
+	for _, want := range []string{"Example only, not real results.", `href="./how-it-works/#example"`} {
+		if !strings.Contains(home[how:team], want) {
+			t.Errorf("the home page's How it works lacks %q", want)
+		}
+	}
 	if a, b := strings.Index(home, "A stale read."), strings.Index(home, "Lost writes."); a > b {
 		t.Errorf("featured findings are out of order")
 	}
-	hero := home[strings.Index(home, `<section class="hero">`):strings.Index(home, "<h2>Results so far</h2>")]
+	hero := home[strings.Index(home, `<section class="hero">`):strings.Index(home, "<h2>How it works</h2>")]
+	if strings.Contains(strings.ToLower(hero), "test") {
+		t.Errorf("the hero says test: the offer is monitoring, not testing")
+	}
 	for _, bad := range []string{"Not featured.", "brew install", "go install", "features.yml", "temper run", "LLM"} {
 		if strings.Contains(home, bad) {
 			t.Errorf("home page has %q", bad)
@@ -833,5 +919,18 @@ func TestHomeLeadsWithResults(t *testing.T) {
 	}
 	if strings.Contains(hero, "Temper") {
 		t.Errorf("the hero names the tool")
+	}
+}
+
+// Sales pages write the word out: "reproduction", never "repro".
+func TestSalesPagesSayReproduction(t *testing.T) {
+	temper.Covers(t, "site.home")
+	out := build(t, false)
+	short := regexp.MustCompile(`\brepros?\b`)
+	for _, p := range []string{"index.html", "how-it-works/index.html", "pricing/index.html", "integrations/index.html", "contact/index.html"} {
+		page := read(t, filepath.Join(out, p))
+		if m := short.FindString(page); m != "" {
+			t.Errorf("%s says %q, want reproduction", p, m)
+		}
 	}
 }

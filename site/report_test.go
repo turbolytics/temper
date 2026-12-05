@@ -213,32 +213,6 @@ func TestSiteHasNoPublishingCode(t *testing.T) {
 	}
 }
 
-func TestCompatibilityIndexListsPublishedReports(t *testing.T) {
-	temper.Covers(t, "site.compatibility_published")
-	page := read(t, filepath.Join(buildReports(t), "compatibility/index.html"))
-	// Each published report fills the one line every report opens with.
-	for _, want := range []string{`href="postgres-17/zebradb-0.9/"`,
-		`<a href="postgres-17/acmedb-2.0.1/">acmedb 2.0.1</a>: matches PostgreSQL on 90.0% of tested features · 300 features tested · `} {
-		if !strings.Contains(page, want) {
-			t.Errorf("index lacks %q", want)
-		}
-	}
-	if strings.Contains(page, "__%") {
-		t.Error("the index shows the blank line beside published reports")
-	}
-	// With no published report, the line is blank.
-	out := t.TempDir()
-	if err := Build(Options{Root: "..", Out: out, Reports: t.TempDir()}); err != nil {
-		t.Fatal(err)
-	}
-	if blank := read(t, filepath.Join(out, "compatibility/index.html")); !strings.Contains(blank, "Matches PostgreSQL on __% of tested features · __ features tested · __ crashes<") {
-		t.Error("with no published report, the index lacks the blank line")
-	}
-	if strings.Contains(page, "<h2") {
-		t.Error("the published reports add a section to the one-screen Compatibility page")
-	}
-}
-
 func TestGenericCompatibilityPagesNameNoPublishedProduct(t *testing.T) {
 	temper.Covers(t, "site.compatibility_published")
 	out := buildReports(t)
@@ -267,7 +241,7 @@ func TestReportsPageListsEveryPublishedCompatibilityReport(t *testing.T) {
 	temper.Covers(t, "site.reports")
 	out := buildReports(t)
 	page := read(t, filepath.Join(out, "reports/index.html"))
-	for _, want := range []string{`href="../compatibility/method/"`, `href="../compatibility/"`} {
+	for _, want := range []string{`href="../compatibility/method/"`, `href="../compatibility/postgres-17/"`} {
 		if !strings.Contains(page, want) {
 			t.Errorf("reports page lacks %q", want)
 		}
@@ -275,8 +249,10 @@ func TestReportsPageListsEveryPublishedCompatibilityReport(t *testing.T) {
 	if strings.Contains(page, `href="../case-studies/feldera/"`) {
 		t.Error("the reports page lists a case study; case studies belong on Findings")
 	}
-	if !strings.Contains(read(t, filepath.Join(out, "capabilities/index.html")), `data-ph="capabilities-reports" href="../reports/"`) {
-		t.Error("the capabilities page's reports button does not open the Reports page")
+	for _, want := range []string{"<h1>Live examples</h1>", `href="../findings/"`} {
+		if !strings.Contains(page, want) {
+			t.Errorf("reports page lacks %q", want)
+		}
 	}
 	card := golden(t, "acmedb.release")["card"].(map[string]any)
 	for _, want := range []string{`<p class="study-type">` + card["type"].(string) + `</p>`, `href="../compatibility/postgres-17/acmedb-2.0.1/"`,
@@ -438,5 +414,23 @@ func TestReportListsUnverifiedApart(t *testing.T) {
 		if !strings.Contains(page, want) {
 			t.Errorf("page lacks %q", want)
 		}
+	}
+}
+
+// The dbt onboarding report leads the Reports page, and a published
+// compatibility report's eyebrow leads back to Reports.
+func TestReportsPageLeadsWithDbtOnboarding(t *testing.T) {
+	temper.Covers(t, "site.reports")
+	out := t.TempDir()
+	if err := Build(Options{Root: "..", Out: out, Reports: goldenPages, Journeys: journeysGolden}); err != nil {
+		t.Fatal(err)
+	}
+	page := read(t, filepath.Join(out, "reports/index.html"))
+	dbt, compat := strings.Index(page, `href="../journeys/dbt-postgres/"`), strings.Index(page, `href="../compatibility/postgres-17/acmedb-2.0.1/"`)
+	if dbt < 0 || compat < 0 || dbt > compat {
+		t.Errorf("dbt onboarding at %d, compatibility report at %d: want dbt first", dbt, compat)
+	}
+	if !strings.Contains(read(t, filepath.Join(out, acmePage)), `<a href="../../../reports/">Reports</a>`) {
+		t.Error("the compatibility report's eyebrow does not lead back to Reports")
 	}
 }
