@@ -4,6 +4,7 @@
 <p class="eyebrow">Onboarding journeys</p>
 <h1>{{.Title}}</h1>
 <p class="lead">{{.Lead}}</p>
+{{if .Summary.Lines}}<ul class="journeys-key">{{range .Summary.Lines}}<li>{{.}}</li>{{end}}</ul>{{end}}
 <p class="note">Method version {{.Method}} · Report {{.ReportID}}</p>
 {{if .Tested}}<p class="note tested">Tested on: {{range $i, $t := .Tested}}{{if $i}} · {{end}}{{$t}}{{end}}</p>{{end}}
 
@@ -12,7 +13,7 @@
 <p>A cell shows the worst outcome across a journey's runs on that database, and how many runs ended that way. A completed run's output tables are compared with the answer key's, model by model.</p>
 <div class="journeys-grid">
 <table class="journeys-matrix">
-<thead><tr><th class="journey-col">Journey</th>{{range .Subjects}}<th>{{.Label}}</th>{{end}}</tr></thead>
+<thead><tr><th class="journey-col">Journey</th>{{range .Subjects}}<th>{{.Label}}{{if .Note}}<span class="col-note">{{.Note}}</span>{{end}}</th>{{end}}</tr></thead>
 <tbody>
 {{range .Rows}}
 <tr>
@@ -23,7 +24,7 @@
 </tbody>
 </table>
 </div>
-<p class="journeys-legend"><span class="legend-item"><span class="swatch pass"></span>Completed</span> <span class="legend-item"><span class="swatch flag"></span>Same values, column types differ</span> <span class="legend-item"><span class="swatch fail"></span>Broke: stopped, or output differs from the answer key</span> <span class="legend-item"><span class="swatch exempt"></span>Not run or not compared</span> <span class="legend-item"><span class="swatch missing"></span>No result</span></p>
+<p class="journeys-legend"><span class="legend-item"><span class="swatch pass"></span>Completed</span> <span class="legend-item"><span class="swatch flag"></span>Same values, column types differ</span> <span class="legend-item"><span class="swatch expected"></span>Stopped, as the column expects</span> <span class="legend-item"><span class="swatch fail"></span>Broke: stopped, or output differs from the answer key</span> <span class="legend-item"><span class="swatch exempt"></span>Not run or not compared</span> <span class="legend-item"><span class="swatch missing"></span>No result</span></p>
 {{if .Synopsis}}{{$issues := .SynopsisHasIssues}}<table class="journeys-summary">
 <thead><tr><th>Source</th><th>Target</th><th>Journey</th><th>Synopsis</th>{{if $issues}}<th>Issue</th>{{end}}</tr></thead>
 <tbody>

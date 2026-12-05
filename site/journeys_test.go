@@ -233,8 +233,8 @@ func TestJourneysLegendKeepsEachSwatchWithItsWords(t *testing.T) {
 	temper.Covers(t, "site.journeys_published")
 	body := reportBody(t, read(t, filepath.Join(buildJourneys(t, journeysGolden), journeysReportPage)))
 	// Each swatch and its words are one unit, so a line break never separates them.
-	if n := strings.Count(body, `<span class="legend-item"><span class="swatch`); n != 5 {
-		t.Errorf("want 5 legend items, each a swatch with its words; got %d", n)
+	if n := strings.Count(body, `<span class="legend-item"><span class="swatch`); n != 6 {
+		t.Errorf("want 6 legend items, each a swatch with its words; got %d", n)
 	}
 }
 
@@ -309,6 +309,31 @@ func TestJourneysSiteComputesNothing(t *testing.T) {
 	dir := mutatedJourneys(t, func(v map[string]any) { v["page_version"] = "journeys-2" })
 	if _, err := loadJourneysReports(dir); err == nil || !strings.Contains(err.Error(), "page_version") {
 		t.Fatalf("a page.json from another version was accepted: %v", err)
+	}
+}
+
+func TestJourneysLeadWithTheGeneratedSummaryLines(t *testing.T) {
+	temper.Covers(t, "site.journeys_published")
+	dir := mutatedJourneys(t, func(v map[string]any) {
+		v["summary"].(map[string]any)["lines"] = []any{"1 of 5 journeys stops on dbt v2: Elementary."}
+	})
+	body := reportBody(t, read(t, filepath.Join(buildJourneys(t, dir), journeysReportPage)))
+	if !strings.Contains(body, `<ul class="journeys-key"><li>1 of 5 journeys stops on dbt v2: Elementary.</li></ul>`) {
+		t.Error("the report does not lead with its summary lines")
+	}
+}
+
+func TestJourneysColumnSaysWhatItIsExpectedToDo(t *testing.T) {
+	temper.Covers(t, "site.journeys_published")
+	dir := mutatedJourneys(t, func(v map[string]any) {
+		v["subjects"].([]any)[1].(map[string]any)["note"] = "expected to stop"
+	})
+	body := reportBody(t, read(t, filepath.Join(buildJourneys(t, dir), journeysReportPage)))
+	if !strings.Contains(body, `<span class="col-note">expected to stop</span></th>`) {
+		t.Error("the column header does not say what the column is expected to do")
+	}
+	if !strings.Contains(body, `<span class="swatch expected"></span>Stopped, as the column expects`) {
+		t.Error("the legend does not explain the expected tone")
 	}
 }
 

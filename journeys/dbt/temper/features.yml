@@ -39,10 +39,10 @@ features:
     description: MotherDuck's Postgres endpoint (pg.us-east-1-aws.motherduck.com, database pg_test1, TLS verify-full) through dbt-postgres. Credentialed, a fresh schema per run, dropped after the run.
     requires: []
   - id: subject.redshift_dbt1
-    description: Amazon Redshift Serverless through dbt v1 (dbt-core 1.12.8 + dbt-redshift 1.11.2), the dbt-redshift report's answer key. Database temper_dbt only; host from REDSHIFT_HOST and password from REDSHIFT_PASSWORD (never written to a profile, log, ledger or the repository); a fresh schema per run, dropped after the run; fewer repeats per cell.
+    description: Amazon Redshift Serverless through dbt v1 (dbt-core 1.12.8 + dbt-redshift 1.11.2), the dbt-redshift report's answer key. The runner connects through database temper_dbt; host from REDSHIFT_HOST and password from REDSHIFT_PASSWORD (never written to a profile, log, ledger or the repository); a fresh database per run (projects like jaffle-shop write to a fixed schema), force-dropped after the run; fewer repeats per cell.
     requires: []
   - id: subject.redshift_dbt2
-    description: The same Redshift Serverless workgroup and database through dbt v2 (dbt 2.0.12, its own environment in the runner), so the only difference from the answer key is the dbt version. Same credentials and isolation as subject.redshift_dbt1.
+    description: The same Redshift Serverless workgroup and database through dbt v2 (dbt 2.0.12, its own environment in the runner), so the only difference from the answer key is the dbt version. The project runs as v1 left it, so the column declares that it is expected to stop (dbt v2 rejects the deprecated v1 settings dbt-autofix rewrites); a cell is shown as expected only when its result matches. Same credentials and isolation as subject.redshift_dbt1.
     requires: []
   - id: subject.redshift_dbt2_autofix
     description: The same Redshift Serverless workgroup and database through dbt v2 (dbt 2.0.12) after dbt-autofix 0.22.6 (deprecations, then packages, then dbt deps) rewrites each run's copy of the project. Same credentials and isolation as subject.redshift_dbt1.

@@ -64,6 +64,38 @@ _DBT_ERROR = re.compile(r"\b(Database|Runtime|Compilation) Error in ")
 _DBT2_ERROR = re.compile(r"^\[error\] \[[^\]]*\]: (.+)$")
 
 
+# The databases this runner creates: j_<8 hex> for a run, ref_<8 hex> for a
+# reference build (see fresh() and build_reference()). An error that names one
+# names "this run's database", so one error reads the same in every run.
+RUN_DATABASE = re.compile(r"\b(?:j|ref)_[0-9a-f]{8}\b")
+
+# A seed table as dbt v1 ("OK loaded seed file public.raw_orders") and dbt v2
+# ("Succeeded seed  public.raw_orders (table)") report it.
+_SEEDED = re.compile(r"(?:OK loaded seed file|Succeeded seed)\s+([\w$]+\.[\w$]+)")
+
+
+# What failed inside a step: dbt v2 prints "Failed [  1.23s] hook  <name>",
+# dbt v1 "ERROR creating sql view model public.stg_orders".
+_FAILED_V2 = re.compile(r"^\s*Failed \[[^\]]*\]\s+(\w+)\s+(\S+)")
+_FAILED_V1 = re.compile(r"ERROR creating .*?\b(model|seed|snapshot) ([\w$]+\.[\w$]+)")
+
+
+def failed_nodes(log_text: str) -> List[str]:
+    """The nodes a dbt log says failed ("hook elementary-on-run-end-0",
+    "model public.stg_orders"), in order of first appearance."""
+    out = []
+    for line in _ANSI.sub("", log_text).splitlines():
+        m = _FAILED_V2.match(line) or _FAILED_V1.search(line)
+        if m and f"{m.group(1)} {m.group(2)}" not in out:
+            out.append(f"{m.group(1)} {m.group(2)}")
+    return out
+
+
+def seeded_tables(log_text: str) -> List[str]:
+    """The schema.table names a `dbt seed` log says it loaded, sorted."""
+    return sorted({m.group(1) for m in _SEEDED.finditer(_ANSI.sub("", log_text))})
+
+
 def stop_errors(log_text: str) -> List[str]:
     """The distinct error messages dbt printed, in order of first appearance.
 
@@ -84,7 +116,7 @@ def stop_errors(log_text: str) -> List[str]:
                 continue
         else:
             continue
-        msg = msg.split(". ", 1)[0].rstrip(".")
+        msg = RUN_DATABASE.sub("<this run's database>", msg.split(". ", 1)[0].rstrip("."))
         if msg not in out:
             out.append(msg)
     return out

@@ -73,6 +73,7 @@ type jSynopsis struct {
 type jSubject struct {
 	ID    string `json:"id"`
 	Label string `json:"label"`
+	Note  string `json:"note"` // e.g. "expected to stop", from the subject's declared expectation
 }
 
 type jStep struct {

@@ -365,3 +365,45 @@ def test_a_hosted_database_can_be_force_dropped(monkeypatch, tmp_path):
     io.end_run(rs)
     io.teardown()
     assert sql == ['DROP DATABASE "j_1" FORCE', 'DROP DATABASE "ref_1" FORCE']
+
+
+def test_stop_errors_name_this_runs_database_not_its_generated_id():
+    # Each run gets its own database (j_<8 hex>, ref_<8 hex> for the reference),
+    # so the same error would read as a different one in every run, and the id
+    # looks like a fault in the setup rather than a message from dbt.
+    from journeys.runner_io import stop_errors
+    log = '[error] [DbDriverFailed (dbt1308)]: [redshift] Could not prepare statement: ERROR: "j_502d960d" does not exist (SQLSTATE 3D000)'
+    assert stop_errors(log) == [
+        "[redshift] Could not prepare statement: ERROR: \"<this run's database>\" does not exist (SQLSTATE 3D000)"]
+    assert stop_errors('[error] [X]: "ref_0a1b2c3d" does not exist') == ['"<this run\'s database>" does not exist']
+    assert stop_errors('[error] [X]: "temper_dbt" does not exist') == ['"temper_dbt" does not exist']
+
+
+def test_seeded_tables_reads_dbt_v1_and_v2_seed_logs():
+    from journeys.runner_io import seeded_tables
+    v1 = "\n".join([
+        "\x1b[0m22:12:12  1 of 3 START seed file public.raw_customers .......... [RUN]",
+        "\x1b[0m22:12:13  3 of 3 OK loaded seed file public.raw_payments ........ [\x1b[32mINSERT 113\x1b[0m in 1.13s]",
+        "\x1b[0m22:12:13  1 of 3 OK loaded seed file public.raw_customers ....... [\x1b[32mINSERT 100\x1b[0m in 1.32s]",
+    ])
+    v2 = "\n".join([
+        " Succeeded seed  raw.raw_products (table) [3 of 6 in 1.21s]",
+        " Succeeded seed  raw.raw_items (table) [5 of 6 in 2m17s]",
+        "Processed: 6 seeds",
+    ])
+    assert seeded_tables(v1) == ["public.raw_customers", "public.raw_payments"]
+    assert seeded_tables(v2) == ["raw.raw_items", "raw.raw_products"]
+    assert seeded_tables("Found 5 models, 3 seeds") == []
+
+
+def test_failed_nodes_reads_what_failed_inside_a_step():
+    from journeys.runner_io import failed_nodes
+    v2 = "\n".join([
+        " Succeeded seed  public.raw_customers (table) [3 of 3 in 1.28s]",
+        "   Failed [  1.23s] hook  elementary-on-run-end-0",
+        "Summary: 5 total | 4 success | 1 error",
+    ])
+    v1 = "\x1b[0m13:09:55  2 of 5 ERROR creating sql view model public.stg_orders ... [\x1b[31mERROR\x1b[0m in 0.17s]"
+    assert failed_nodes(v2) == ["hook elementary-on-run-end-0"]
+    assert failed_nodes(v1) == ["model public.stg_orders"]
+    assert failed_nodes("Done. PASS=5 ERROR=0") == []
