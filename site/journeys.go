@@ -38,6 +38,8 @@ type journeysPage struct {
 	Notes []string `json:"notes"`
 	// Synopsis is the high-level summary: source, target, journey and one line.
 	Synopsis []jSynopsis `json:"synopsis"`
+	// SynopsisHasIssues: the Issue column shows only when a row links one.
+	SynopsisHasIssues bool `json:"synopsis_has_issues"`
 	// CrashNote defines "crash signals"; the pipeline writes it only when a cell has them.
 	CrashNote string `json:"crash_note"`
 	Summary   struct {

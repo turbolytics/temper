@@ -288,3 +288,29 @@ func TestJourneysSiteComputesNothing(t *testing.T) {
 		t.Fatalf("a page.json from another version was accepted: %v", err)
 	}
 }
+
+func TestJourneysIssueColumnOnlyWhenARowLinksOne(t *testing.T) {
+	temper.Covers(t, "site.journeys_published")
+	dir := mutatedJourneys(t, func(v map[string]any) {
+		v["synopsis_has_issues"] = false
+		for _, s := range v["synopsis"].([]any) {
+			s.(map[string]any)["issue"] = nil
+		}
+	})
+	body := reportBody(t, read(t, filepath.Join(buildJourneys(t, dir), journeysReportPage)))
+	if strings.Contains(body, "<th>Issue</th>") {
+		t.Error("an empty Issue column is still shown")
+	}
+	if !strings.Contains(body, "<th>Synopsis</th></tr>") {
+		t.Error("the summary table lost its Synopsis column")
+	}
+}
+
+func TestIntegrationsLinkSeveralDbtReportsOnce(t *testing.T) {
+	temper.Covers(t, "site.journeys_published")
+	page := read(t, filepath.Join(build(t, false), "integrations", "index.html"))
+	want := `<a href="https://www.getdbt.com/">dbt</a>: <a href="../reports/">our reports</a></li>`
+	if !strings.Contains(page, want) {
+		t.Errorf("the dbt line does not link the reports once; want %s", want)
+	}
+}
