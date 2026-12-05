@@ -1,0 +1,14 @@
+id: dbt-duckdb
+title: dbt onboarding on DuckDB and pg_duckdb
+# Local PostgreSQL is the control for every column. Local DuckDB runs the
+# projects through dbt-duckdb; pg_duckdb runs them through dbt-postgres on
+# PostgreSQL with the pg_duckdb extension. Every subject runs locally in Docker.
+answer_key: postgres.local
+subjects:
+  - postgres.local
+  - duckdb.local
+  - pg_duckdb
+journeys:
+  - first-project
+  - incremental
+  - snapshots
