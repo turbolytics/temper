@@ -118,13 +118,13 @@ type home struct {
 	Featured                            []item // the findings the home page shows, in featured order
 }
 
-// featured lists the compatibility findings the home page leads its results
-// with, by URL. The correctness audits stay on the Findings page. A URL that is not
-// in findings.csv shows nothing.
+// featured lists the integration findings the home page leads its results
+// with, by URL: where one data system meets another. The correctness audits
+// stay on the Findings page. A URL that is not in findings.csv shows nothing.
 var featured = []string{
+	"https://github.com/ArroyoSystems/arroyo/issues/1229",
 	"https://github.com/duckdb/duckdb/issues/29610",
 	"https://github.com/ClickHouse/pg_clickhouse/issues/491",
-	"https://github.com/ClickHouse/pg_clickhouse/issues/490",
 }
 
 type count struct {
