@@ -570,8 +570,8 @@ func TestPricingPage(t *testing.T) {
 	}
 }
 
-// The Integrations page speaks to database providers: the ecosystems their
-// users connect from, each project linked to its own site and, where we
+// The Integrations page speaks to any product: the ecosystems its users
+// pair it with, databases first, given as examples and not a limit, each project linked to its own site and, where we
 // already run it, to our report. Every application in the compatibility
 // reports is listed, and cloud platforms are offered with the accounts
 // managed by us.
@@ -584,7 +584,9 @@ func TestIntegrationsPage(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []string{
-		"<h1>Every ecosystem your users connect from</h1>", "<h2>For database providers</h2>",
+		"<h1>Every ecosystem your product connects to</h1>", "<h2>Ecosystems we watch</h2>", "These are examples, not a limit.",
+		"<h3>Databases</h3>", `<a href="https://www.postgresql.org/">PostgreSQL</a>`, `<a href="https://www.yugabyte.com/">YugabyteDB</a>`,
+		`<a href="https://www.mysql.com/">MySQL</a>`, `href="../compatibility/postgres-17/"`,
 		"<h3>MVC web frameworks</h3>", "<h3>JavaScript web stack</h3>", "<h3>Data ecosystem</h3>", "<h3>Library ecosystem</h3>",
 		`<a href="https://www.djangoproject.com/">Django</a>`, `<a href="https://spring.io/projects/spring-boot">Spring Boot</a>`,
 		`<a href="https://rubyonrails.org/">Rails</a>`, `<a href="https://www.prisma.io/">Prisma</a>`, `<a href="https://www.getdbt.com/">dbt</a>`,

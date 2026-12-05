@@ -231,7 +231,7 @@ func Build(opts Options) error {
 		{"pricing/index.html", "pricing.html", "Pricing · Temper by Turbolytics", "../", "pricing/",
 			"Continuous monitoring for tech ecosystems: $2,500 a month for your project on 3 targets, current and previous release, 5 scenarios, checked daily."},
 		{"integrations/index.html", "integrations.html", "Integrations · Temper by Turbolytics", "../", "integrations/",
-			"For database providers: the web frameworks, data tools and drivers your users connect from, linked to our reports. Anything that runs in Docker can be picked."},
+			"The databases, web frameworks, data tools and libraries your product connects to, linked to our reports. Anything that runs in Docker can be picked."},
 		{"contact/index.html", "contact.html", "Contact · Temper by Turbolytics", "../", "contact/",
 			"Book a call or email Turbolytics about compatibility, correctness and onboarding journey tests for your data system."},
 		{"compatibility/index.html", "compatibility.html", "Postgres compatibility reports · Temper by Turbolytics", "../", "compatibility/",

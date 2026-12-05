@@ -1,12 +1,26 @@
 {{define "content"}}
 <p class="eyebrow">Integrations</p>
-<h1>Every ecosystem your users connect from</h1>
-<p class="lead">Your users reach your database through web frameworks, data tools and drivers. You pick the three they use most. If it runs in Docker, we watch it every day and on every release.</p>
+<h1>Every ecosystem your product connects to</h1>
+<p class="lead">Your product lives in an ecosystem: the databases, frameworks, data tools and libraries your users pair it with. Pick the three that matter most. If it runs in Docker, we watch it every day and on every release.</p>
 
 <section>
-<h2>For database providers</h2>
-<p>Each project links to its own site. Where we already run it, a link goes to our public report.</p>
+<h2>Ecosystems we watch</h2>
+<p>These are examples, not a limit. Each project links to its own site. Where we already run it, a link goes to our public report.</p>
 <div class="studies">
+<article class="study">
+<h3>Databases</h3>
+<p>Your users keep their data in them.</p>
+<ul>
+<li><a href="https://www.postgresql.org/">PostgreSQL</a>: <a href="{{.Base}}compatibility/">our reports</a></li>
+<li><a href="https://www.yugabyte.com/">YugabyteDB</a>: <a href="{{.Base}}compatibility/postgres-17/">our report</a></li>
+<li><a href="https://duckdb.org/">DuckDB</a> through pg_duckdb: <a href="{{.Base}}compatibility/postgres-17/">our report</a></li>
+<li><a href="https://clickhouse.com/">ClickHouse</a> through pg_clickhouse: <a href="{{.Base}}compatibility/postgres-17/">our report</a></li>
+<li><a href="https://www.mysql.com/">MySQL</a></li>
+<li><a href="https://mariadb.org/">MariaDB</a></li>
+<li><a href="https://sqlite.org/">SQLite</a></li>
+<li><a href="https://www.mongodb.com/">MongoDB</a></li>
+</ul>
+</article>
 <article class="study">
 <h3>MVC web frameworks</h3>
 <p>Your users build web apps on your database.</p>
