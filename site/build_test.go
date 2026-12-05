@@ -504,7 +504,7 @@ func TestHowItWorksPage(t *testing.T) {
 	out := build(t, false)
 	page := read(t, filepath.Join(out, "how-it-works", "index.html"))
 	for _, want := range []string{
-		"We run the environments. You get the alerts.", `id="terms"`, "<strong>A target</strong> is", "<strong>A scenario</strong> is",
+		"We run the environments. You get the alerts.", `id="terms"`, "Any technology that runs in Docker can be a target.", "<strong>A target</strong> is", "<strong>A scenario</strong> is",
 		"Within one week", "30 minutes", "Ongoing",
 		"How we judge differences", "only when something changes", "What you get",
 		`data-ph="how-pricing" href="../pricing/"`,
@@ -557,7 +557,7 @@ func TestPricingPage(t *testing.T) {
 	page := read(t, filepath.Join(build(t, false), "pricing", "index.html"))
 	for _, want := range []string{
 		"$2,500", "per month", "Your project on 3 targets, current and previous release, 5 scenarios, checked daily.",
-		"Docker", "First matrix within one week", "Cancel anytime",
+		"Docker", "First matrix within one week", "Any target that runs in Docker", "Cancel anytime",
 		"Snowflake, BigQuery, Databricks or Redshift", "one-time setup fee", "first three customers",
 		`href="../how-it-works/#terms"`, `data-ph="pricing-call" href="../contact/"`,
 	} {
@@ -584,7 +584,7 @@ func TestIntegrationsPage(t *testing.T) {
 		"<h2>Live</h2>", "<h3>dbt</h3>", "<h3>PostgreSQL compatibility</h3>", commas(inv.Total) + " PostgreSQL 17 features",
 		`href="../journeys/dbt-postgres/"`, `href="../compatibility/"`,
 		"<h2>Next</h2>", "<h3>Django</h3>", "<h3>Prisma</h3>", "<h3>Spring Boot</h3>",
-		"<h2>On request</h2>", "Snowflake", "BigQuery", "Databricks", "Redshift",
+		"<h2>On request</h2>", "If it runs in Docker, you can pick it.", "Snowflake", "BigQuery", "Databricks", "Redshift",
 	} {
 		if !strings.Contains(page, want) {
 			t.Errorf("integrations page lacks %q", want)
@@ -872,7 +872,7 @@ func TestHomeLeadsWithResults(t *testing.T) {
 	}
 	home := read(t, filepath.Join(out, "index.html"))
 	for _, want := range []string{"Integration monitoring for data systems", "<h1>Know when the ecosystem breaks your integrations, before your users do.</h1>",
-		"Nobody checks the connections.", "<h2>How it works</h2>", "Pick your top 3", "What your team stops maintaining", "We set those up on request", "Why your CI doesn",
+		"Nobody checks the connections.", "<h2>How it works</h2>", "Pick your top 3", "Anything that runs in Docker works.", "What your team stops maintaining", "We set those up on request", "Why your CI doesn",
 		`data-ph="home-pricing" href="./pricing/"`, `data-ph="home-call" href="./contact/"`, `data-ph="home-findings" href="./findings/"`,
 		`href="https://github.com/ClickHouse/ClickHouse/issues/135840">ClickHouse/ClickHouse</a> <span class="status status-reported">reported</span>`,
 		`<span class="status status-fixed">fixed</span>`, "A stale read.", "Lost writes."} {
