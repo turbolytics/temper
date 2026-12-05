@@ -18390,5 +18390,6 @@
       "text": "Stopped at dbt run --select elementary in 5 of 5 runs, crash signals in 5 of 5 runs"
     }
   ],
+  "synopsis_has_issues": true,
   "title": "dbt onboarding on Postgres-compatible databases"
 }

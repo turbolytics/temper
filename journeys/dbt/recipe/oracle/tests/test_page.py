@@ -616,3 +616,11 @@ def test_a_page_built_from_ledger_and_logs_serializes(tmp_path):
     page = build_page(report([PG, "yugabyte"]), [jny("j")], SUBJECTS, cells, review={})
     json.dumps(page, sort_keys=True)  # oracle page writes it this way
     assert page["synopsis"][0]["errors"] == ["Restart read required (1 of 1 runs)"]
+
+
+def test_the_issue_column_shows_only_when_a_row_links_an_issue():
+    cells = {("j", PG): cell("j", PG, COMPLETED), ("j", "yugabyte"): cell("j", "yugabyte", ["stopped at step 1"])}
+    page = build_page(report([PG, "yugabyte"]), [jny("j")], SUBJECTS, cells, review={})
+    assert page["synopsis_has_issues"] is False
+    review = {"findings": [{"journey": "j", "subject": "yugabyte", "issue": "https://github.com/o/r/issues/1"}]}
+    assert build_page(report([PG, "yugabyte"]), [jny("j")], SUBJECTS, cells, review=review)["synopsis_has_issues"] is True
