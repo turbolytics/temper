@@ -886,7 +886,7 @@ func TestHomeLeadsWithResults(t *testing.T) {
 	}
 	home := read(t, filepath.Join(out, "index.html"))
 	for _, want := range []string{"<p class=\"eyebrow\">Continuous monitoring for tech ecosystems</p>", "<strong>We continuously verify that your key integrations work.</strong>", "<strong>Get notified when your ecosystem is unhealthy.</strong>", "<h1>Know when the ecosystem breaks your integrations, before your users do.</h1>",
-		"Nobody checks the connections.", "<h2>How it works</h2>", "<strong>Pick your top 3 critical integrations.</strong> Start with the partner integrations most of your users rely on.", "Anything that runs in Docker works.", "picks Spring Boot, Node.js and Rails, and the 5 most important scenarios for their users.", "What your team stops maintaining", "We set them up on request and manage the accounts.", "Why your CI doesn",
+		"Nobody checks the connections.", "<h2>How it works</h2>", "<strong>Pick your top 3 critical integrations.</strong> Start with the partner integrations most of your users rely on.", "Anything that runs in Docker works.", `<a data-ph="home-how" href="./how-it-works/">How it works</a>`, "picks Spring Boot, Node.js and Rails, and the 5 most important scenarios for their users.", "What your team stops maintaining", "We set them up on request and manage the accounts.", "Why your CI doesn",
 		`data-ph="home-pricing" href="./pricing/"`, `data-ph="home-call" href="./contact/"`, `data-ph="home-findings" href="./findings/"`,
 		`href="https://github.com/ClickHouse/ClickHouse/issues/135840">ClickHouse/ClickHouse</a> <span class="status status-reported">reported</span>`,
 		`<span class="status status-fixed">fixed</span>`, "A stale read.", "Lost writes."} {
