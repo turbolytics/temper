@@ -872,12 +872,14 @@ func TestCaseStudiesLiveOnTheFindingsPage(t *testing.T) {
 
 // The home page sells integration monitoring: its hero never says test, it
 // offers pricing and a call, and it leads its results with the featured
-// compatibility findings from findings.csv, with their live status. The
+// integration findings from findings.csv, Arroyo's Kafka data loss first,
+// with their live status. The
 // correctness audits stay on Findings, and Feldera is called an audit. It never opens with the tool: no install command and no declaration
 // walkthrough.
 func TestHomeLeadsWithResults(t *testing.T) {
 	temper.Covers(t, "site.home")
 	rows := csvHeader +
+		"ArroyoSystems/arroyo,issue,1229,https://github.com/ArroyoSystems/arroyo/issues/1229,Kafka messages lost.,reported,,2026-11-19,,\n" +
 		"ClickHouse/ClickHouse,issue,135840,https://github.com/ClickHouse/ClickHouse/issues/135840,A stale read.,reported,,2026-11-30,,\n" +
 		"ClickHouse/pg_clickhouse,issue,491,https://github.com/ClickHouse/pg_clickhouse/issues/491,Wrong rows.,reported,,2026-12-02,,\n" +
 		"duckdb/duckdb,issue,29610,https://github.com/duckdb/duckdb/issues/29610,An interval lands early.,fixed,,2026-12-04,,\n" +
@@ -891,7 +893,7 @@ func TestHomeLeadsWithResults(t *testing.T) {
 		"Nobody checks the connections.", "<h2>How it works</h2>", "<strong>Pick your top 3 integrations.</strong> Start with the partner integrations most of your users rely on.", "Anything that runs in Docker works.", `<a data-ph="home-how" href="./how-it-works/">How it works</a>`, "picks Spring Boot, Node.js and Rails, and the 5 most important scenarios for their users.", "What your team stops maintaining", "We set them up on request and manage the accounts.", "Why your CI doesn",
 		`data-ph="home-pricing" href="./pricing/"`, `data-ph="home-call" href="./contact/"`, `data-ph="home-findings" href="./findings/"`,
 		`href="https://github.com/ClickHouse/pg_clickhouse/issues/491">ClickHouse/pg_clickhouse</a> <span class="status status-reported">reported</span>`,
-		`<span class="status status-fixed">fixed</span>`, "An interval lands early.", "Wrong rows.", "Audit: <a"} {
+		`<span class="status status-fixed">fixed</span>`, "An interval lands early.", "Wrong rows.", "Audit: <a", "Our checks found these where data systems connect:"} {
 		if !strings.Contains(home, want) {
 			t.Errorf("home page lacks %q", want)
 		}
@@ -907,8 +909,8 @@ func TestHomeLeadsWithResults(t *testing.T) {
 			t.Errorf("the home page's How it works lacks %q", want)
 		}
 	}
-	if a, b, c := strings.Index(home, "An interval lands early."), strings.Index(home, "Wrong rows."), strings.Index(home, "open-source projects with"); a > b || b > c {
-		t.Errorf("featured compatibility findings should come first, in order, before the audit counts")
+	if k, a, b, c := strings.Index(home, "Kafka messages lost."), strings.Index(home, "An interval lands early."), strings.Index(home, "Wrong rows."), strings.Index(home, "open-source projects with"); k < 0 || k > a || a > b || b > c {
+		t.Errorf("featured integration findings should come first, Arroyo leading, before the audit counts")
 	}
 	hero := home[strings.Index(home, `<section class="hero">`):strings.Index(home, "<h2>How it works</h2>")]
 	if strings.Contains(strings.ToLower(hero), "test") {
