@@ -570,8 +570,11 @@ func TestPricingPage(t *testing.T) {
 	}
 }
 
-// The Integrations page is the catalog: what is live, what is next, and
-// the cloud platforms set up on request.
+// The Integrations page speaks to database providers: the ecosystems their
+// users connect from, each project linked to its own site and, where we
+// already run it, to our report. Every application in the compatibility
+// reports is listed, and cloud platforms are offered with the accounts
+// managed by us.
 func TestIntegrationsPage(t *testing.T) {
 	temper.Covers(t, "site.integrations")
 	out := build(t, false)
@@ -580,14 +583,23 @@ func TestIntegrationsPage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{
-		"<h2>Live</h2>", "<h3>dbt</h3>", "<h3>PostgreSQL compatibility</h3>", commas(inv.Total) + " PostgreSQL 17 features",
-		`href="../journeys/dbt-postgres/"`, `href="../compatibility/"`,
-		"<h2>Next</h2>", "<h3>Django</h3>", "<h3>Prisma</h3>", "<h3>Spring Boot</h3>",
-		"<h2>On request</h2>", "If it runs in Docker, you can pick it.", "Snowflake", "BigQuery", "Databricks", "Redshift",
-	} {
-		if !strings.Contains(page, want) {
-			t.Errorf("integrations page lacks %q", want)
+	want := []string{
+		"<h1>Every ecosystem your users connect from</h1>", "<h2>For database providers</h2>",
+		"<h3>MVC web frameworks</h3>", "<h3>JavaScript web stack</h3>", "<h3>Data ecosystem</h3>", "<h3>Library ecosystem</h3>",
+		`<a href="https://www.djangoproject.com/">Django</a>`, `<a href="https://spring.io/projects/spring-boot">Spring Boot</a>`,
+		`<a href="https://rubyonrails.org/">Rails</a>`, `<a href="https://www.prisma.io/">Prisma</a>`, `<a href="https://www.getdbt.com/">dbt</a>`,
+		`<a href="https://www.psycopg.org/">psycopg</a>`,
+		`href="../journeys/dbt-postgres/"`, `href="../compatibility/"`, commas(inv.Total) + " PostgreSQL 17 features",
+		"Don't see yours? If it runs in Docker, you can pick it.",
+		"<h2>Cloud platforms</h2>", "Snowflake, BigQuery, Databricks and Redshift.", "We set them up on request and manage the accounts.",
+		"You take on no test credentials and no cloud billing, just continuous compatibility.",
+	}
+	for _, a := range inv.Apps {
+		want = append(want, ">"+a.Name+"</a>")
+	}
+	for _, w := range want {
+		if !strings.Contains(page, w) {
+			t.Errorf("integrations page lacks %q", w)
 		}
 	}
 }
@@ -872,7 +884,7 @@ func TestHomeLeadsWithResults(t *testing.T) {
 	}
 	home := read(t, filepath.Join(out, "index.html"))
 	for _, want := range []string{"<p class=\"eyebrow\">Continuous monitoring for tech ecosystems</p>", "<strong>We continuously verify that your key integrations work.</strong>", "<strong>Get notified when your ecosystem is unhealthy.</strong>", "<h1>Know when the ecosystem breaks your integrations, before your users do.</h1>",
-		"Nobody checks the connections.", "<h2>How it works</h2>", "<strong>Pick your top 3 critical integrations.</strong> Start with the partner integrations most of your users rely on.", "Anything that runs in Docker works.", "What your team stops maintaining", "We set those up on request", "Why your CI doesn",
+		"Nobody checks the connections.", "<h2>How it works</h2>", "<strong>Pick your top 3 critical integrations.</strong> Start with the partner integrations most of your users rely on.", "Anything that runs in Docker works.", "What your team stops maintaining", "We set them up on request and manage the accounts.", "Why your CI doesn",
 		`data-ph="home-pricing" href="./pricing/"`, `data-ph="home-call" href="./contact/"`, `data-ph="home-findings" href="./findings/"`,
 		`href="https://github.com/ClickHouse/ClickHouse/issues/135840">ClickHouse/ClickHouse</a> <span class="status status-reported">reported</span>`,
 		`<span class="status status-fixed">fixed</span>`, "A stale read.", "Lost writes."} {
