@@ -4,7 +4,7 @@
 # Compose project compat-confirm-K on recreated servers. Then tally them into
 # confirm.json beside report.json.
 #
-#   RESULTS=/abs/compat-results STACKS=2 sh compat/postgres/recipe/confirm.sh SUBJECT
+#   RESULTS=/abs/temper-platform/results STACKS=2 sh compat/postgres/recipe/confirm.sh SUBJECT
 #
 # Reads RESULTS, STACKS (1), ROUNDS (10) and DISK_MIN_GB (20).
 set -u

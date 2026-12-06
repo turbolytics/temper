@@ -122,8 +122,8 @@
 <h3>Method and reproduction</h3>
 <p>Every statement runs on {{ name }} and on two PostgreSQL servers. This report used method version {{ page.method.version }}, updated {{ page.method.date }}.</p>
 {% if page.pins %}<ul>{% for p in page.pins %}<li>{{ p.name }}: <code>{{ p.image }}</code></li>{% endfor %}</ul>{% endif %}
-<pre>make compat-postgres RESULTS=../compat-results
-make confirm-compat-postgres SUBJECT={{ page.subject }} RESULTS=../compat-results</pre>
+<pre>make compat-postgres RESULTS=./results
+make confirm-compat-postgres SUBJECT={{ page.subject }} RESULTS=./results</pre>
 {% if page.review.shared %}<p class="note">Shared with the maintainers on {{ page.review.shared }}{% if page.review.where_label %} ({{ page.review.where_label }}){% endif %}.</p>{% endif %}
 </section>
 {% endif %}

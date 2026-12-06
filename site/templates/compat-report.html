@@ -72,8 +72,8 @@
 <details><summary>Method and reproduction</summary>
 <p>The <a href="../../method/">method page</a> explains how every statement runs on {{.Name}} and on PostgreSQL, and what counts as a pass. This report used method version {{.Method.Version}}, updated {{.Method.Date}}.</p>
 {{if .Pins}}<ul>{{range .Pins}}<li>{{.Name}}: <code>{{.Image}}</code></li>{{end}}</ul>{{end}}
-<pre><code>make compat-postgres RESULTS=../compat-results
-make confirm-compat-postgres SUBJECT={{.Subject}} RESULTS=../compat-results</code></pre></details>
+<pre><code>make compat-postgres RESULTS=./results
+make confirm-compat-postgres SUBJECT={{.Subject}} RESULTS=./results</code></pre></details>
 </section>
 
 <aside class="cta">

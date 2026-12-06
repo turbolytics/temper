@@ -11,8 +11,8 @@ its matrix, statuses, evidence and reports into a checkout of the private
 results repository:
 
 ```sh
-make compat-postgres RESULTS=../compat-results        # rerun and write the results
-make check-compat-postgres RESULTS=../compat-results  # check the committed results
+make compat-postgres RESULTS=../temper-platform/results        # rerun and write the results
+make check-compat-postgres RESULTS=../temper-platform/results  # check the committed results
 ```
 
 ## Pieces
@@ -105,7 +105,7 @@ and the product fails the same way: the same type and the same signature. A
 crash reproduces when the product's server stops again.
 
 ```sh
-make confirm-compat-postgres SUBJECT=pg_duckdb.release RESULTS=../compat-results
+make confirm-compat-postgres SUBJECT=pg_duckdb.release RESULTS=../temper-platform/results
 ```
 
 It writes `confirm.json` beside `report.json`: for each bucket, the rounds it

@@ -19,8 +19,8 @@ This folder is the method only. Results — the per-run ledger and the generated
 `page.json` — live in the private results repository:
 
 ```
-make journeys-dbt REPORT=dbt-postgres RESULTS=../compat-results           # run every cell the manifest names
-make publish-journeys-report REPORT=dbt-postgres RESULTS=../compat-results # write site/journeys/dbt-postgres/
+make journeys-dbt REPORT=dbt-postgres RESULTS=../temper-platform/results           # run every cell the manifest names
+make publish-journeys-report REPORT=dbt-postgres RESULTS=../temper-platform/results # write site/journeys/dbt-postgres/
 
 # A report that is sent, not published (e.g. hosted results): one HTML file, never under site/.
 make private-journeys-report REPORT=<id> RESULTS=<ledger dir> OUT=<private dir>
