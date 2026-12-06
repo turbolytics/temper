@@ -39,7 +39,7 @@ example-matrix:
 
 # The Postgres compatibility matrix. compat/postgres holds the method only;
 # its results go to a checkout of the private results repository:
-#   make compat-postgres RESULTS=../compat-results
+#   make compat-postgres RESULTS=../temper-platform/results
 COMPAT        := compat/postgres
 COMPAT_SUBJECTS := postgres.reference pg_duckdb.release doltgres.release yugabyte.release pg_clickhouse.release
 # Pass 2 and the confirmation rounds run on STACKS server stacks at once.
@@ -68,7 +68,7 @@ compat-postgres:
 	done
 
 # Rerun pass 2 alone on a ledger whose pass 1 already ran, then the report.
-#   make isolate-compat-postgres SUBJECT=yugabyte.release RESULTS=../compat-results STACKS=2
+#   make isolate-compat-postgres SUBJECT=yugabyte.release RESULTS=../temper-platform/results STACKS=2
 isolate-compat-postgres:
 	@test -n "$(RESULTS)" -a -n "$(SUBJECT)" || { echo "set SUBJECT and RESULTS"; exit 2; }
 	COMPAT_LEDGER=$(abspath $(RESULTS))/postgres/ledger sh $(COMPAT)/recipe/isolate.sh $(SUBJECT)
@@ -77,7 +77,7 @@ isolate-compat-postgres:
 # Confirm every bucket: ROUNDS rounds, up to STACKS at once, each on freshly
 # created servers, then confirm.json beside report.json. Run make
 # compat-postgres first.
-#   make confirm-compat-postgres SUBJECT=pg_duckdb.release RESULTS=../compat-results STACKS=2
+#   make confirm-compat-postgres SUBJECT=pg_duckdb.release RESULTS=../temper-platform/results STACKS=2
 confirm-compat-postgres:
 	@test -n "$(RESULTS)" -a -n "$(SUBJECT)" || { echo "set SUBJECT and RESULTS"; exit 2; }
 	RESULTS=$(abspath $(RESULTS)) sh $(COMPAT)/recipe/confirm.sh $(SUBJECT)
@@ -85,7 +85,7 @@ confirm-compat-postgres:
 # Which of a product's issue groups it inherits from its base PostgreSQL
 # release: each group's statement, alone, on the stock release. Writes
 # inherit.json beside buckets.json. Run make compat-postgres first.
-#   make inherit-compat-postgres SUBJECT=yugabyte.release RESULTS=../compat-results
+#   make inherit-compat-postgres SUBJECT=yugabyte.release RESULTS=../temper-platform/results
 INHERIT := COMPAT_LEDGER=$(abspath $(RESULTS))/postgres/ledger docker compose -p compat-inherit -f $(COMPAT)/compose.yml
 inherit-compat-postgres:
 	@test -n "$(RESULTS)" -a -n "$(SUBJECT)" || { echo "set SUBJECT and RESULTS"; exit 2; }
@@ -99,7 +99,7 @@ inherit-compat-postgres:
 # renderer. Everything lands in the results checkout, under
 # RESULTS/postgres/reports/SUBJECT/private/ (page.json, findings.csv,
 # buckets.json, teaser.pdf, report.pdf). Nothing is written into temper.
-#   make pdf-compat-report SUBJECT=yugabyte.release RESULTS=../compat-results
+#   make pdf-compat-report SUBJECT=yugabyte.release RESULTS=../temper-platform/results
 pdf-compat-report:
 	@test -n "$(RESULTS)" -a -n "$(SUBJECT)" || { echo "set SUBJECT and RESULTS"; exit 2; }
 	docker compose -f $(COMPAT)/compose.yml run --rm --no-deps -T -v $(abspath $(RESULTS))/postgres:/results \
@@ -109,7 +109,7 @@ pdf-compat-report:
 
 # Publish one product's report: its review.yml must say status: published.
 # Withheld findings stay out of every file. Commit the snapshot in a PR.
-#   make publish-compat-report SUBJECT=pg_duckdb.release RESULTS=../compat-results
+#   make publish-compat-report SUBJECT=pg_duckdb.release RESULTS=../temper-platform/results
 publish-compat-report:
 	@test -n "$(RESULTS)" -a -n "$(SUBJECT)" || { echo "set SUBJECT and RESULTS"; exit 2; }
 	mkdir -p site/reports/postgres-17
@@ -123,7 +123,7 @@ check-compat-postgres:
 
 # The ClickHouse correctness audit. correctness/clickhouse holds the method
 # only; its results go to a checkout of the private results repository:
-#   make correctness-clickhouse RESULTS=../compat-results
+#   make correctness-clickhouse RESULTS=../temper-platform/results
 CH          := correctness/clickhouse
 CH_VERSIONS := v26_11 v26_8 v26_3
 CH_LEVELS   := conformance concurrency faults
@@ -153,7 +153,7 @@ check-correctness-clickhouse:
 # dbt onboarding journeys. journeys/dbt holds the method only; its results (the
 # per-run ledger and the generated page.json) go to the private results repo,
 # one directory per report: RESULTS/dbt/<report>/.
-#   make journeys-dbt REPORT=dbt-postgres RESULTS=../compat-results
+#   make journeys-dbt REPORT=dbt-postgres RESULTS=../temper-platform/results
 # Every cell the report's manifest names runs in the pinned runner container,
 # K times on fresh state (fewer for credentialed subjects); a failed cell fails
 # the target.
@@ -165,7 +165,7 @@ journeys-dbt:
 
 # Publish one journeys report: oracle page reads the private ledger + review.yml
 # and writes the page under site/journeys/<report>/. Commit the snapshot in a PR.
-#   make publish-journeys-report REPORT=dbt-postgres RESULTS=../compat-results
+#   make publish-journeys-report REPORT=dbt-postgres RESULTS=../temper-platform/results
 publish-journeys-report:
 	@test -n "$(RESULTS)" || { echo "set RESULTS to a checkout of the private results repository"; exit 2; }
 	mkdir -p site/journeys

@@ -10,8 +10,8 @@ and the checks. It never holds results. Every run writes its matrix, statuses,
 evidence and run logs into a checkout of the private results repository:
 
 ```sh
-make correctness-clickhouse RESULTS=../compat-results        # rerun and write the results
-make check-correctness-clickhouse RESULTS=../compat-results  # check the committed results
+make correctness-clickhouse RESULTS=../temper-platform/results        # rerun and write the results
+make check-correctness-clickhouse RESULTS=../temper-platform/results  # check the committed results
 ```
 
 One scenario on one subject, without recording anything:
