@@ -9,9 +9,14 @@ that spec, never the repository's journeys or subjects, builds the reference
 once, runs the journey once (the platform schedules the K attempts), and
 writes one ledger row to <out>/ledger.jsonl and the step logs to <out>/logs/.
 
+With --reference-snapshot, the cell compares with a reference saved by
+`oracle reference` and builds none. With --reference-ending alone, there is no
+reference (its build failed): the cell runs, records why, and compares nothing.
+
 `oracle run` and the published reports are unchanged.
 """
 import argparse
+import gzip
 import json
 import os
 
@@ -52,6 +57,8 @@ def main(argv, io=None) -> int:
     ap = argparse.ArgumentParser(prog="oracle cell")
     ap.add_argument("--spec", required=True)
     ap.add_argument("--out", required=True)
+    ap.add_argument("--reference-snapshot", help="a reference.json.gz written by oracle reference")
+    ap.add_argument("--reference-ending", help="why there is no reference (with no snapshot)")
     args = ap.parse_args(argv)
     with open(args.spec) as fh:
         spec = json.load(fh)
@@ -72,7 +79,15 @@ def main(argv, io=None) -> int:
         io = _default_io(args.out, journey, subject, reference)
 
     reference_ending = None
-    if hasattr(io, "build_reference"):
+    if args.reference_snapshot:
+        with gzip.open(args.reference_snapshot, "rt") as fh:
+            saved = json.load(fh)
+        io.load_reference_snapshot(saved["tables"])
+        reference_ending = saved["ending"]
+    elif args.reference_ending:
+        io.load_reference_snapshot({})
+        reference_ending = args.reference_ending
+    elif hasattr(io, "build_reference"):
         try:
             reference_ending = io.build_reference(journey) or "completed"
         except Exception as e:
