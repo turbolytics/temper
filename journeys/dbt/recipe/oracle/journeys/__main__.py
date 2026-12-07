@@ -5,6 +5,7 @@ import sys
 COMMANDS = {
     # command: module whose main(argv) -> int runs it
     "run": "cli_run",
+    "cell": "cli_cell",
     "page": "page",
     "standalone": "standalone",
     "plan": "plan",
