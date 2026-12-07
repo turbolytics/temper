@@ -1,0 +1,52 @@
+"""`oracle reference` — build a cell's reference once and save it.
+
+    oracle reference --spec /spec/reference.json --out /results
+
+temper-platform runs one reference build per scenario and target in a run.
+The spec names the reference's bindings and its steps, filtered by the
+reference's own settings. This builds the reference, then writes
+<out>/reference.json.gz: {"ending": ..., "tables": {canonical name: table}}.
+Every cell of that scenario and target compares with the saved tables
+(`oracle cell --reference-snapshot`), so the reference is built once, not
+once per attempt and variant. A reference that stops is saved with its
+ending, so the cells can say why there is nothing to compare with.
+"""
+import argparse
+import gzip
+import json
+import os
+
+from journeys.cli_cell import journey_from, subject_from
+from journeys.cli_run import _default_io
+
+
+def main(argv, io=None) -> int:
+    ap = argparse.ArgumentParser(prog="oracle reference")
+    ap.add_argument("--spec", required=True)
+    ap.add_argument("--out", required=True)
+    args = ap.parse_args(argv)
+    with open(args.spec) as fh:
+        spec = json.load(fh)
+
+    journey = journey_from(spec)
+    reference = subject_from(spec["bindings"], next(b for b in spec["bindings"] if b["role"] != "dbt")["component"]
+                             + ".reference")
+    os.makedirs(args.out, exist_ok=True)
+    if io is None:
+        io = _default_io(args.out, journey, reference, reference)
+    try:
+        try:
+            ending = io.build_reference(journey) or "completed"
+        except Exception as e:
+            ending = f"stopped: {(str(e).splitlines() or [type(e).__name__])[0][:200]}"
+        try:
+            tables = io.reference_snapshot()
+        except Exception as e:
+            tables = {}
+            ending = f"{ending}; its tables could not be read: {(str(e).splitlines() or [type(e).__name__])[0][:200]}"
+        with gzip.open(os.path.join(args.out, "reference.json.gz"), "wt") as fh:
+            json.dump({"ending": ending, "tables": tables}, fh)
+    finally:
+        if hasattr(io, "teardown"):
+            io.teardown()
+    return 0

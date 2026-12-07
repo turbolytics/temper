@@ -298,6 +298,7 @@ class LocalRunnerIO:
         self._ref_db = None   # the reference build's id
         self._built = {}      # canonical name -> actual schema.table, this run
         self._ref_built = {}  # canonical name -> actual schema.table, reference build
+        self._ref_snapshot = None  # canonical name -> Table, a reference saved by `oracle reference`
 
     # -- where a run lives -------------------------------------------------
     def _loc(self, subj, run) -> dict:
@@ -479,7 +480,33 @@ class LocalRunnerIO:
         return self._table(subject, self._db, name)
 
     def reference_table(self, reference, journey, name: str) -> Table:
+        if self._ref_snapshot is not None:
+            return self._ref_snapshot[name]
         return self._table(reference, self._ref_db, name)
+
+    # -- a reference built once and shared (oracle reference / oracle cell) --
+    def reference_snapshot(self) -> dict:
+        """Every table the reference build made, as plain data, keyed by canonical name."""
+        from dataclasses import asdict
+
+        cons = {}
+        try:
+            return {key: asdict(self._table(self.reference, self._ref_db, rel, cons))
+                    for key, rel in sorted(self._ref_built.items())}
+        finally:
+            for con in cons.values():
+                con.close()
+
+    def load_reference_snapshot(self, tables: dict) -> None:
+        """Compare with a saved reference instead of building one. An empty dict
+        means there is no reference: every table is "not built on the reference"."""
+        self._ref_snapshot = {key: Table(**t) for key, t in tables.items()}
+        self._ref_built = {key: key for key in tables}
+
+    def _ref_table(self, key, cons) -> Table:
+        if self._ref_snapshot is not None:
+            return self._ref_snapshot[key]
+        return self._table(self.reference, self._ref_db, self._ref_built[key], cons)
 
     def compare_outputs(self, subject) -> dict:
         """Compare every table this run built with the reference build's, under the declared rules."""
@@ -497,7 +524,7 @@ class LocalRunnerIO:
                     continue
                 try:
                     c = compare_tables(self._table(subject, self._db, self._built[key], cons),
-                                       self._table(self.reference, self._ref_db, self._ref_built[key], cons),
+                                       self._ref_table(key, cons),
                                        normalize.RULE_NAMES)
                     out[key] = {"equal": c.equal, "difference": c.difference, "rule": c.rule_applied,
                                 "types": c.types}
