@@ -1,0 +1,16 @@
+id: dbt-clickhouse
+title: dbt on ClickHouse, v1 and v2
+# One ClickHouse release, two dbt versions. dbt v1 (dbt-clickhouse) is the
+# answer key: the tables each project builds today. The claim: does dbt v2
+# build the same tables on ClickHouse?
+answer_key: clickhouse.local
+subjects:
+  - clickhouse.local
+  - clickhouse.dbt2
+journeys:
+  - first-project
+  - project-build
+  - observability
+  - incremental
+  - snapshots
+subject_noun: dbt setup

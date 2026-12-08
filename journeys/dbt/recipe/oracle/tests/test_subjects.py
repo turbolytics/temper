@@ -34,3 +34,11 @@ def test_dbt_defaults_to_the_runner_dbt_on_path(tmp_path):
     p = tmp_path / "pg.yml"
     p.write_text("id: pg\nadapter: dbt-postgres\nconnect: {via: compose}\n")
     assert load_subject(str(p)).dbt_bin == "dbt"
+
+
+def test_clickhouse_subjects_load():
+    v1 = load_subject(os.path.join(SUBJECTS, "clickhouse.local.yml"))
+    v2 = load_subject(os.path.join(SUBJECTS, "clickhouse.dbt2.yml"))
+    assert (v1.adapter, v2.adapter) == ("dbt-clickhouse", "dbt-clickhouse")
+    assert v1.connect == v2.connect == {"via": "compose", "service": "clickhouse_local"}
+    assert (v1.dbt_bin, v2.dbt_bin) == ("dbt", "/opt/dbt2/bin/dbt")

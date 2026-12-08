@@ -1,0 +1,9 @@
+id: clickhouse.dbt2
+label: ClickHouse · dbt v2 (2.0.12)
+# The same ClickHouse 26.11.14.9 through dbt v2 (dbt 2.0.12), which supports
+# ClickHouse itself; only the dbt version differs from clickhouse.local.
+adapter: dbt-clickhouse
+image: clickhouse/clickhouse-server:26.11.14.9@sha256:87d1e66deb68b6a080a8e3821dae3e536dfe2b5c84cb0b8015c8a95f65c790d8
+connect: {via: compose, service: clickhouse_local}
+fresh: {new_database: true}
+dbt_bin: /opt/dbt2/bin/dbt
