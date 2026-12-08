@@ -2,8 +2,8 @@
 
 `findings.csv` is the public record of the issues and pull requests Temper
 helped find in other projects, and of the reports we posted when an audit found
-no bug worth filing. The Temper site builds its findings page from
-it.
+no bug worth filing. The Temper site, built in temper-platform, builds its
+findings page from it.
 
 **Public facts only.** Strategy, next steps and private notes stay in the
 private tracker. The header is fixed, so a test fails if someone adds a
@@ -56,8 +56,8 @@ can instead take one row per bug, so each bug carries its own status.
 ## Updating it
 
 When a status changes, edit one row and commit, for example
-`findings: zarr-python#4645 confirmed`. The site rebuilds on the next push to
-`main`.
+`findings: zarr-python#4645 confirmed`. The site picks up the change when
+temper-platform moves its temper version (`make update-temper` there).
 
 ## Checking for changes
 

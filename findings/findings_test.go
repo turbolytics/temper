@@ -9,7 +9,7 @@ import (
 
 // The committed file is the public record. It must load with no error.
 func TestCommittedFindingsAreValid(t *testing.T) {
-	temper.Covers(t, "site.findings")
+	temper.Covers(t, "findings.record")
 	rows, err := Load("findings.csv")
 	if err != nil {
 		t.Fatal(err)
@@ -25,7 +25,7 @@ const goodIssue = "acme/db,issue,7,https://github.com/acme/db/issues/7,Reads los
 const goodPR = "acme/db,fix-pr,8,https://github.com/acme/db/pull/8,Fixes the lost row.,open,,2026-11-17,,\n"
 
 func TestParseAcceptsGoodRows(t *testing.T) {
-	temper.Covers(t, "site.findings")
+	temper.Covers(t, "findings.record")
 	rows, err := Parse(strings.NewReader(header + goodIssue + goodPR))
 	if err != nil {
 		t.Fatal(err)
@@ -39,7 +39,7 @@ func TestParseAcceptsGoodRows(t *testing.T) {
 }
 
 func TestParseAcceptsQuotedSummary(t *testing.T) {
-	temper.Covers(t, "site.findings")
+	temper.Covers(t, "findings.record")
 	row := `acme/db,issue,7,https://github.com/acme/db/issues/7,"Commas, ""quotes"", and <b>tags</b> stay text.",reported,,2026-11-17,,` + "\n"
 	rows, err := Parse(strings.NewReader(header + row))
 	if err != nil {
@@ -53,7 +53,7 @@ func TestParseAcceptsQuotedSummary(t *testing.T) {
 // A maintainer can close an issue without judging the findings. The record says
 // so instead of claiming the bug was not real.
 func TestParseAcceptsDeclinedIssue(t *testing.T) {
-	temper.Covers(t, "site.findings")
+	temper.Covers(t, "findings.record")
 	rows, err := Parse(strings.NewReader(header + strings.Replace(goodIssue, ",reported,", ",declined,", 1)))
 	if err != nil {
 		t.Fatal(err)
@@ -66,7 +66,7 @@ func TestParseAcceptsDeclinedIssue(t *testing.T) {
 // An audit that found nothing worth filing is posted as a GitHub Discussion.
 // The record links to it, so a project that held up still shows.
 func TestParseAcceptsReport(t *testing.T) {
-	temper.Covers(t, "site.findings")
+	temper.Covers(t, "findings.record")
 	row := "acme/db,report,12,https://github.com/acme/db/discussions/12,The audit found no bug worth filing.,posted,2026-11-20,2026-11-20,,\n"
 	rows, err := Parse(strings.NewReader(header + goodIssue + row))
 	if err != nil {
@@ -81,7 +81,7 @@ func TestParseAcceptsReport(t *testing.T) {
 // fixed while another waits. Each bug gets a row with its own item number,
 // summary and status, all linking to the same issue.
 func TestParseSplitsOneIssueIntoItems(t *testing.T) {
-	temper.Covers(t, "site.findings")
+	temper.Covers(t, "findings.record")
 	in := header +
 		"acme/db,issue,7,https://github.com/acme/db/issues/7,Reads lose a row.,fixed,,2026-11-18,,1\n" +
 		"acme/db,issue,7,https://github.com/acme/db/issues/7,Counts are off by one.,reported,,2026-11-17,,2\n"
@@ -96,7 +96,7 @@ func TestParseSplitsOneIssueIntoItems(t *testing.T) {
 
 // Each bad input breaks one rule. The error names the line and the rule.
 func TestParseRejectsEachBrokenRule(t *testing.T) {
-	temper.Covers(t, "site.findings")
+	temper.Covers(t, "findings.record")
 	issue := func(f func(cols []string)) string {
 		cols := strings.Split(strings.TrimSuffix(goodIssue, "\n"), ",")
 		f(cols)
@@ -156,7 +156,7 @@ func TestParseRejectsEachBrokenRule(t *testing.T) {
 // Sorting compares repos without case, so ThreeDotsLabs sits between pydata
 // and zarr-developers.
 func TestParseSortsReposWithoutCase(t *testing.T) {
-	temper.Covers(t, "site.findings")
+	temper.Covers(t, "findings.record")
 	a := "pydata/xarray,issue,1,https://github.com/pydata/xarray/issues/1,A.,reported,,2026-11-17,,\n"
 	b := "ThreeDotsLabs/watermill,issue,2,https://github.com/ThreeDotsLabs/watermill/issues/2,B.,reported,,2026-11-17,,\n"
 	if _, err := Parse(strings.NewReader(header + a + b)); err != nil {
@@ -170,7 +170,7 @@ func TestParseSortsReposWithoutCase(t *testing.T) {
 const projectsHeader = "repo,stars,language,checked,ours\n"
 
 func TestParseProjectsAcceptsGoodRows(t *testing.T) {
-	temper.Covers(t, "site.findings")
+	temper.Covers(t, "findings.record")
 	in := projectsHeader + "acme/db,9966,Go,2026-11-17,no\nturbolytics/sql-flow,808,Go,2026-11-17,yes\n"
 	rows, err := ParseProjects(strings.NewReader(in))
 	if err != nil {
@@ -183,7 +183,7 @@ func TestParseProjectsAcceptsGoodRows(t *testing.T) {
 }
 
 func TestParseProjectsRejectsEachBrokenRule(t *testing.T) {
-	temper.Covers(t, "site.findings")
+	temper.Covers(t, "findings.record")
 	for _, tc := range []struct{ name, input, want string }{
 		{"wrong header", "repo,stars,language,checked\nacme/db,1,Go,2026-11-17\n", "header"},
 		{"repo not owner/name", projectsHeader + "acme,1,Go,2026-11-17,no\n", "line 2: repo"},
@@ -208,7 +208,7 @@ func TestParseProjectsRejectsEachBrokenRule(t *testing.T) {
 // Every project in findings.csv has a row in projects.csv, with the same
 // spelling, and projects.csv lists no project without a finding.
 func TestCommittedProjectsMatchFindings(t *testing.T) {
-	temper.Covers(t, "site.findings")
+	temper.Covers(t, "findings.record")
 	rows, err := Load("findings.csv")
 	if err != nil {
 		t.Fatal(err)

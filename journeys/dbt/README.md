@@ -20,9 +20,9 @@ This folder is the method only. Results — the per-run ledger and the generated
 
 ```
 make journeys-dbt REPORT=dbt-postgres RESULTS=../temper-platform/results           # run every cell the manifest names
-make publish-journeys-report REPORT=dbt-postgres RESULTS=../temper-platform/results # write site/journeys/dbt-postgres/
+make publish-journeys-report REPORT=dbt-postgres RESULTS=../temper-platform/results # write ../temper-platform/site/journeys/dbt-postgres/
 
-# A report that is sent, not published (e.g. hosted results): one HTML file, never under site/.
+# A report that is sent, not published (e.g. hosted results): one HTML file, never under the platform's site/.
 make private-journeys-report REPORT=<id> RESULTS=<ledger dir> OUT=<private dir>
 
 # A credentialed subject reads its secret from the variable its secret_env names, e.g.

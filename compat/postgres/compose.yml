@@ -138,7 +138,6 @@ services:
     build: recipe/pdf
     volumes:
       - ./recipe/pdf:/pdf
-      - ../../site/style.css:/site-style.css:ro
       - ./recipe/oracle/tests/fixtures:/fixtures:ro
     profiles: [pdf]
 

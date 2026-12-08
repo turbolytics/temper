@@ -2,7 +2,6 @@
 import copy
 import io
 import json
-import re
 from pathlib import Path
 
 import pytest
@@ -73,15 +72,6 @@ def test_long_sql_wraps_inside_the_page(page):
     issue["postgres"] = "x" * 1500
     width = render.widest_box(long, "full")
     assert width <= render.page_width() + 0.5
-
-
-def test_the_bar_colours_match_the_site():
-    css = Path("/pdf/pdf/templates/print.css").read_text()
-    site = Path("/site-style.css").read_text()
-    for name in ("ok", "bad"):
-        print_colour = re.search(rf"--{name}:\s*(#[0-9a-fA-F]{{6}})", css).group(1)
-        site_colour = re.search(rf"\.report \.{name} {{ background: (#[0-9a-fA-F]{{6}}); }}", site).group(1)
-        assert print_colour.lower() == site_colour.lower(), name
 
 
 def test_unverified_section_only_when_present(page):
