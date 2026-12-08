@@ -8,6 +8,7 @@ names. A subject reads any credential from the environment variable its
 """
 import os
 import re
+import shutil
 import subprocess
 import uuid
 from typing import List
@@ -133,6 +134,31 @@ def run_with_timeout(cmd: List[str], timeout: float, cwd: str = None):
         proc.kill()
         out, _ = proc.communicate()
         return -9, out or "", True
+
+
+# dbt v2 downloads its database drivers (ADBC) on first use, into the user's
+# cache. A run's network has no route to the internet, so the image downloads
+# them at build time, here, for the dbt v2 it pins (see the runner Dockerfile).
+DBT2_DRIVERS = "/opt/dbt2-drivers"
+
+
+def user_cache_dir(env) -> str:
+    """Where dbt v2 looks for its drivers: $XDG_CACHE_HOME, else $HOME/.cache."""
+    return env.get("XDG_CACHE_HOME") or os.path.join(env.get("HOME", "/tmp"), ".cache")
+
+
+def seed_dbt2_drivers(src: str, cache_home: str) -> None:
+    """Copy the drivers baked into the image into the user's cache, so dbt v2
+    finds them without the internet. A driver already in the cache is kept."""
+    if not os.path.isdir(src):
+        return
+    for root, _dirs, files in os.walk(src):
+        dest = os.path.join(cache_home, os.path.relpath(root, src))
+        for name in files:
+            target = os.path.join(dest, name)
+            if not os.path.exists(target):
+                os.makedirs(dest, exist_ok=True)
+                shutil.copy2(os.path.join(root, name), target)
 
 
 def dbt_cmd(cmd: List[str], profiles_dir: str, project_dir: str, dbt_bin: str = "dbt") -> List[str]:
@@ -481,6 +507,8 @@ class LocalRunnerIO:
         from journeys.run import StepExec
 
         cmd = dbt_cmd(step.cmd, self.profiles_dir, self.project_dir, getattr(subject, "dbt_bin", "dbt"))
+        if cmd[0] != "dbt":  # dbt v2 (or another tool): give it the drivers the image downloaded
+            seed_dbt2_drivers(DBT2_DRIVERS, user_cache_dir(os.environ))
         # Not every command writes run_results.json (debug, deps); never read a stale one.
         try:
             os.remove(os.path.join(self.project_dir, "target", "run_results.json"))
