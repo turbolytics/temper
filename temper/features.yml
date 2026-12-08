@@ -44,53 +44,8 @@ features:
   - id: cli.version
     description: Prints the name, Temper by Turbolytics, and the version the binary was built as, whether stamped at release or installed with go install.
     requires: [unit, integration]
-  - id: site.findings
-    description: Holds findings.csv, the public record of what Temper helped find, to its rules, and builds the Temper site from it. The findings page features how many of the reported bugs maintainers have fixed.
-    requires: [unit]
-  - id: site.findings_status
-    description: "Checks every finding's GitHub issue, PR or Discussion, records the fields that decide its status in findings/snapshot.json, and reports each field that changed since the last check, with a proposed status where a rule decides it."
-    requires: [unit]
-  - id: site.nav
-    description: "Every page's header names five items, in the order a buyer asks: How it works, Integrations, Reports, Pricing, and a Book a call button to the Contact page. The footer lists the same five, plus Findings."
-    requires: [unit]
-  - id: site.reports
-    description: "Builds the Reports page, titled Live examples: one card for every published compatibility report and every published onboarding-journeys report, each card taken from its page.json and linking to its report page, the onboarding-journeys reports first (dbt onboarding leads), plus links to the compatibility method, the PostgreSQL 17 inventory and Findings. The old Case Studies and Compatibility addresses forward to it."
-    requires: [unit]
-  - id: site.case_studies
-    description: "Lists the case studies, audits written up with the project's approval, at the top of the Findings page. Each card says its type, and each project's findings link its case study. Each case study keeps its own page under case-studies/."
-    requires: [unit]
-  - id: site.contact
-    description: Builds the Contact page, which the header's Book a call button opens, with a call link, an email, what to send us (the product and the three integrations that would hurt most if they broke), and links to the How it works and Pricing pages. Every contact link on the site points to it so no visitor leaves the site to reach us.
-    requires: [unit]
-  - id: site.how_it_works
-    description: "Builds the How it works page: we run the environments and the customer gets the alerts. It defines the customer's project, a target (any technology that runs in Docker) and a scenario, then shows an example (a Postgres vendor watching Spring Boot, Node.js and Rails: 5 scenarios × 2 releases × 3 targets = 30 combinations) as a grid labeled as an example, not real results, draws the onboarding steps as a left-to-right pipeline (kickoff call, access, a baseline matrix within one week, a walkthrough call, then monitoring), stacked top to bottom on a phone, says how differences are judged once and alerts go out only on change, says what the customer gets, and links to Pricing. The old Capabilities address forwards to it."
-    requires: [unit]
-  - id: site.pricing
-    description: "Builds the Pricing page: one plan, integration monitoring at $2,500 a month for the customer's project on 3 targets, current and previous release, 5 scenarios, checked daily in Docker, with what the plan includes (any target that runs in Docker); then cloud platforms set up on request, custom scenarios quoted on a call, and the design-partner offer. It links the definitions on How it works and offers a call."
-    requires: [unit]
-  - id: site.integrations
-    description: "Builds the Integrations page, which leads with the claim that any technology that runs in Docker can be picked: the live integrations (dbt onboarding journeys, each published journeys report's card linked; PostgreSQL compatibility, with the inventory's feature count and test applications), the ecosystems any product's users pair it with, as examples and not a limit (databases, MVC web frameworks, JavaScript web stack, data ecosystem, library ecosystem), each project linked to its own site and to our report where we run it, every compatibility test application listed, and the cloud platforms set up on request with the accounts managed by us."
-    requires: [unit]
-  - id: site.live_examples
-    description: The home page shows every published report's card under Live examples, each linking to its report page, and says these public reports show what a customer's private matrix looks like.
-    requires: [unit]
-  - id: site.home
-    description: "The home page sells integration monitoring for data systems, not testing and not the tool. Its hero says the ecosystem breaks integrations and we tell the customer before their users find out, never uses the word test, and offers Pricing and a call. Below it come how it works in three steps with the How it works page's example grid (labeled as an example, linking to the full example), what the customer's team stops maintaining, cloud platforms on request, why CI doesn't cover it, the live examples, and results led by the featured integration findings from findings.csv (Arroyo's Kafka data loss first) with their live status, then the audit counts and the Feldera audit; the correctness audits stay on Findings. It never shows an install command or a declaration walkthrough."
-    requires: [unit]
-  - id: site.compatibility
-    description: "Builds the Compatibility pages: the method behind Temper's compatibility matrices (at /compatibility/method/), led by what a report gives a technical leader, with the method in one paragraph, and the full PostgreSQL 17 feature inventory generated from compat/postgres with each member linked to its source. The test applications' names, versions and the weights rule come from compat/postgres/corpus/apps.json, which the pipeline writes. They name no system under test."
-    requires: [unit]
-  - id: site.compatibility_published
-    description: "Renders each published compatibility report from the page.json the results pipeline writes (oracle page): as a data page for a founder or a product lead: the scope, the top findings (each card links to its row in the findings table), how the product sits in that surface, what a difference means for an app (each kind with one finding from the results as its example: the statement and both answers), then every finding in one searchable table, each row with its own anchor. The closing note says where the maintainers saw the report when page.json names it; otherwise it says only when the report ran and where to send a correction. The site computes nothing: every count, label, order and filter comes from page.json."
-    requires: [unit]
-  - id: site.journeys_published
-    description: "Renders a published onboarding-journeys report from the page.json the results pipeline writes (oracle page): a matrix of journeys against Postgres-compatible subjects with PostgreSQL as the answer key, each cell showing the outcome and the distribution over repeated runs; a per-journey view of its phases and steps, each step with the command as the tutorial prints it, the source link and the date read; and every finding linked to the vendor issue it maps to; under the matrix, a summary table (source, target, journey, synopsis, issue) whose rows name each stop error dbt printed with its run count, and a line defining crash signals from the markers the runner counts. The site computes nothing: every count, label and outcome comes from page.json."
-    requires: [unit]
-  - id: site.compatibility_offer
-    description: "The Compatibility page is folded into Reports: its old address forwards there, and the inventory and each report lead back to Reports. The method page keeps the button that opens an email asking for the product, the Postgres version it targets and a reply address, and the method and inventory link each other."
-    requires: [unit]
-  - id: site.reading_measure
-    description: "Prose on every page shares one right edge: each paragraph and list placed directly in a page or in a top-level section stops at the same reading width, and the larger lead text stops there too."
+  - id: findings.record
+    description: "Holds findings.csv, the public record of what Temper helped find, and projects.csv, the projects it names, to their rules: a fixed header, valid values in every column, and a projects row for every project with a finding and none without. The website that shows them is built in temper-platform."
     requires: [unit]
   - id: cli.scenarios_run
     description: Runs runner-temper scenarios against a Docker Compose topology, injecting named faults on a seeded schedule, and records one verdict per check as evidence.

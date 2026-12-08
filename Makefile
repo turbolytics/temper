@@ -3,7 +3,11 @@
 TEMPER  := go run ./cmd/temper
 EXAMPLE := examples/inventory
 
-.PHONY: test evidence matrix check-matrix example example-matrix compat-postgres check-compat-postgres isolate-compat-postgres confirm-compat-postgres inherit-compat-postgres pdf-compat-report publish-compat-report correctness-clickhouse check-correctness-clickhouse journeys-dbt publish-journeys-report private-journeys-report check-journeys-dbt site serve-site refresh-projects findings-check og-image
+# The website lives in temper-platform. Publishing writes report snapshots into
+# its site/, and the findings tools run its site builder against this checkout.
+PLATFORM ?= ../temper-platform
+
+.PHONY: test evidence matrix check-matrix example example-matrix compat-postgres check-compat-postgres isolate-compat-postgres confirm-compat-postgres inherit-compat-postgres pdf-compat-report publish-compat-report correctness-clickhouse check-correctness-clickhouse journeys-dbt publish-journeys-report private-journeys-report check-journeys-dbt refresh-projects findings-check
 
 test:
 	go vet ./...
@@ -108,13 +112,15 @@ pdf-compat-report:
 		pdf python -m pdf /results/reports/$(SUBJECT)/private
 
 # Publish one product's report: its review.yml must say status: published.
-# Withheld findings stay out of every file. Commit the snapshot in a PR.
+# Withheld findings stay out of every file. The snapshot goes to
+# PLATFORM/site/reports/; commit it in a temper-platform PR.
 #   make publish-compat-report SUBJECT=pg_duckdb.release RESULTS=../temper-platform/results
 publish-compat-report:
 	@test -n "$(RESULTS)" -a -n "$(SUBJECT)" || { echo "set SUBJECT and RESULTS"; exit 2; }
-	mkdir -p site/reports/postgres-17
+	@test -d $(PLATFORM)/site || { echo "set PLATFORM to a temper-platform checkout"; exit 2; }
+	mkdir -p $(PLATFORM)/site/reports/postgres-17
 	docker compose -f $(COMPAT)/compose.yml run --rm --no-deps -v $(abspath $(RESULTS))/postgres:/results:ro \
-		-v $(CURDIR)/site/reports:/site-reports oracle page $(SUBJECT) /results/reports/$(SUBJECT) /site-reports/postgres-17/$(SUBJECT)
+		-v $(abspath $(PLATFORM))/site/reports:/site-reports oracle page $(SUBJECT) /results/reports/$(SUBJECT) /site-reports/postgres-17/$(SUBJECT)
 
 # Without RESULTS, only the declarations are checked (CI has no results).
 check-compat-postgres:
@@ -164,50 +170,41 @@ journeys-dbt:
 	sh $(JOURNEYS)/recipe/run.sh $(REPORT) $(abspath $(RESULTS))/dbt/$(REPORT)
 
 # Publish one journeys report: oracle page reads the private ledger + review.yml
-# and writes the page under site/journeys/<report>/. Commit the snapshot in a PR.
+# and writes the page under PLATFORM/site/journeys/<report>/. Commit the
+# snapshot in a temper-platform PR.
 #   make publish-journeys-report REPORT=dbt-postgres RESULTS=../temper-platform/results
 publish-journeys-report:
 	@test -n "$(RESULTS)" || { echo "set RESULTS to a checkout of the private results repository"; exit 2; }
-	mkdir -p site/journeys
+	@test -d $(PLATFORM)/site || { echo "set PLATFORM to a temper-platform checkout"; exit 2; }
+	mkdir -p $(PLATFORM)/site/journeys
 	docker compose -f $(JOURNEYS)/compose.yml run --rm --no-deps \
-		-v $(abspath $(RESULTS))/dbt/$(REPORT):/results:ro -v $(CURDIR)/site/journeys:/site-journeys \
+		-v $(abspath $(RESULTS))/dbt/$(REPORT):/results:ro -v $(abspath $(PLATFORM))/site/journeys:/site-journeys \
 		oracle page --report $(REPORT) --root /journeys --results /results --out /site-journeys/$(REPORT)
 
 # Render a journeys report that is sent, not published (e.g. one with hosted
-# results): page.json and the built site stay in OUT, never under site/, and the
-# report becomes one self-contained HTML file, OUT/<report>.html.
+# results): page.json and the built site stay in OUT, never under the platform's
+# site/, and the report becomes one self-contained HTML file, OUT/<report>.html.
+# The page is built with the platform's site builder.
 #   make private-journeys-report REPORT=<id> RESULTS=<dir with ledger/> OUT=<private dir>
 private-journeys-report:
 	@test -n "$(RESULTS)" -a -n "$(OUT)" || { echo "set REPORT, RESULTS (the dir holding ledger/ and review.yml) and OUT (a private dir)"; exit 2; }
 	mkdir -p $(abspath $(OUT))/journeys
 	docker compose -f $(JOURNEYS)/compose.yml run --rm --no-deps -v $(abspath $(RESULTS)):/results:ro \
 		-v $(abspath $(OUT))/journeys:/out oracle page --report $(REPORT) --root /journeys --results /results --out /out/$(REPORT)
-	go run ./site -out $(abspath $(OUT))/site -no-analytics -journeys $(abspath $(OUT))/journeys
+	@test -d $(PLATFORM)/site || { echo "set PLATFORM to a temper-platform checkout"; exit 2; }
+	go -C $(PLATFORM) run ./site -temper $(CURDIR) -out $(abspath $(OUT))/site -no-analytics -journeys $(abspath $(OUT))/journeys
 	docker compose -f $(JOURNEYS)/compose.yml run --rm --no-deps -v $(abspath $(OUT)):/o oracle standalone \
 		--page /o/site/journeys/$(REPORT)/index.html --css /o/site/style.css --out /o/$(REPORT).html
 
 check-journeys-dbt:
 	cd $(JOURNEYS)/recipe/oracle && ./oracle pytest -q
 
-# The website, for a local preview. Analytics is off.
-site:
-	go run ./site -out site/_build -no-analytics
-
-# Build the website, then serve it at http://localhost:8000.
-serve-site: site
-	python3 -m http.server 8000 --directory site/_build
-
 # Update the GitHub stars in findings/projects.csv. Set GITHUB_TOKEN to raise
 # the API's rate limit. Commit the result.
 refresh-projects:
-	go run ./site -refresh-projects
+	go -C $(PLATFORM) run ./site -temper $(CURDIR) -refresh-projects
 
-# Re-render the link-preview image from its source. Needs rsvg-convert
-# (brew install librsvg). Commit both files.
 # Check every finding's GitHub issue, PR or Discussion against
 # findings/snapshot.json. The GraphQL API that serves Discussions needs a token.
 findings-check:
-	GITHUB_TOKEN=$${GITHUB_TOKEN:-$$(gh auth token 2>/dev/null)} go run ./site -check-findings
-
-og-image:
-	rsvg-convert -w 1200 -h 630 site/og.svg -o site/og.png
+	GITHUB_TOKEN=$${GITHUB_TOKEN:-$$(gh auth token 2>/dev/null)} go -C $(PLATFORM) run ./site -temper $(CURDIR) -check-findings
