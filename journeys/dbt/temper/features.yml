@@ -47,6 +47,12 @@ features:
   - id: subject.redshift_dbt2_autofix
     description: The same Redshift Serverless workgroup and database through dbt v2 (dbt 2.0.12) after dbt-autofix 0.22.6 (deprecations, then packages, then dbt deps) rewrites each run's copy of the project. Same credentials and isolation as subject.redshift_dbt1.
     requires: []
+  - id: subject.clickhouse_dbt1
+    description: ClickHouse 26.11 in Docker through dbt v1 (dbt-core 1.12.8 + dbt-clickhouse 1.10.4), the dbt-clickhouse report's answer key. dbt's schema is a ClickHouse database, so each run gets its own database, j_<id> and j_<id>_*, dropped after the run; tables are read over HTTP with clickhouse-connect and their types mapped to the comparison's (Nullable and LowCardinality removed).
+    requires: []
+  - id: subject.clickhouse_dbt2
+    description: The same ClickHouse 26.11 through dbt v2 (dbt 2.0.12, which supports ClickHouse itself), so the only difference from the answer key is the dbt version. Same isolation as subject.clickhouse_dbt1.
+    requires: []
   - id: journeys.upgrade_path
     description: An upgrade journey is an existing dbt v1 project's own steps plus an upgrade phase whose steps run only on the subjects they name (dbt-autofix on the autofix column); on every other subject those steps are skipped, never run. Each run and each reference build starts from a pristine copy of the project, so one run's rewrite never reaches another.
     requires: []

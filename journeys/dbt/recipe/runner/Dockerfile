@@ -12,6 +12,9 @@ RUN pip install --no-cache-dir "dbt-duckdb==1.11.1" "duckdb==2.0.1" \
     && python -c "import duckdb; duckdb.connect().execute('INSTALL motherduck')"
 # dbt-redshift for Redshift subjects run with dbt v1 (the `dbt` on PATH).
 RUN pip install --no-cache-dir "dbt-redshift==1.11.2"
+# dbt-clickhouse for ClickHouse subjects run with dbt v1; it brings clickhouse-connect,
+# which the runner reads ClickHouse tables with. dbt v2 supports ClickHouse itself.
+RUN pip install --no-cache-dir "dbt-clickhouse==1.10.4"
 # dbt v2 in its own environment, so its `dbt` never shadows v1's. A subject
 # runs it by naming dbt_bin: /opt/dbt2/bin/dbt. The package downloads the
 # prebuilt wheel for this platform and checks it against a pinned sha256.
