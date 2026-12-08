@@ -30,7 +30,7 @@ features:
     description: DuckDB 2.0.1 in the runner, through dbt-duckdb 1.11.1; a fresh database file per run.
     requires: []
   - id: journeys.output_equivalence
-    description: Every model, seed and snapshot a completed run built is compared table by table with a reference build under the declared rules (type_alias, numeric_scale, float_precision, row_order). Models that differ between two builds of the answer key are excluded and named, so a cell reads "same output" only for tables that are stable on the answer key. Equality is decided by value: numbers compare numerically across int, bigint, numeric and double. A column whose type differs from the answer key's is flagged and named, never counted as a different output on its own.
+    description: "Every model, seed and snapshot a completed run built is compared table by table with a reference build under the declared rules (type_alias, numeric_scale, float_precision, row_order). Models that differ between two builds of the answer key are excluded and named, so a cell reads \"same output\" only for tables that are stable on the answer key. Equality is decided by value: numbers compare numerically across int, bigint, numeric and double. A column whose type differs from the answer key's is flagged and named, never counted as a different output on its own."
     requires: []
   - id: subject.motherduck
     description: MotherDuck through dbt-duckdb (path md:pg_test1). Credentialed (MOTHERDUCK_TOKEN, never written to a profile, log or ledger); a fresh schema per run, dropped after the run; fewer repeats per cell.
@@ -46,6 +46,15 @@ features:
     requires: []
   - id: subject.redshift_dbt2_autofix
     description: The same Redshift Serverless workgroup and database through dbt v2 (dbt 2.0.12) after dbt-autofix 0.22.6 (deprecations, then packages, then dbt deps) rewrites each run's copy of the project. Same credentials and isolation as subject.redshift_dbt1.
+    requires: []
+  - id: subject.clickhouse_dbt1
+    description: ClickHouse 26.11 in Docker through dbt v1 (dbt-core 1.12.8 + dbt-clickhouse 1.10.4), the dbt-clickhouse report's answer key. dbt's schema is a ClickHouse database, so each run gets its own database, j_<id> and j_<id>_*, dropped after the run; tables are read over HTTP with clickhouse-connect and their types mapped to the comparison's (Nullable and LowCardinality removed).
+    requires: []
+  - id: subject.clickhouse_dbt2
+    description: The same ClickHouse 26.11 through dbt v2 (dbt 2.0.12, which supports ClickHouse itself), so the only difference from the answer key is the dbt version. Same isolation as subject.clickhouse_dbt1.
+    requires: []
+  - id: journeys.golden
+    description: "oracle reference --golden compares the build with a golden, tables a person approved as the correct answers, table by table under the same rules as a reference comparison, and writes golden.json; a table on one side only is unequal and named."
     requires: []
   - id: journeys.upgrade_path
     description: An upgrade journey is an existing dbt v1 project's own steps plus an upgrade phase whose steps run only on the subjects they name (dbt-autofix on the autofix column); on every other subject those steps are skipped, never run. Each run and each reference build starts from a pristine copy of the project, so one run's rewrite never reaches another.

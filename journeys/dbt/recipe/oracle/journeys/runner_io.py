@@ -181,6 +181,53 @@ def _cp(subj):
     }
 
 
+def _ch_cp(subj):
+    """A ClickHouse subject's HTTP connection parameters, with local defaults.
+    The password comes from the environment variable ``secret_env`` names."""
+    c = subj.connect
+    secret_env = c.get("secret_env")
+    return {
+        "host": (os.environ.get(c["host_env"], "") if c.get("host_env") else None)
+        or c.get("host") or c.get("service", subj.id),
+        "port": int(c.get("port", 8123)),
+        "user": c.get("user", "default"),
+        "password": os.environ.get(secret_env, "") if secret_env else c.get("password", ""),
+        "password_env": secret_env,
+    }
+
+
+def _ch_client(cp):
+    import clickhouse_connect
+
+    return clickhouse_connect.get_client(host=cp["host"], port=cp["port"], username=cp["user"],
+                                         password=cp["password"])
+
+
+_CH_TYPES = [
+    ("DateTime64", "timestamp"), ("DateTime", "timestamp"), ("Date32", "date"), ("Date", "date"),
+    ("Decimal", "numeric"), ("Float64", "double precision"), ("Float32", "real"),
+    ("Int128", "numeric"), ("Int256", "numeric"), ("UInt128", "numeric"), ("UInt256", "numeric"),
+    ("Int64", "bigint"), ("UInt64", "bigint"), ("UInt32", "bigint"), ("Int32", "int"),
+    ("Int16", "smallint"), ("UInt16", "int"), ("Int8", "smallint"), ("UInt8", "smallint"),
+    ("FixedString", "text"), ("String", "text"), ("Bool", "boolean"), ("UUID", "uuid"),
+]
+
+
+def ch_type(t) -> str:
+    """A ClickHouse column type, as the comparison names it. Nullable and
+    LowCardinality wrap a type without changing its values, so they're removed."""
+    t = str(t).strip()
+    for wrapper in ("LowCardinality(", "Nullable("):
+        while t.startswith(wrapper) and t.endswith(")"):
+            t = t[len(wrapper):-1].strip()
+    for prefix, name in _CH_TYPES:
+        if t.startswith(prefix):
+            if name == "timestamp" and "'" in t:  # DateTime('UTC'), DateTime64(6, 'UTC'): a time zone
+                return "timestamptz"
+            return name
+    return t.lower()
+
+
 _OID_TYPES = {
     16: "boolean", 20: "bigint", 21: "smallint", 23: "int", 25: "text", 700: "real",
     701: "double precision", 1043: "text", 1082: "date", 1114: "timestamp",
@@ -207,7 +254,7 @@ def built_relations(run_results: dict, manifest: dict = None) -> set:
         uid = r.get("unique_id", "")
         if not uid.startswith(_BUILT_KINDS) or r.get("status") != "success":
             continue
-        parts = [p.strip('"') for p in (r.get("relation_name") or "").split(".")]
+        parts = [p.strip('"`') for p in (r.get("relation_name") or "").split(".")]
         if len(parts) >= 2:
             out.add(".".join(parts[-2:]))
         elif uid in nodes:
@@ -238,6 +285,10 @@ def profile_yaml(name: str, adapter: str, threads: int, **f) -> str:
 
     if adapter == "dbt-duckdb":
         out = {"type": "duckdb", "path": f["path"], "schema": f["schema"], "threads": threads}
+    elif adapter == "dbt-clickhouse":
+        password = "{{ env_var('%s') }}" % f["password_env"] if f.get("password_env") else f["password"]
+        out = {"type": "clickhouse", "host": f["host"], "port": f["port"], "user": f["user"],
+               "password": password, "schema": f["schema"], "secure": False, "threads": threads}
     elif adapter == "dbt-redshift":
         password = "{{ env_var('%s') }}" % f["password_env"] if f.get("password_env") else f["password"]
         out = {"type": "redshift", "host": f["host"], "port": f["port"], "user": f["user"],
@@ -310,6 +361,9 @@ class LocalRunnerIO:
             # the file, and a catalog named like the schema makes "run.table" ambiguous.
             return {"kind": "duck", "path": os.path.join(self.work_dir, run, "dbt.duckdb"), "schema": run,
                     "shared": False}
+        if subj.adapter == "dbt-clickhouse":
+            # dbt-clickhouse's schema is a database: dbt creates j_<id> (and j_<id>_*) itself.
+            return {"kind": "ch", "cp": _ch_cp(subj), "schema": run, "shared": True}
         cp = _cp(subj)
         if cp["shared"]:
             return {"kind": "pg", "cp": cp, "dbname": cp["maintdb"], "schema": run, "shared": True}
@@ -325,7 +379,12 @@ class LocalRunnerIO:
     def _start(self, subj, run) -> None:
         """Create the run's isolated place and point dbt at it."""
         loc = self._loc(subj, run)
-        if loc["kind"] == "pg":
+        if loc["kind"] == "ch":
+            cp = loc["cp"]
+            text = profile_yaml(self._profile_name(), subj.adapter, self.threads, host=cp["host"], port=cp["port"],
+                                user=cp["user"], password=cp["password"], password_env=cp["password_env"],
+                                schema=loc["schema"])
+        elif loc["kind"] == "pg":
             cp = loc["cp"]
             if not loc["shared"]:  # a shared database: dbt creates the run's schema itself
                 with _conn(cp, cp["maintdb"]) as c:
@@ -364,6 +423,8 @@ class LocalRunnerIO:
         """What the subject's server says it is; None if it cannot be asked."""
         try:
             loc = self._loc(subj, self._db)
+            if loc["kind"] == "ch":
+                return "ClickHouse " + str(_ch_client(loc["cp"]).command("SELECT version()"))
             if loc["kind"] == "duck":
                 con = self._duck(loc)
                 try:
@@ -456,6 +517,12 @@ class LocalRunnerIO:
 
     def _table(self, subj, run, rel, cons=None) -> Table:
         loc = self._loc(subj, run)
+        if loc["kind"] == "ch":
+            res = _ch_client(loc["cp"]).query("SELECT * FROM " + ".".join(f"`{p}`" for p in rel.split(".")))
+            columns = list(res.column_names)
+            types = {col: ch_type(t.name) for col, t in zip(columns, res.column_types)}
+            rows = [{col: str(v) for col, v in zip(columns, r)} for r in res.result_rows]
+            return Table(columns=columns, types=types, rows=rows)
         quoted = ".".join(f'"{p}"' for p in rel.split("."))
         if loc["kind"] == "pg":
             cp = loc["cp"]
@@ -549,6 +616,13 @@ class LocalRunnerIO:
 
     def _drop_schemas(self, subj, run: str) -> None:
         loc = self._loc(subj, run)
+        if loc["kind"] == "ch":
+            client = _ch_client(loc["cp"])
+            for (name,) in client.query("SELECT name FROM system.databases WHERE name = {r:String} "
+                                        "OR startsWith(name, {p:String})",
+                                        parameters={"r": run, "p": run + "_"}).result_rows:
+                client.command(f"DROP DATABASE IF EXISTS `{name}`")
+            return
         if not loc["shared"]:
             # A database per run on a hosted service (teardown: drop_database) must not
             # outlive the run. Local services are discarded with their container.

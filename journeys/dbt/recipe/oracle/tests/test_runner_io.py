@@ -407,3 +407,63 @@ def test_failed_nodes_reads_what_failed_inside_a_step():
     assert failed_nodes(v2) == ["hook elementary-on-run-end-0"]
     assert failed_nodes(v1) == ["model public.stg_orders"]
     assert failed_nodes("Done. PASS=5 ERROR=0") == []
+
+
+# -- ClickHouse (dbt-clickhouse) ----------------------------------------------
+import pytest
+
+
+def test_clickhouse_profile_uses_http_and_the_run_database_as_schema():
+    import yaml
+    from journeys.runner_io import profile_yaml
+    out = yaml.safe_load(profile_yaml("jaffle_shop", "dbt-clickhouse", 4, host="clickhouse_local", port=8123,
+                                      user="default", password="", password_env=None, schema="j_1"))
+    assert out["jaffle_shop"]["outputs"]["subject"] == {
+        "type": "clickhouse", "host": "clickhouse_local", "port": 8123, "user": "default", "password": "",
+        "schema": "j_1", "secure": False, "threads": 4}
+
+
+def test_clickhouse_profile_reads_the_password_from_the_environment():
+    import yaml
+    from journeys.runner_io import profile_yaml
+    out = yaml.safe_load(profile_yaml("p", "dbt-clickhouse", 1, host="h", port=8123, user="u", password="x",
+                                      password_env="CLICKHOUSE_PASSWORD", schema="j_1"))
+    assert out["p"]["outputs"]["subject"]["password"] == "{{ env_var('CLICKHOUSE_PASSWORD') }}"
+
+
+@pytest.mark.parametrize("ch,want", [
+    ("Int32", "int"), ("Int64", "bigint"), ("Int16", "smallint"), ("UInt8", "smallint"), ("UInt64", "bigint"),
+    ("Float32", "real"), ("Float64", "double precision"), ("Decimal(18, 2)", "numeric"), ("String", "text"),
+    ("FixedString(3)", "text"), ("Date", "date"), ("Date32", "date"), ("DateTime", "timestamp"),
+    ("DateTime64(6)", "timestamp"), ("DateTime64(6, 'UTC')", "timestamptz"), ("DateTime('UTC')", "timestamptz"),
+    ("Bool", "boolean"), ("Nullable(Int32)", "int"), ("LowCardinality(String)", "text"),
+    ("LowCardinality(Nullable(String))", "text"), ("UUID", "uuid")])
+def test_clickhouse_types_as_the_comparison_names_them(ch, want):
+    from journeys.runner_io import ch_type
+    assert ch_type(ch) == want
+
+
+def test_built_relations_reads_clickhouse_backticks():
+    from journeys.runner_io import built_relations
+    rr = {"results": [{"unique_id": "model.j.customers", "status": "success",
+                       "relation_name": "`j_1`.`customers`"}]}
+    assert built_relations(rr) == {"j_1.customers"}
+
+
+def test_a_clickhouse_run_gets_its_own_database_named_like_the_run():
+    from journeys.runner_io import LocalRunnerIO
+    from journeys.subjects import Subject
+    s = Subject(id="ch", adapter="dbt-clickhouse", label="ch", connect={"via": "compose", "service": "clickhouse_local"})
+    io = LocalRunnerIO(s, s, project_dir="/p", profiles_dir="/r", log_dir="/l")
+    loc = io._loc(s, "j_1")
+    assert (loc["kind"], loc["schema"], loc["shared"], loc["cp"]["host"], loc["cp"]["port"]) == \
+        ("ch", "j_1", True, "clickhouse_local", 8123)
+
+
+def test_a_clickhouse_password_comes_from_its_secret_env(monkeypatch):
+    from journeys.runner_io import _ch_cp
+    from journeys.subjects import Subject
+    monkeypatch.setenv("CH_PW", "s3cret")
+    s = Subject(id="ch", adapter="dbt-clickhouse", label="ch",
+                connect={"via": "compose", "service": "clickhouse_local", "secret_env": "CH_PW"})
+    assert (_ch_cp(s)["password"], _ch_cp(s)["password_env"]) == ("s3cret", "CH_PW")

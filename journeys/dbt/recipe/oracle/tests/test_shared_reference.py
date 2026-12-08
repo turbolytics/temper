@@ -115,3 +115,43 @@ def test_oracle_cell_without_a_reference_records_why(tmp_path):
     assert io.built is False
     assert io.loaded == {}
     assert read_ledger(os.path.join(out, "ledger.jsonl")).reference_ending.startswith("reference build failed")
+
+
+# -- goldens: a build compared with tables a person approved ------------------
+def write_golden(tmp_path, tables):
+    p = tmp_path / "golden.json.gz"
+    with gzip.open(p, "wt") as fh:
+        json.dump({"ending": "completed", "tables": tables}, fh)
+    return str(p)
+
+
+def run_reference_with_golden(tmp_path, golden_tables):
+    out = tmp_path / "ref"
+    assert cli_reference.main(["--spec", write_spec(tmp_path), "--out", str(out),
+                               "--golden", write_golden(tmp_path, golden_tables)], io=RefIO()) == 0
+    with open(out / "golden.json") as fh:
+        return json.load(fh)["outputs"]
+
+
+def test_reference_compares_its_build_with_a_golden(tmp_path):
+    assert run_reference_with_golden(tmp_path, {"public.customers": CUSTOMERS})["public.customers"]["equal"] is True
+    changed = dict(CUSTOMERS, rows=[{"id": "1", "name": "a"}, {"id": "2", "name": "z"}])
+    out = run_reference_with_golden(tmp_path, {"public.customers": changed})["public.customers"]
+    assert out["equal"] is False and out["difference"]
+
+
+def test_a_table_on_one_side_only_is_reported(tmp_path):
+    out = run_reference_with_golden(tmp_path, {"public.orders": CUSTOMERS})
+    assert out["public.customers"]["difference"] == "not in the golden"
+    assert out["public.orders"]["difference"] == "not built on this database"
+
+
+def test_without_a_golden_no_golden_json_is_written(tmp_path):
+    cli_reference.main(["--spec", write_spec(tmp_path), "--out", str(tmp_path / "ref")], io=RefIO())
+    assert not (tmp_path / "ref" / "golden.json").exists()
+
+
+def test_compare_snapshots_is_plain_data():
+    from journeys.compare import compare_snapshots
+    out = compare_snapshots({"public.customers": CUSTOMERS}, {"public.customers": CUSTOMERS})
+    assert out == {"public.customers": {"equal": True, "difference": None, "rule": None, "types": []}}

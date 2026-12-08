@@ -17,3 +17,10 @@ def test_report_lists_subjects_and_answer_key():
 def test_report_orders_journeys_as_onboarding():
     r = load_report(os.path.join(REPORTS, "dbt-postgres.yml"))
     assert r.journeys == ["first-project", "project-build", "observability", "incremental", "snapshots"]
+
+
+def test_dbt_clickhouse_report_names_its_answer_key():
+    r = load_report(os.path.join(REPORTS, "dbt-clickhouse.yml"))
+    assert r.answer_key == "clickhouse.local"
+    assert r.subjects == ["clickhouse.local", "clickhouse.dbt2"]
+    assert r.journeys == ["first-project", "project-build", "observability", "incremental", "snapshots"]
