@@ -30,7 +30,7 @@ features:
     description: DuckDB 2.0.1 in the runner, through dbt-duckdb 1.11.1; a fresh database file per run.
     requires: []
   - id: journeys.output_equivalence
-    description: Every model, seed and snapshot a completed run built is compared table by table with a reference build under the declared rules (type_alias, numeric_scale, float_precision, row_order). Models that differ between two builds of the answer key are excluded and named, so a cell reads "same output" only for tables that are stable on the answer key. Equality is decided by value: numbers compare numerically across int, bigint, numeric and double. A column whose type differs from the answer key's is flagged and named, never counted as a different output on its own.
+    description: "Every model, seed and snapshot a completed run built is compared table by table with a reference build under the declared rules (type_alias, numeric_scale, float_precision, row_order). Models that differ between two builds of the answer key are excluded and named, so a cell reads \"same output\" only for tables that are stable on the answer key. Equality is decided by value: numbers compare numerically across int, bigint, numeric and double. A column whose type differs from the answer key's is flagged and named, never counted as a different output on its own."
     requires: []
   - id: subject.motherduck
     description: MotherDuck through dbt-duckdb (path md:pg_test1). Credentialed (MOTHERDUCK_TOKEN, never written to a profile, log or ledger); a fresh schema per run, dropped after the run; fewer repeats per cell.
