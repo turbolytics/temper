@@ -23,8 +23,9 @@ RUN python -m venv /opt/dbt2 && /opt/dbt2/bin/pip install --no-cache-dir "dbt==2
 # dbt v2 downloads each database's driver (ADBC) on first use, and a run's
 # network has no route to the internet. So download them now, for this dbt v2:
 # `dbt debug` against a ClickHouse profile fetches the ClickHouse driver even
-# with no server to reach. The oracle copies /opt/dbt2-drivers into the run's
-# cache before it runs dbt v2 (runner_io.seed_dbt2_drivers).
+# with no server to reach. The oracle runs dbt v2 with XDG_CACHE_HOME set to this
+# read-only folder (runner_io.dbt2_env): given a writable cache, dbt v2 tries to
+# refresh the driver online, which fails with no internet.
 RUN mkdir -p /tmp/drv && cd /tmp/drv \
     && printf 'name: drv\nversion: "1.0"\nprofile: drv\n' > dbt_project.yml \
     && printf 'drv:\n  target: d\n  outputs:\n    d:\n      type: clickhouse\n      host: 127.0.0.1\n      port: 8123\n      user: default\n      password: ""\n      schema: default\n' > profiles.yml \

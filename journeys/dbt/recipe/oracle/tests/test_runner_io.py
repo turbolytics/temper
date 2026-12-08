@@ -469,37 +469,19 @@ def test_a_clickhouse_password_comes_from_its_secret_env(monkeypatch):
     assert (_ch_cp(s)["password"], _ch_cp(s)["password_env"]) == ("s3cret", "CH_PW")
 
 
-def test_dbt2_drivers_are_seeded_into_the_user_cache(tmp_path):
-    from journeys.runner_io import seed_dbt2_drivers
 
-    src = tmp_path / "drivers" / "com.getdbt" / "adbc" / "arch"
-    src.mkdir(parents=True)
-    (src / "libadbc_driver_clickhouse-0.1.1.so").write_bytes(b"driver")
-    cache = tmp_path / "home" / ".cache"
-    seed_dbt2_drivers(str(tmp_path / "drivers"), str(cache))
-    assert (cache / "com.getdbt" / "adbc" / "arch" / "libadbc_driver_clickhouse-0.1.1.so").read_bytes() == b"driver"
+def test_dbt2_runs_with_the_drivers_the_image_downloaded(tmp_path):
+    from journeys.runner_io import dbt2_env
 
-
-def test_seeding_keeps_a_driver_already_in_the_cache(tmp_path):
-    from journeys.runner_io import seed_dbt2_drivers
-
-    (tmp_path / "drivers" / "a").mkdir(parents=True)
-    (tmp_path / "drivers" / "a" / "d.so").write_bytes(b"image")
-    (tmp_path / "cache" / "a").mkdir(parents=True)
-    (tmp_path / "cache" / "a" / "d.so").write_bytes(b"cached")
-    seed_dbt2_drivers(str(tmp_path / "drivers"), str(tmp_path / "cache"))
-    assert (tmp_path / "cache" / "a" / "d.so").read_bytes() == b"cached"
+    (tmp_path / "drivers").mkdir()
+    env = dbt2_env({"HOME": "/tmp/home", "PATH": "/bin"}, str(tmp_path / "drivers"))
+    # Read-only in the image: dbt v2 uses a cached driver it can't replace, and
+    # tries to refresh one it can, which fails on a network with no internet.
+    assert env == {"HOME": "/tmp/home", "PATH": "/bin", "XDG_CACHE_HOME": str(tmp_path / "drivers")}
 
 
-def test_seeding_without_baked_drivers_does_nothing(tmp_path):
-    from journeys.runner_io import seed_dbt2_drivers
+def test_without_downloaded_drivers_dbt2_keeps_its_environment(tmp_path):
+    from journeys.runner_io import dbt2_env
 
-    seed_dbt2_drivers(str(tmp_path / "missing"), str(tmp_path / "cache"))
-    assert not (tmp_path / "cache").exists()
-
-
-def test_the_user_cache_follows_xdg_then_home():
-    from journeys.runner_io import user_cache_dir
-
-    assert user_cache_dir({"XDG_CACHE_HOME": "/x", "HOME": "/h"}) == "/x"
-    assert user_cache_dir({"HOME": "/h"}) == "/h/.cache"
+    env = {"HOME": "/tmp/home"}
+    assert dbt2_env(env, str(tmp_path / "missing")) == env
