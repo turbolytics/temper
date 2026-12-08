@@ -10,6 +10,10 @@ Every cell of that scenario and target compares with the saved tables
 (`oracle cell --reference-snapshot`), so the reference is built once, not
 once per attempt and variant. A reference that stops is saved with its
 ending, so the cells can say why there is nothing to compare with.
+
+With --golden <file>, a saved set of tables a person approved as the correct
+answers (the same shape as reference.json.gz), the build is also compared with
+it, table by table, and <out>/golden.json holds {"outputs": {table: result}}.
 """
 import argparse
 import gzip
@@ -24,6 +28,7 @@ def main(argv, io=None) -> int:
     ap = argparse.ArgumentParser(prog="oracle reference")
     ap.add_argument("--spec", required=True)
     ap.add_argument("--out", required=True)
+    ap.add_argument("--golden", help="approved tables to compare the build with (a .json.gz)")
     args = ap.parse_args(argv)
     with open(args.spec) as fh:
         spec = json.load(fh)
@@ -46,6 +51,13 @@ def main(argv, io=None) -> int:
             ending = f"{ending}; its tables could not be read: {(str(e).splitlines() or [type(e).__name__])[0][:200]}"
         with gzip.open(os.path.join(args.out, "reference.json.gz"), "wt") as fh:
             json.dump({"ending": ending, "tables": tables}, fh)
+        if args.golden:
+            from journeys.compare import compare_snapshots
+
+            with gzip.open(args.golden, "rt") as fh:
+                golden = json.load(fh)
+            with open(os.path.join(args.out, "golden.json"), "w") as fh:
+                json.dump({"outputs": compare_snapshots(tables, golden["tables"])}, fh, indent=2, sort_keys=True)
     finally:
         if hasattr(io, "teardown"):
             io.teardown()

@@ -104,3 +104,19 @@ def compare_tables(product: Table, reference: Table, rules: List[str]) -> Compar
         if name in rules and not _equal(product, reference, [x for x in rules if x != name])
     ]
     return Comparison(equal=True, rule_applied="+".join(needed) or None, types=flags)
+
+
+def compare_snapshots(built: Dict[str, dict], golden: Dict[str, dict]) -> Dict[str, dict]:
+    """Compare every table a build made with a golden: tables a person approved
+    as the correct answers. Both are {canonical name: Table as a dict}, the shape
+    `oracle reference` saves. A table on one side only is unequal and named."""
+    out = {}
+    for key in sorted(set(built) | set(golden)):
+        if key not in built:
+            out[key] = {"equal": False, "difference": "not built on this database", "rule": None, "types": []}
+        elif key not in golden:
+            out[key] = {"equal": False, "difference": "not in the golden", "rule": None, "types": []}
+        else:
+            c = compare_tables(Table(**built[key]), Table(**golden[key]), normalize.RULE_NAMES)
+            out[key] = {"equal": c.equal, "difference": c.difference, "rule": c.rule_applied, "types": c.types}
+    return out

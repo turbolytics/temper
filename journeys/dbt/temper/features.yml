@@ -53,6 +53,9 @@ features:
   - id: subject.clickhouse_dbt2
     description: The same ClickHouse 26.11 through dbt v2 (dbt 2.0.12, which supports ClickHouse itself), so the only difference from the answer key is the dbt version. Same isolation as subject.clickhouse_dbt1.
     requires: []
+  - id: journeys.golden
+    description: "oracle reference --golden compares the build with a golden, tables a person approved as the correct answers, table by table under the same rules as a reference comparison, and writes golden.json; a table on one side only is unequal and named."
+    requires: []
   - id: journeys.upgrade_path
     description: An upgrade journey is an existing dbt v1 project's own steps plus an upgrade phase whose steps run only on the subjects they name (dbt-autofix on the autofix column); on every other subject those steps are skipped, never run. Each run and each reference build starts from a pristine copy of the project, so one run's rewrite never reaches another.
     requires: []
