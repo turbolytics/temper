@@ -48,6 +48,17 @@ def test_dbt_v2_gets_its_own_binary():
     assert cli_cell.subject_from(b, "redshift").dbt_bin == "/opt/dbt2/bin/dbt"
 
 
+def test_a_hosted_warehouse_gets_its_host_and_secret_names_from_the_binding():
+    cloud = {"adapter": "dbt-clickhouse", "connect": {"via": "hosted", "port": 8443, "secure": True},
+             "fresh": {"new_database": True}}
+    w = {**binding("warehouse", "clickhouse-cloud", connect=cloud, kind="hosted"),
+         "secret_env": ["CH_CLOUD_PASSWORD"], "host_env": "CH_CLOUD_HOST"}
+    s = cli_cell.subject_from([binding("dbt", "dbt", "1.12.8", DBT, "runner-tool"), w], "clickhouse-cloud")
+    assert (s.connect["host_env"], s.connect["secret_env"], s.connect["secure"]) == \
+        ("CH_CLOUD_HOST", "CH_CLOUD_PASSWORD", True)
+    assert "host_env" not in cli_cell.subject_from(SPEC["bindings"], "postgres").connect
+
+
 def test_a_dbt_version_with_no_binary_is_an_error():
     b = [binding("dbt", "dbt", "3.0.0", DBT, "runner-tool"), binding("warehouse", "pg", connect=PG)]
     with pytest.raises(ValueError, match="3"):

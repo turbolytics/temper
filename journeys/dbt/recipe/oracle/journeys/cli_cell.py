@@ -36,7 +36,14 @@ def subject_from(bindings, subject_id: str) -> Subject:
     if major not in bins:
         raise ValueError(f"dbt {dbt['version']} has no binary in the runner (known majors: {', '.join(sorted(bins))})")
     c = warehouse["connect"]
-    return Subject(id=subject_id, adapter=c["adapter"], label=warehouse["component"], connect=dict(c.get("connect", {})),
+    connect = dict(c.get("connect", {}))
+    # A hosted warehouse's host and password are named beside its definition; the
+    # runner reads both from the environment by these names, never from the spec.
+    if warehouse.get("host_env"):
+        connect.setdefault("host_env", warehouse["host_env"])
+    if warehouse.get("secret_env"):
+        connect.setdefault("secret_env", warehouse["secret_env"][0])
+    return Subject(id=subject_id, adapter=c["adapter"], label=warehouse["component"], connect=connect,
                    fresh=dict(c.get("fresh", {})), teardown=c.get("teardown"), dbt_bin=bins[major])
 
 
