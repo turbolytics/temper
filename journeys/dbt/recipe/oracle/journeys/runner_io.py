@@ -209,6 +209,7 @@ def _ch_cp(subj):
         "user": c.get("user", "default"),
         "password": os.environ.get(secret_env, "") if secret_env else c.get("password", ""),
         "password_env": secret_env,
+        "secure": bool(c.get("secure")),  # TLS: a hosted service such as ClickHouse Cloud (HTTPS on 8443)
     }
 
 
@@ -216,7 +217,7 @@ def _ch_client(cp):
     import clickhouse_connect
 
     return clickhouse_connect.get_client(host=cp["host"], port=cp["port"], username=cp["user"],
-                                         password=cp["password"])
+                                         password=cp["password"], secure=bool(cp.get("secure")))
 
 
 _CH_TYPES = [
@@ -304,7 +305,7 @@ def profile_yaml(name: str, adapter: str, threads: int, **f) -> str:
     elif adapter == "dbt-clickhouse":
         password = "{{ env_var('%s') }}" % f["password_env"] if f.get("password_env") else f["password"]
         out = {"type": "clickhouse", "host": f["host"], "port": f["port"], "user": f["user"],
-               "password": password, "schema": f["schema"], "secure": False, "threads": threads}
+               "password": password, "schema": f["schema"], "secure": bool(f.get("secure")), "threads": threads}
     elif adapter == "dbt-redshift":
         password = "{{ env_var('%s') }}" % f["password_env"] if f.get("password_env") else f["password"]
         out = {"type": "redshift", "host": f["host"], "port": f["port"], "user": f["user"],
@@ -399,7 +400,7 @@ class LocalRunnerIO:
             cp = loc["cp"]
             text = profile_yaml(self._profile_name(), subj.adapter, self.threads, host=cp["host"], port=cp["port"],
                                 user=cp["user"], password=cp["password"], password_env=cp["password_env"],
-                                schema=loc["schema"])
+                                schema=loc["schema"], secure=cp["secure"])
         elif loc["kind"] == "pg":
             cp = loc["cp"]
             if not loc["shared"]:  # a shared database: dbt creates the run's schema itself
