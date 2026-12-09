@@ -470,6 +470,55 @@ def test_a_clickhouse_password_comes_from_its_secret_env(monkeypatch):
 
 
 
+def test_a_hosted_clickhouse_connects_over_tls():
+    # ClickHouse Cloud serves HTTPS on 8443; the host comes from the environment.
+    import yaml
+    from journeys.runner_io import profile_yaml
+    out = yaml.safe_load(profile_yaml("p", "dbt-clickhouse", 1, host="h", port=8443, user="default", password="",
+                                      password_env="CH_PW", schema="j_1", secure=True))
+    assert (out["p"]["outputs"]["subject"]["port"], out["p"]["outputs"]["subject"]["secure"]) == (8443, True)
+
+
+def test_a_hosted_clickhouse_subject_reads_secure_and_its_host_from_the_environment(monkeypatch):
+    from journeys.runner_io import _ch_cp
+    from journeys.subjects import Subject
+    monkeypatch.setenv("CH_HOST", "abc.example.cloud")
+    s = Subject(id="cloud", adapter="dbt-clickhouse", label="cloud",
+                connect={"via": "hosted", "host_env": "CH_HOST", "port": 8443, "secure": True, "secret_env": "CH_PW"})
+    cp = _ch_cp(s)
+    assert (cp["host"], cp["port"], cp["secure"]) == ("abc.example.cloud", 8443, True)
+    local = Subject(id="ch", adapter="dbt-clickhouse", label="ch", connect={"via": "compose", "service": "clickhouse_local"})
+    assert _ch_cp(local)["secure"] is False
+
+
+def test_the_clickhouse_client_uses_tls_when_the_subject_does(monkeypatch):
+    import sys
+    import types
+    from journeys.runner_io import _ch_client
+    seen = {}
+    monkeypatch.setitem(sys.modules, "clickhouse_connect",
+                        types.SimpleNamespace(get_client=lambda **kw: seen.update(kw) or "client"))
+    _ch_client({"host": "h", "port": 8443, "user": "default", "password": "p", "secure": True})
+    assert (seen["port"], seen["secure"]) == (8443, True)
+
+
+def test_a_hosted_clickhouse_run_writes_a_tls_profile(tmp_path, monkeypatch):
+    import yaml
+    from journeys.runner_io import LocalRunnerIO
+    from journeys.subjects import Subject
+    monkeypatch.setenv("CH_HOST", "abc.example.cloud")
+    (tmp_path / "p").mkdir()
+    (tmp_path / "p" / "dbt_project.yml").write_text("profile: jaffle_shop\n")
+    s = Subject(id="cloud", adapter="dbt-clickhouse", label="cloud",
+                connect={"via": "hosted", "host_env": "CH_HOST", "port": 8443, "secure": True, "secret_env": "CH_PW"})
+    io = LocalRunnerIO(s, s, project_dir=str(tmp_path / "p"), profiles_dir=str(tmp_path / "r"), log_dir=str(tmp_path / "l"))
+    (tmp_path / "r").mkdir()
+    io._start(s, "j_1")
+    out = yaml.safe_load((tmp_path / "r" / "profiles.yml").read_text())["jaffle_shop"]["outputs"]["subject"]
+    assert (out["host"], out["port"], out["secure"], out["password"]) == \
+        ("abc.example.cloud", 8443, True, "{{ env_var('CH_PW') }}")
+
+
 def test_dbt2_runs_with_the_drivers_the_image_downloaded(tmp_path):
     from journeys.runner_io import dbt2_env
 
