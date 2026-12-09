@@ -53,6 +53,9 @@ features:
   - id: subject.clickhouse_dbt2
     description: The same ClickHouse 26.11 through dbt v2 (dbt 2.0.12, which supports ClickHouse itself), so the only difference from the answer key is the dbt version. Same isolation as subject.clickhouse_dbt1.
     requires: []
+  - id: runner.dbt2_drivers_offline
+    description: The runner image downloads dbt v2's database drivers (ADBC) when it is built, for the dbt v2 it pins, and the oracle runs dbt v2 with that read-only folder as its cache (a writable cache makes dbt v2 try to refresh the driver online). dbt v2 then runs on a network with no route to the internet, and its driver version is fixed by the image, not by a download at run time.
+    requires: []
   - id: journeys.golden
     description: "oracle reference --golden compares the build with a golden, tables a person approved as the correct answers, table by table under the same rules as a reference comparison, and writes golden.json; a table on one side only is unequal and named."
     requires: []

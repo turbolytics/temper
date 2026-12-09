@@ -122,10 +122,10 @@ def stop_errors(log_text: str) -> List[str]:
     return out
 
 
-def run_with_timeout(cmd: List[str], timeout: float, cwd: str = None):
+def run_with_timeout(cmd: List[str], timeout: float, cwd: str = None, env=None):
     """(exit code, output, timed out). A step that hangs is killed, never waited on
     forever, and its partial output is kept as evidence."""
-    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, cwd=cwd)
+    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, cwd=cwd, env=env)
     try:
         out, _ = proc.communicate(timeout=timeout)
         return proc.returncode, out or "", False
@@ -133,6 +133,22 @@ def run_with_timeout(cmd: List[str], timeout: float, cwd: str = None):
         proc.kill()
         out, _ = proc.communicate()
         return -9, out or "", True
+
+
+# dbt v2 downloads its database drivers (ADBC) on first use, into its cache. A
+# run's network has no route to the internet, so the image downloads them at
+# build time, for the dbt v2 it pins (see the runner Dockerfile). dbt v2 must
+# see them read-only: it uses a cached driver it can't replace, but tries to
+# refresh one it can, and that fails with no internet.
+DBT2_DRIVERS = "/opt/dbt2-drivers"
+
+
+def dbt2_env(env, drivers: str = DBT2_DRIVERS):
+    """dbt v2's environment: its cache is the image's read-only drivers, when the
+    image has them."""
+    if not os.path.isdir(drivers):
+        return dict(env)
+    return {**env, "XDG_CACHE_HOME": drivers}
 
 
 def dbt_cmd(cmd: List[str], profiles_dir: str, project_dir: str, dbt_bin: str = "dbt") -> List[str]:
@@ -481,12 +497,14 @@ class LocalRunnerIO:
         from journeys.run import StepExec
 
         cmd = dbt_cmd(step.cmd, self.profiles_dir, self.project_dir, getattr(subject, "dbt_bin", "dbt"))
+        dbt2 = step.cmd[:1] == ["dbt"] and cmd[0] != "dbt"  # the subject runs dbt v2
         # Not every command writes run_results.json (debug, deps); never read a stale one.
         try:
             os.remove(os.path.join(self.project_dir, "target", "run_results.json"))
         except OSError:
             pass
-        code, out, timed_out = run_with_timeout(cmd, self.step_timeout, cwd=self.project_dir)
+        code, out, timed_out = run_with_timeout(cmd, self.step_timeout, cwd=self.project_dir,
+                                                env=dbt2_env(os.environ) if dbt2 else None)
         if self._db != self._ref_db:
             self._record_built(self._built, self._loc(subject, self._db)["schema"])
         from journeys.run import redact_text

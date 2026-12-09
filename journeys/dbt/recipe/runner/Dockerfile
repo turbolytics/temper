@@ -20,6 +20,18 @@ RUN pip install --no-cache-dir "dbt-clickhouse==1.10.4"
 # prebuilt wheel for this platform and checks it against a pinned sha256.
 RUN python -m venv /opt/dbt2 && /opt/dbt2/bin/pip install --no-cache-dir "dbt==2.0.12" \
     && /opt/dbt2/bin/dbt --version
+# dbt v2 downloads each database's driver (ADBC) on first use, and a run's
+# network has no route to the internet. So download them now, for this dbt v2:
+# `dbt debug` against a ClickHouse profile fetches the ClickHouse driver even
+# with no server to reach. The oracle runs dbt v2 with XDG_CACHE_HOME set to this
+# read-only folder (runner_io.dbt2_env): given a writable cache, dbt v2 tries to
+# refresh the driver online, which fails with no internet.
+RUN mkdir -p /tmp/drv && cd /tmp/drv \
+    && printf 'name: drv\nversion: "1.0"\nprofile: drv\n' > dbt_project.yml \
+    && printf 'drv:\n  target: d\n  outputs:\n    d:\n      type: clickhouse\n      host: 127.0.0.1\n      port: 8123\n      user: default\n      password: ""\n      schema: default\n' > profiles.yml \
+    && (XDG_CACHE_HOME=/opt/dbt2-drivers /opt/dbt2/bin/dbt debug --profiles-dir . >/dev/null 2>&1 || true) \
+    && find /opt/dbt2-drivers -name 'libadbc_driver_clickhouse-*.so' | grep -q . \
+    && cd / && rm -rf /tmp/drv
 # dbt-autofix, dbt Labs' upgrade helper, in its own environment, for the
 # upgrade journeys' autofix steps (dbt-autofix deprecations / packages).
 RUN python -m venv /opt/autofix && /opt/autofix/bin/pip install --no-cache-dir "dbt-autofix==0.22.6" \
