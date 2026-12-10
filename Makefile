@@ -3,11 +3,11 @@
 TEMPER  := go run ./cmd/temper
 EXAMPLE := examples/inventory
 
-# The website lives in temper-platform. Publishing writes report snapshots into
-# its site/, and the findings tools run its site builder against this checkout.
+# The website and findings/ (the record of what Temper helped find) live in
+# temper-platform. Publishing writes report snapshots into its site/.
 PLATFORM ?= ../temper-platform
 
-.PHONY: test evidence matrix check-matrix example example-matrix compat-postgres check-compat-postgres isolate-compat-postgres confirm-compat-postgres inherit-compat-postgres pdf-compat-report publish-compat-report correctness-clickhouse check-correctness-clickhouse journeys-dbt publish-journeys-report private-journeys-report check-journeys-dbt refresh-projects findings-check
+.PHONY: test evidence matrix check-matrix example example-matrix compat-postgres check-compat-postgres isolate-compat-postgres confirm-compat-postgres inherit-compat-postgres pdf-compat-report publish-compat-report correctness-clickhouse check-correctness-clickhouse journeys-dbt publish-journeys-report private-journeys-report check-journeys-dbt
 
 test:
 	go vet ./...
@@ -198,13 +198,3 @@ private-journeys-report:
 
 check-journeys-dbt:
 	cd $(JOURNEYS)/recipe/oracle && ./oracle pytest -q
-
-# Update the GitHub stars in findings/projects.csv. Set GITHUB_TOKEN to raise
-# the API's rate limit. Commit the result.
-refresh-projects:
-	go -C $(PLATFORM) run ./site -temper $(CURDIR) -refresh-projects
-
-# Check every finding's GitHub issue, PR or Discussion against
-# findings/snapshot.json. The GraphQL API that serves Discussions needs a token.
-findings-check:
-	GITHUB_TOKEN=$${GITHUB_TOKEN:-$$(gh auth token 2>/dev/null)} go -C $(PLATFORM) run ./site -temper $(CURDIR) -check-findings

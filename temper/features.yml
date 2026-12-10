@@ -44,9 +44,6 @@ features:
   - id: cli.version
     description: Prints the name, Temper by Turbolytics, and the version the binary was built as, whether stamped at release or installed with go install.
     requires: [unit, integration]
-  - id: findings.record
-    description: "Holds findings.csv, the public record of what Temper helped find, and projects.csv, the projects it names, to their rules: a fixed header, valid values in every column, and a projects row for every project with a finding and none without. The website that shows them is built in temper-platform."
-    requires: [unit]
   - id: cli.scenarios_run
     description: Runs runner-temper scenarios against a Docker Compose topology, injecting named faults on a seeded schedule, and records one verdict per check as evidence.
     requires: [unit, integration]
