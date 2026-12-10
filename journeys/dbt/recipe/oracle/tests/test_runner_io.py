@@ -529,6 +529,34 @@ def test_dbt2_runs_with_the_drivers_the_image_downloaded(tmp_path):
     assert env == {"HOME": "/tmp/home", "PATH": "/bin", "XDG_CACHE_HOME": str(tmp_path / "drivers")}
 
 
+def test_each_dbt_v2_binary_has_its_own_drivers():
+    # A dbt v2 build downloads the drivers it was released with: 2.0.x gets
+    # adbc_clickhouse 0.1.1, the 2.1 beta 0.1.2. The image keeps them apart.
+    from journeys.runner_io import drivers_for
+
+    assert drivers_for("/opt/dbt2/bin/dbt") == "/opt/dbt2-drivers"
+    assert drivers_for("/opt/dbt21/bin/dbt") == "/opt/dbt21-drivers"
+
+
+def test_a_step_runs_with_its_binarys_drivers(tmp_path, monkeypatch):
+    from journeys import runner_io
+    from journeys.runner_io import LocalRunnerIO
+    from journeys.subjects import Subject
+    from journeys.load import _step
+
+    seen = {}
+    monkeypatch.setattr(runner_io, "run_with_timeout",
+                        lambda cmd, timeout, cwd=None, env=None: seen.update(cmd=cmd, env=env) or (0, "", False))
+    monkeypatch.setattr(runner_io, "dbt2_env", lambda env, drivers: {"XDG_CACHE_HOME": drivers})
+    s = Subject(id="ch", adapter="dbt-clickhouse", label="ch", dbt_bin="/opt/dbt21/bin/dbt",
+                connect={"via": "compose", "service": "clickhouse_local"})
+    io = LocalRunnerIO(s, s, project_dir=str(tmp_path), profiles_dir=str(tmp_path), log_dir=str(tmp_path))
+    io._db = io._ref_db = "j_1"
+    io.exec_step(s, _step("connect", {"cmd": ["dbt", "debug"], "quote": "$ dbt debug",
+                                      "source": "https://example/#s", "read": "2026-12-09"}), 0)
+    assert (seen["cmd"][0], seen["env"]) == ("/opt/dbt21/bin/dbt", {"XDG_CACHE_HOME": "/opt/dbt21-drivers"})
+
+
 def test_without_downloaded_drivers_dbt2_keeps_its_environment(tmp_path):
     from journeys.runner_io import dbt2_env
 
