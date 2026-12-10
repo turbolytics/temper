@@ -3,6 +3,7 @@ apache/iceberg-python,1174,Python,2026-12-03,no
 ArroyoSystems/arroyo,5092,Rust,2026-12-03,no
 ClickHouse/ClickHouse,51323,C++,2026-12-03,no
 ClickHouse/pg_clickhouse,302,C,2026-12-03,no
+dbt-labs/dbt,14273,Rust,2026-12-10,no
 dolthub/doltgresql,2232,Go,2026-12-03,no
 duckdb/duckdb,43666,C++,2026-12-03,no
 duckdb/pg_duckdb,3325,C++,2026-12-03,no
