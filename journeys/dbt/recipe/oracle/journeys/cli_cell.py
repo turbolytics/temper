@@ -31,10 +31,13 @@ def subject_from(bindings, subject_id: str) -> Subject:
     the dbt binary for the bound dbt version's major release."""
     dbt = next(b for b in bindings if b["role"] == "dbt")
     warehouse = next(b for b in bindings if b["role"] != "dbt")
-    major = (dbt["version"] or "1").split(".", 1)[0]
+    version = dbt["version"] or "1"
     bins = dbt["connect"].get("bin", {"1": "dbt"})
-    if major not in bins:
-        raise ValueError(f"dbt {dbt['version']} has no binary in the runner (known majors: {', '.join(sorted(bins))})")
+    # The closest match: the exact version, then major.minor (2.1 for the 2.1 beta), then the major.
+    parts = version.split(".")
+    key = next((k for k in (version, ".".join(parts[:2]), parts[0]) if k in bins), None)
+    if key is None:
+        raise ValueError(f"dbt {version} has no binary in the runner (known: {', '.join(sorted(bins))})")
     c = warehouse["connect"]
     connect = dict(c.get("connect", {}))
     # A hosted warehouse's host and password are named beside its definition; the
@@ -44,7 +47,7 @@ def subject_from(bindings, subject_id: str) -> Subject:
     if warehouse.get("secret_env"):
         connect.setdefault("secret_env", warehouse["secret_env"][0])
     return Subject(id=subject_id, adapter=c["adapter"], label=warehouse["component"], connect=connect,
-                   fresh=dict(c.get("fresh", {})), teardown=c.get("teardown"), dbt_bin=bins[major])
+                   fresh=dict(c.get("fresh", {})), teardown=c.get("teardown"), dbt_bin=bins[key])
 
 
 def journey_from(spec) -> Journey:

@@ -59,6 +59,15 @@ def test_a_hosted_warehouse_gets_its_host_and_secret_names_from_the_binding():
     assert "host_env" not in cli_cell.subject_from(SPEC["bindings"], "postgres").connect
 
 
+def test_the_binary_is_the_closest_match_exact_version_then_minor_then_major():
+    bins = {"bin": {"1": "dbt", "2": "/opt/dbt2/bin/dbt", "2.1": "/opt/dbt21/bin/dbt", "2.1.0a3": "/opt/a3/bin/dbt"}}
+    pick = lambda v: cli_cell.subject_from([binding("dbt", "dbt", v, bins, "runner-tool"),
+                                            binding("warehouse", "pg", connect=PG)], "pg").dbt_bin
+    # 2.1.0b1 is the 2.1 line's beta; 2.0.12 stays on the 2.0 binary.
+    assert [pick(v) for v in ("2.1.0b1", "2.0.12", "2.1.0a3", "1.12.8")] == \
+        ["/opt/dbt21/bin/dbt", "/opt/dbt2/bin/dbt", "/opt/a3/bin/dbt", "dbt"]
+
+
 def test_a_dbt_version_with_no_binary_is_an_error():
     b = [binding("dbt", "dbt", "3.0.0", DBT, "runner-tool"), binding("warehouse", "pg", connect=PG)]
     with pytest.raises(ValueError, match="3"):

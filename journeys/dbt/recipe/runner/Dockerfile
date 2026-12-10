@@ -32,6 +32,18 @@ RUN mkdir -p /tmp/drv && cd /tmp/drv \
     && (XDG_CACHE_HOME=/opt/dbt2-drivers /opt/dbt2/bin/dbt debug --profiles-dir . >/dev/null 2>&1 || true) \
     && find /opt/dbt2-drivers -name 'libadbc_driver_clickhouse-*.so' | grep -q . \
     && cd / && rm -rf /tmp/drv
+# The dbt 2.1 line's beta, beside 2.0.x, with the drivers it downloads (it ships
+# adbc_clickhouse 0.1.2, 2.0.x ships 0.1.1). A platform cell picks it by version:
+# the dbt component's bin maps "2.1" to /opt/dbt21/bin/dbt, and the oracle runs a
+# binary with the drivers beside it (runner_io.drivers_for: /opt/dbt21-drivers).
+RUN python -m venv /opt/dbt21 && /opt/dbt21/bin/pip install --no-cache-dir "dbt==2.1.0b1" \
+    && /opt/dbt21/bin/dbt --version \
+    && mkdir -p /tmp/drv && cd /tmp/drv \
+    && printf 'name: drv\nversion: "1.0"\nprofile: drv\n' > dbt_project.yml \
+    && printf 'drv:\n  target: d\n  outputs:\n    d:\n      type: clickhouse\n      host: 127.0.0.1\n      port: 8123\n      user: default\n      password: ""\n      schema: default\n' > profiles.yml \
+    && (XDG_CACHE_HOME=/opt/dbt21-drivers /opt/dbt21/bin/dbt debug --profiles-dir . >/dev/null 2>&1 || true) \
+    && find /opt/dbt21-drivers -name 'libadbc_driver_clickhouse-0.1.2.so' | grep -q . \
+    && cd / && rm -rf /tmp/drv
 # dbt-autofix, dbt Labs' upgrade helper, in its own environment, for the
 # upgrade journeys' autofix steps (dbt-autofix deprecations / packages).
 RUN python -m venv /opt/autofix && /opt/autofix/bin/pip install --no-cache-dir "dbt-autofix==0.22.6" \

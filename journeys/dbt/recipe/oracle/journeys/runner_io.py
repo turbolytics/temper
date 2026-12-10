@@ -143,6 +143,13 @@ def run_with_timeout(cmd: List[str], timeout: float, cwd: str = None, env=None):
 DBT2_DRIVERS = "/opt/dbt2-drivers"
 
 
+def drivers_for(dbt_bin: str) -> str:
+    """The read-only drivers a dbt v2 binary downloaded when the image was built:
+    /opt/<env>/bin/dbt keeps them in /opt/<env>-drivers. Each dbt v2 build
+    downloads the driver versions it was released with."""
+    return os.path.dirname(os.path.dirname(dbt_bin)) + "-drivers"
+
+
 def dbt2_env(env, drivers: str = DBT2_DRIVERS):
     """dbt v2's environment: its cache is the image's read-only drivers, when the
     image has them."""
@@ -505,7 +512,7 @@ class LocalRunnerIO:
         except OSError:
             pass
         code, out, timed_out = run_with_timeout(cmd, self.step_timeout, cwd=self.project_dir,
-                                                env=dbt2_env(os.environ) if dbt2 else None)
+                                                env=dbt2_env(os.environ, drivers_for(cmd[0])) if dbt2 else None)
         if self._db != self._ref_db:
             self._record_built(self._built, self._loc(subject, self._db)["schema"])
         from journeys.run import redact_text
