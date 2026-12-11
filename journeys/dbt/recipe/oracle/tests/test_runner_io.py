@@ -664,3 +664,27 @@ def test_other_warehouses_keep_their_relation_case():
 def test_snowflake_types_as_the_comparison_names_them(name, scale, want):
     from journeys.runner_io import sf_type
     assert sf_type(name, scale) == want
+
+
+def test_a_snowflake_database_per_run_is_dropped_after_the_run_and_the_cell(monkeypatch, tmp_path):
+    """A stopped run and the reference build both leave a database on a hosted account: drop each."""
+    from journeys import runner_io
+    from journeys.runner_io import LocalRunnerIO
+    sql = []
+    monkeypatch.setattr(runner_io, "_sf_conn", lambda cp, database=None: _SfFake(sql))
+    sf = _sf_subject(teardown={"drop_database": True})
+    io = LocalRunnerIO(sf, sf, project_dir=str(tmp_path), profiles_dir=str(tmp_path), log_dir=str(tmp_path))
+    io._db, io._ref_db = "j_1", "ref_1"
+    io.end_run(sf)
+    io.teardown()
+    assert sql == ['DROP DATABASE IF EXISTS "J_1"', 'DROP DATABASE IF EXISTS "REF_1"']
+
+
+def test_a_snowflake_run_records_snowflakes_version(monkeypatch, tmp_path):
+    from journeys import runner_io
+    from journeys.runner_io import LocalRunnerIO
+    monkeypatch.setattr(runner_io, "_sf_conn", lambda cp, database=None: _SfFake([], rows=[("10.44.101",)]))
+    sf = _sf_subject()
+    io = LocalRunnerIO(sf, sf, project_dir=str(tmp_path), profiles_dir=str(tmp_path), log_dir=str(tmp_path))
+    io._db = "j_1"
+    assert io._version(sf) == "Snowflake 10.44.101"

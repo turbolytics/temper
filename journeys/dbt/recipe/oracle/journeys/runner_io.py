@@ -512,6 +512,9 @@ class LocalRunnerIO:
             loc = self._loc(subj, self._db)
             if loc["kind"] == "ch":
                 return "ClickHouse " + str(_ch_client(loc["cp"]).command("SELECT version()"))
+            if loc["kind"] == "sf":
+                with _sf_conn(loc["cp"]) as c:
+                    return "Snowflake " + str(c.cursor().execute("SELECT CURRENT_VERSION()").fetchone()[0])
             if loc["kind"] == "duck":
                 con = self._duck(loc)
                 try:
@@ -728,6 +731,11 @@ class LocalRunnerIO:
 
     def _drop_schemas(self, subj, run: str) -> None:
         loc = self._loc(subj, run)
+        if loc["kind"] == "sf":
+            # A hosted account: a run's database never outlives the run, whatever the subject's teardown says.
+            with _sf_conn(loc["cp"]) as c:
+                c.cursor().execute(f'DROP DATABASE IF EXISTS "{loc["database"]}"')
+            return
         if loc["kind"] == "ch":
             client = _ch_client(loc["cp"])
             for (name,) in client.query("SELECT name FROM system.databases WHERE name = {r:String} "
