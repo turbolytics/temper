@@ -121,3 +121,13 @@ def test_main_runs_one_execution_and_writes_one_ledger_row(tmp_path):
     assert cell.runs[0].ending == "completed"
     assert cell.reference_ending == "completed"
     assert (cell.journey, cell.subject) == ("first-project", "postgres")
+
+
+def test_every_oracle_command_creates_a_missing_home_first(tmp_path, monkeypatch):
+    """dbt v2's Snowflake driver crashes when HOME doesn't exist, and the platform's
+    read-only runner sets HOME to a folder on a tmpfs that nobody created."""
+    from journeys import __main__ as oracle
+    home = tmp_path / "home"
+    monkeypatch.setenv("HOME", str(home))
+    assert oracle.main(["no-such-command"]) == 2
+    assert home.is_dir()
