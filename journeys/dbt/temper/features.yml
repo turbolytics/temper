@@ -53,11 +53,14 @@ features:
   - id: subject.clickhouse_dbt2
     description: The same ClickHouse 26.11 through dbt v2 (dbt 2.0.12, which supports ClickHouse itself), so the only difference from the answer key is the dbt version. Same isolation as subject.clickhouse_dbt1.
     requires: []
+  - id: subject.snowflake
+    description: "Snowflake through dbt v1 (dbt-core 1.12.8 + dbt-snowflake 1.12.6), dbt 2.0.18 and dbt 2.1.0b1, for the dbt-on-Snowflake matrix. The account identifier is read from the component's host_env and a programmatic access token from its secret_env, both by name, and never written to a profile, log or ledger. Each run and each reference build creates its own database and drops it after the run and the cell. Tables are read with snowflake-connector-python, identifiers matched without regard to case, and Snowflake's column types mapped to the comparison's."
+    requires: []
   - id: runner.dbt2_drivers_offline
     description: The runner image downloads dbt v2's database drivers (ADBC) when it is built, for the dbt v2 it pins, and the oracle runs dbt v2 with that read-only folder as its cache (a writable cache makes dbt v2 try to refresh the driver online). dbt v2 then runs on a network with no route to the internet, and its driver version is fixed by the image, not by a download at run time.
     requires: []
   - id: runner.dbt_by_version
-    description: "The runner image holds dbt 2.0.12 and the 2.1 line's beta (2.1.0b1), each in its own environment with the drivers it downloads (adbc_clickhouse 0.1.1 and 0.1.2). A platform cell runs the binary that matches its dbt version most closely, exact version then major.minor then major, so a 2.1.0b1 track runs 2.1.0b1 and never silently runs 2.0.12, and each binary runs with its own drivers."
+    description: "The runner image holds three dbt v2 environments, 2.0.12 (/opt/dbt2), 2.0.18 (/opt/dbt2018) and the 2.1 line's beta 2.1.0b1 (/opt/dbt21), each with the ClickHouse and Snowflake drivers it downloads (adbc_clickhouse 0.1.1 in the 2.0 releases, 0.1.2 in the beta). A platform cell runs the binary that matches its dbt version most closely, exact version then major.minor then major, so a 2.1.0b1 track runs 2.1.0b1 and never silently runs 2.0.12, and each binary runs with its own drivers."
     requires: []
   - id: runner.hosted_clickhouse
     description: "A hosted ClickHouse, such as ClickHouse Cloud, runs as a platform cell: the binding's host_env and secret_env names reach the runner's subject, the host and password are read from the worker's environment by name, and the dbt profile and the table reader connect over TLS (secure: true, HTTPS on 8443). No host or password is written to a spec, profile, log or ledger."
