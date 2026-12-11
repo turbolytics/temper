@@ -56,7 +56,7 @@ RUN python -m venv /opt/dbt2018 && /opt/dbt2018/bin/pip install --no-cache-dir "
     && printf 'name: drv\nversion: "1.0"\nprofile: drv\n' > dbt_project.yml \
     && printf 'drv:\n  target: d\n  outputs:\n    d:\n      type: clickhouse\n      host: 127.0.0.1\n      port: 8123\n      user: default\n      password: ""\n      schema: default\n' > profiles.yml \
     && (XDG_CACHE_HOME=/opt/dbt2018-drivers /opt/dbt2018/bin/dbt debug --profiles-dir . >/dev/null 2>&1 || true) \
-    && find /opt/dbt2018-drivers -name 'libadbc_driver_clickhouse-*.so' | grep -q . \
+    && find /opt/dbt2018-drivers -name 'libadbc_driver_clickhouse-0.1.1.so' | grep -q . \
     && cd / && rm -rf /tmp/drv
 # dbt v2's Snowflake driver, for 2.0.18 and the 2.1 beta: `dbt debug` against a
 # placeholder Snowflake profile downloads it without reaching any account.

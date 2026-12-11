@@ -688,3 +688,72 @@ def test_a_snowflake_run_records_snowflakes_version(monkeypatch, tmp_path):
     io = LocalRunnerIO(sf, sf, project_dir=str(tmp_path), profiles_dir=str(tmp_path), log_dir=str(tmp_path))
     io._db = "j_1"
     assert io._version(sf) == "Snowflake 10.44.101"
+
+
+@pytest.mark.parametrize("output,want", [
+    ("dbt 2.0.18\n", "dbt 2.0.18"),
+    ("\x1b[0m20:35:17  dbt v2 is available.\nCore:\n  - installed: 1.12.8\n  - latest:    1.12.8\n", "dbt-core 1.12.8"),
+    ("something else\n", None)])
+def test_dbt_version_reads_dbt_v1_and_v2_version_output(output, want):
+    from journeys.runner_io import dbt_version
+    assert dbt_version(output) == want
+
+
+class _SfTableFake(_SfFake):
+    """A connection that finds one table in INFORMATION_SCHEMA (or none) and returns its rows."""
+
+    def __init__(self, sql, found, description=(), rows=()):
+        super().__init__(sql)
+        self.found, self.description, self.result = found, list(description), list(rows)
+        self.params = []
+
+    def execute(self, q, params=None):
+        self.sql.append(q)
+        self.params.append(params)
+        return self
+
+    def fetchone(self):
+        return self.found
+
+    def fetchall(self):
+        return self.result
+
+
+def _sf_io(monkeypatch, tmp_path, fake):
+    from journeys import runner_io
+    from journeys.runner_io import LocalRunnerIO
+    monkeypatch.setattr(runner_io, "_sf_conn", lambda cp, database=None: fake)
+    monkeypatch.setattr(runner_io, "_sf_type_name", lambda code: {0: "FIXED", 2: "TEXT"}[code])
+    sf = _sf_subject()
+    return sf, LocalRunnerIO(sf, sf, project_dir=str(tmp_path), profiles_dir=str(tmp_path), log_dir=str(tmp_path))
+
+
+def test_a_snowflake_table_is_read_by_its_exact_name_whatever_case_dbt_used(monkeypatch, tmp_path):
+    from collections import namedtuple
+    Col = namedtuple("Col", "name type_code scale")
+    fake = _SfTableFake([], ("PUBLIC", "CUSTOMERS"), [Col("ID", 0, 0), Col("NAME", 2, None)], [(1, "a")])
+    sf, io = _sf_io(monkeypatch, tmp_path, fake)
+    t = io._table(sf, "j_1", "public.customers")
+    assert fake.params[0] == ("PUBLIC", "CUSTOMERS")
+    assert fake.sql[-1] == 'SELECT * FROM "PUBLIC"."CUSTOMERS"'
+    assert (t.columns, t.types, t.rows) == (["ID", "NAME"], {"ID": "bigint", "NAME": "text"}, [{"ID": "1", "NAME": "a"}])
+
+
+def test_a_snowflake_table_that_isnt_there_says_so(monkeypatch, tmp_path):
+    sf, io = _sf_io(monkeypatch, tmp_path, _SfTableFake([], None))
+    with pytest.raises(LookupError):
+        io._table(sf, "j_1", "public.missing")
+
+
+def test_a_snowflake_run_keys_built_tables_without_regard_to_case(monkeypatch, tmp_path):
+    """dbt v1 reports J_1.PUBLIC.CUSTOMERS and dbt v2 may report "j_1"."public"."orders": both key in lower case."""
+    import json as _json
+    sf, io = _sf_io(monkeypatch, tmp_path, _SfTableFake([], None))
+    (tmp_path / "target").mkdir()
+    (tmp_path / "target" / "run_results.json").write_text(_json.dumps({"results": [
+        {"unique_id": "model.p.customers", "status": "success", "relation_name": "J_1.PUBLIC.CUSTOMERS"},
+        {"unique_id": "model.p.orders", "status": "success", "relation_name": '"j_1"."public"."orders"'}]}))
+    io._db = "j_1"
+    built = {}
+    io._record_built(built, "PUBLIC")
+    assert built == {"public.customers": "PUBLIC.CUSTOMERS", "public.orders": "public.orders"}

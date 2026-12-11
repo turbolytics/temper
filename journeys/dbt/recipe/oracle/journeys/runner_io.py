@@ -10,7 +10,7 @@ import os
 import re
 import subprocess
 import uuid
-from typing import List
+from typing import List, Optional
 
 from journeys.compare import Table
 
@@ -158,6 +158,19 @@ def dbt2_env(env, drivers: str = DBT2_DRIVERS):
     return {**env, "XDG_CACHE_HOME": drivers}
 
 
+def dbt_version(output: str) -> Optional[str]:
+    """Which dbt a `dbt --version` printed: dbt v2 prints "dbt 2.0.18", dbt v1 a
+    "Core:" block whose "installed:" line holds dbt-core's version."""
+    for line in output.splitlines():
+        line = re.sub(r"\x1b\[[0-9;]*m", "", line).strip()
+        if re.fullmatch(r"dbt \d+\.\d+\.\S+", line):
+            return line
+        m = re.match(r"- installed:\s*(\S+)", line)
+        if m:
+            return "dbt-core " + m.group(1)
+    return None
+
+
 def dbt_cmd(cmd: List[str], profiles_dir: str, project_dir: str, dbt_bin: str = "dbt") -> List[str]:
     """A journey step's dbt command, run with the subject's dbt, with the profiles
     and project dirs pinned. The journey quotes the command as `dbt ...`; only the
@@ -293,6 +306,13 @@ _SF_TYPES = {
 }
 
 
+def _sf_type_name(type_code) -> str:
+    """snowflake-connector's name for a column's type code (FIXED, TEXT, ...)."""
+    from snowflake.connector.constants import FIELD_ID_TO_NAME
+
+    return FIELD_ID_TO_NAME.get(type_code, str(type_code))
+
+
 def sf_type(type_name: str, scale) -> str:
     """A Snowflake column type, as the comparison names it. Every Snowflake number is
     NUMBER (FIXED): a scale of 0 holds whole numbers, any other scale decimals."""
@@ -417,6 +437,7 @@ class LocalRunnerIO:
         self.project_dir = project_dir
         self._src_project = project_dir  # never written to: each run copies it
         self.server_version = None
+        self.dbt_version = None  # which dbt the subject ran, from its own --version
         self.profiles_dir = profiles_dir
         self.log_dir = log_dir
         self.threads = threads
@@ -505,6 +526,12 @@ class LocalRunnerIO:
         self._built = {}
         if self.server_version is None:
             self.server_version = self._version(subject)
+        if self.dbt_version is None:
+            try:
+                _, out, _ = run_with_timeout([getattr(subject, "dbt_bin", "dbt"), "--version"], 120)
+                self.dbt_version = dbt_version(out)
+            except Exception:  # the version is a label: never fail a run over it
+                pass
 
     def _version(self, subj):
         """What the subject's server says it is; None if it cannot be asked."""
@@ -641,8 +668,6 @@ class LocalRunnerIO:
     def _sf_table(self, loc, rel) -> Table:
         """A Snowflake table by schema.table in any case: the exact names come from
         INFORMATION_SCHEMA, then are quoted, so dbt v1's and dbt v2's names both resolve."""
-        from snowflake.connector.constants import FIELD_ID_TO_NAME
-
         schema, _, table = rel.partition(".")
         with _sf_conn(loc["cp"], database=loc["database"]) as c:
             cur = c.cursor()
@@ -653,7 +678,7 @@ class LocalRunnerIO:
                 raise LookupError(f"no table {rel} in {loc['database']}")
             cur.execute(f'SELECT * FROM "{found[0]}"."{found[1]}"')
             columns = [d.name for d in cur.description]
-            types = {d.name: sf_type(FIELD_ID_TO_NAME.get(d.type_code, str(d.type_code)), d.scale)
+            types = {d.name: sf_type(_sf_type_name(d.type_code), d.scale)
                      for d in cur.description}
             rows = [{col: str(v) for col, v in zip(columns, r)} for r in cur.fetchall()]
         return Table(columns=columns, types=types, rows=rows)
