@@ -47,20 +47,21 @@ RUN python -m venv /opt/dbt21 && /opt/dbt21/bin/pip install --no-cache-dir "dbt=
     && (XDG_CACHE_HOME=/opt/dbt21-drivers /opt/dbt21/bin/dbt debug --profiles-dir . >/dev/null 2>&1 || true) \
     && find /opt/dbt21-drivers -name 'libadbc_driver_clickhouse-0.1.2.so' | grep -q . \
     && cd / && rm -rf /tmp/drv
-# dbt 2.0.18, the current stable dbt v2, for the dbt-on-Snowflake matrix. /opt/dbt2
-# stays 2.0.12, the version the ClickHouse matrices ran. A cell picks 2.0.18 by its
-# exact version (runner.dbt_by_version).
-RUN python -m venv /opt/dbt2018 && /opt/dbt2018/bin/pip install --no-cache-dir "dbt==2.0.18" \
-    && /opt/dbt2018/bin/dbt --version \
+# The 2.0 line's current release, for the dbt-on-Snowflake matrix, at a path that
+# doesn't name the patch: a new 2.0.x is a rebuild and a platform track change, not a
+# new path. /opt/dbt2 stays 2.0.12, the version the ClickHouse matrices ran. A cell
+# picks it by its exact version (runner.dbt_by_version).
+RUN python -m venv /opt/dbt20 && /opt/dbt20/bin/pip install --no-cache-dir "dbt==2.0.19" \
+    && /opt/dbt20/bin/dbt --version \
     && mkdir -p /tmp/drv && cd /tmp/drv \
     && printf 'name: drv\nversion: "1.0"\nprofile: drv\n' > dbt_project.yml \
     && printf 'drv:\n  target: d\n  outputs:\n    d:\n      type: clickhouse\n      host: 127.0.0.1\n      port: 8123\n      user: default\n      password: ""\n      schema: default\n' > profiles.yml \
-    && (XDG_CACHE_HOME=/opt/dbt2018-drivers /opt/dbt2018/bin/dbt debug --profiles-dir . >/dev/null 2>&1 || true) \
-    && find /opt/dbt2018-drivers -name 'libadbc_driver_clickhouse-0.1.1.so' | grep -q . \
+    && (XDG_CACHE_HOME=/opt/dbt20-drivers /opt/dbt20/bin/dbt debug --profiles-dir . >/dev/null 2>&1 || true) \
+    && find /opt/dbt20-drivers -name 'libadbc_driver_clickhouse-0.1.1.so' | grep -q . \
     && cd / && rm -rf /tmp/drv
-# dbt v2's Snowflake driver, for 2.0.18 and the 2.1 beta: `dbt debug` against a
+# dbt v2's Snowflake driver, for the 2.0 line and the 2.1 beta: `dbt debug` against a
 # placeholder Snowflake profile downloads it without reaching any account.
-RUN for env in dbt2018 dbt21; do \
+RUN for env in dbt20 dbt21; do \
       mkdir -p /tmp/drv && cd /tmp/drv \
       && printf 'name: drv\nversion: "1.0"\nprofile: drv\n' > dbt_project.yml \
       && printf 'drv:\n  target: d\n  outputs:\n    d:\n      type: snowflake\n      account: placeholder\n      user: u\n      password: p\n      role: r\n      warehouse: w\n      database: d\n      schema: s\n' > profiles.yml \

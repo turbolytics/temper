@@ -1,5 +1,6 @@
 """python -m journeys <command> [args...]"""
 import importlib
+import os
 import sys
 
 COMMANDS = {
@@ -14,6 +15,10 @@ COMMANDS = {
 
 
 def main(argv):
+    # The platform's runner has a read-only filesystem and HOME on a tmpfs that nobody
+    # created; dbt v2's Snowflake driver crashes without it (runner.home_exists).
+    if os.environ.get("HOME"):
+        os.makedirs(os.environ["HOME"], exist_ok=True)
     if not argv or argv[0] not in COMMANDS:
         print("usage: oracle {%s} ..." % ",".join(sorted(COMMANDS)), file=sys.stderr)
         return 2
