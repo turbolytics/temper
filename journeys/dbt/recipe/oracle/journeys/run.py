@@ -8,6 +8,7 @@ an unreadable table) is recorded as evidence on the run instead of losing the
 cell.
 """
 import json
+import re
 from dataclasses import dataclass, field
 from typing import Callable, Dict, List, Optional
 
@@ -51,6 +52,9 @@ class CellResult:
     # What the subject's server says it is (SELECT version()), recorded with the
     # cell so the report names the exact version tested. None when unknown.
     server_version: Optional[str] = None
+    # Which dbt ran the subject ("dbt 2.0.18", "dbt-core 1.12.8"), as its own
+    # --version says, so a column that ran a different dbt than its label is visible.
+    dbt_version: Optional[str] = None
 
 
 def _flat_steps(journey):
@@ -138,6 +142,8 @@ def run_cell(journey, subject, reference, k: int, io,
         cell.runs.append(_one_run(journey, subject, reference, io))
         if cell.server_version is None:  # the runner learns it during a run
             cell.server_version = getattr(io, "server_version", None)
+        if cell.dbt_version is None:
+            cell.dbt_version = getattr(io, "dbt_version", None)
         if on_run:
             on_run(cell)
     return cell
@@ -148,8 +154,8 @@ def _redact(obj, secrets):
         return obj
     if isinstance(obj, str):
         for s in secrets:
-            if s:
-                obj = obj.replace(s, "***REDACTED***")
+            if s:  # in any case: a driver may print a host or account identifier in another case
+                obj = re.sub(re.escape(s), "***REDACTED***", obj, flags=re.IGNORECASE)
         return obj
     if isinstance(obj, dict):
         return {k: _redact(v, secrets) for k, v in obj.items()}
@@ -172,6 +178,7 @@ def write_ledger(cell: CellResult, path: str, redact: Optional[List[str]] = None
             "reference": cell.reference,
             "reference_ending": cell.reference_ending,
             "server_version": cell.server_version,
+            "dbt_version": cell.dbt_version,
             "step_outcomes": run.step_outcomes,
             "ending": run.ending,
             "crash_count": run.crash_count,
@@ -189,7 +196,7 @@ def _evidence_key(k: str):
 
 def read_ledger(path: str) -> CellResult:
     runs = []
-    journey = subject = reference = reference_ending = server_version = None
+    journey = subject = reference = reference_ending = server_version = dbt_version = None
     with open(path) as fh:
         for line in fh:
             line = line.strip()
@@ -199,6 +206,7 @@ def read_ledger(path: str) -> CellResult:
             journey, subject, reference = row["journey"], row["subject"], row["reference"]
             reference_ending = row.get("reference_ending")
             server_version = row.get("server_version") or server_version
+            dbt_version = row.get("dbt_version") or dbt_version
             runs.append(
                 RunResult(
                     step_outcomes=row["step_outcomes"],
@@ -209,4 +217,4 @@ def read_ledger(path: str) -> CellResult:
                 )
             )
     return CellResult(journey=journey, subject=subject, reference=reference, runs=runs,
-                      reference_ending=reference_ending, server_version=server_version)
+                      reference_ending=reference_ending, server_version=server_version, dbt_version=dbt_version)

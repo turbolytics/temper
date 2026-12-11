@@ -10,7 +10,7 @@ import os
 import re
 import subprocess
 import uuid
-from typing import List
+from typing import List, Optional
 
 from journeys.compare import Table
 
@@ -158,6 +158,19 @@ def dbt2_env(env, drivers: str = DBT2_DRIVERS):
     return {**env, "XDG_CACHE_HOME": drivers}
 
 
+def dbt_version(output: str) -> Optional[str]:
+    """Which dbt a `dbt --version` printed: dbt v2 prints "dbt 2.0.18", dbt v1 a
+    "Core:" block whose "installed:" line holds dbt-core's version."""
+    for line in output.splitlines():
+        line = re.sub(r"\x1b\[[0-9;]*m", "", line).strip()
+        if re.fullmatch(r"dbt \d+\.\d+\.\S+", line):
+            return line
+        m = re.match(r"- installed:\s*(\S+)", line)
+        if m:
+            return "dbt-core " + m.group(1)
+    return None
+
+
 def dbt_cmd(cmd: List[str], profiles_dir: str, project_dir: str, dbt_bin: str = "dbt") -> List[str]:
     """A journey step's dbt command, run with the subject's dbt, with the profiles
     and project dirs pinned. The journey quotes the command as `dbt ...`; only the
@@ -220,6 +233,33 @@ def _ch_cp(subj):
     }
 
 
+def _sf_cp(subj):
+    """A Snowflake subject's connection parameters. The account identifier and the
+    token come from the environment variables ``host_env`` and ``secret_env`` name;
+    user, role and warehouse from the subject's definition."""
+    c = subj.connect
+    account_env, secret_env = c.get("host_env"), c.get("secret_env")
+    return {
+        "account": os.environ.get(account_env, "") if account_env else c.get("account", ""),
+        "account_env": account_env,
+        "user": c.get("user", ""),
+        "role": c.get("role", ""),
+        "warehouse": c.get("warehouse", ""),
+        "password": os.environ.get(secret_env, "") if secret_env else c.get("password", ""),
+        "password_env": secret_env,
+    }
+
+
+def _sf_conn(cp, database=None):
+    import snowflake.connector
+
+    kw = dict(account=cp["account"], user=cp["user"], password=cp["password"], role=cp["role"],
+              warehouse=cp["warehouse"], login_timeout=60)
+    if database:
+        kw["database"] = database
+    return snowflake.connector.connect(**kw)
+
+
 def _ch_client(cp):
     import clickhouse_connect
 
@@ -259,6 +299,28 @@ _OID_TYPES = {
 }
 
 
+_SF_TYPES = {
+    "REAL": "double precision", "TEXT": "text", "DATE": "date", "TIMESTAMP": "timestamp",
+    "TIMESTAMP_NTZ": "timestamp", "TIMESTAMP_LTZ": "timestamptz", "TIMESTAMP_TZ": "timestamptz",
+    "BOOLEAN": "boolean", "TIME": "time",
+}
+
+
+def _sf_type_name(type_code) -> str:
+    """snowflake-connector's name for a column's type code (FIXED, TEXT, ...)."""
+    from snowflake.connector.constants import FIELD_ID_TO_NAME
+
+    return FIELD_ID_TO_NAME.get(type_code, str(type_code))
+
+
+def sf_type(type_name: str, scale) -> str:
+    """A Snowflake column type, as the comparison names it. Every Snowflake number is
+    NUMBER (FIXED): a scale of 0 holds whole numbers, any other scale decimals."""
+    if type_name == "FIXED":
+        return "bigint" if not scale else "numeric"
+    return _SF_TYPES.get(type_name, type_name.lower())
+
+
 def _oid_type(oid) -> str:
     return _OID_TYPES.get(oid, f"oid:{oid}")
 
@@ -287,13 +349,18 @@ def built_relations(run_results: dict, manifest: dict = None) -> set:
     return out
 
 
-def canonical_key(rel: str, target_schema: str) -> str:
+def canonical_key(rel: str, target_schema: str, fold_case: bool = False) -> str:
     """Name a built model independent of its run's schema.
 
     A fresh run on a shared database (one database for every run) gets its own
     schema, j_ab12, so j_ab12.customers and j_ab12_elementary.t become public.customers
     and public_elementary.t, the names a fresh PostgreSQL database gives them.
+
+    fold_case (Snowflake): dbt v1 names PUBLIC.CUSTOMERS where dbt v2 may name
+    public.customers, so both become public.customers.
     """
+    if fold_case:
+        rel, target_schema = rel.lower(), target_schema.lower()
     schema, _, table = rel.partition(".")
     if schema == target_schema:
         schema = "public"
@@ -313,6 +380,11 @@ def profile_yaml(name: str, adapter: str, threads: int, **f) -> str:
         password = "{{ env_var('%s') }}" % f["password_env"] if f.get("password_env") else f["password"]
         out = {"type": "clickhouse", "host": f["host"], "port": f["port"], "user": f["user"],
                "password": password, "schema": f["schema"], "secure": bool(f.get("secure")), "threads": threads}
+    elif adapter == "dbt-snowflake":
+        env = lambda name, value: "{{ env_var('%s') }}" % name if name else value  # noqa: E731
+        out = {"type": "snowflake", "account": env(f.get("account_env"), f["account"]), "user": f["user"],
+               "password": env(f.get("password_env"), f["password"]), "role": f["role"],
+               "warehouse": f["warehouse"], "database": f["database"], "schema": f["schema"], "threads": threads}
     elif adapter == "dbt-redshift":
         password = "{{ env_var('%s') }}" % f["password_env"] if f.get("password_env") else f["password"]
         out = {"type": "redshift", "host": f["host"], "port": f["port"], "user": f["user"],
@@ -365,6 +437,7 @@ class LocalRunnerIO:
         self.project_dir = project_dir
         self._src_project = project_dir  # never written to: each run copies it
         self.server_version = None
+        self.dbt_version = None  # which dbt the subject ran, from its own --version
         self.profiles_dir = profiles_dir
         self.log_dir = log_dir
         self.threads = threads
@@ -385,6 +458,9 @@ class LocalRunnerIO:
             # the file, and a catalog named like the schema makes "run.table" ambiguous.
             return {"kind": "duck", "path": os.path.join(self.work_dir, run, "dbt.duckdb"), "schema": run,
                     "shared": False}
+        if subj.adapter == "dbt-snowflake":
+            # A database per run: unquoted names are upper case in Snowflake, so the run's is too.
+            return {"kind": "sf", "cp": _sf_cp(subj), "database": run.upper(), "schema": "PUBLIC", "shared": False}
         if subj.adapter == "dbt-clickhouse":
             # dbt-clickhouse's schema is a database: dbt creates j_<id> (and j_<id>_*) itself.
             return {"kind": "ch", "cp": _ch_cp(subj), "schema": run, "shared": True}
@@ -408,6 +484,14 @@ class LocalRunnerIO:
             text = profile_yaml(self._profile_name(), subj.adapter, self.threads, host=cp["host"], port=cp["port"],
                                 user=cp["user"], password=cp["password"], password_env=cp["password_env"],
                                 schema=loc["schema"], secure=cp["secure"])
+        elif loc["kind"] == "sf":
+            cp = loc["cp"]
+            with _sf_conn(cp) as c:
+                c.cursor().execute(f'CREATE DATABASE "{loc["database"]}"')
+            text = profile_yaml(self._profile_name(), subj.adapter, self.threads, account=cp["account"],
+                                account_env=cp["account_env"], user=cp["user"], role=cp["role"],
+                                warehouse=cp["warehouse"], password=cp["password"], password_env=cp["password_env"],
+                                database=loc["database"], schema=loc["schema"])
         elif loc["kind"] == "pg":
             cp = loc["cp"]
             if not loc["shared"]:  # a shared database: dbt creates the run's schema itself
@@ -442,6 +526,12 @@ class LocalRunnerIO:
         self._built = {}
         if self.server_version is None:
             self.server_version = self._version(subject)
+        if self.dbt_version is None:
+            try:
+                _, out, _ = run_with_timeout([getattr(subject, "dbt_bin", "dbt"), "--version"], 120)
+                self.dbt_version = dbt_version(out)
+            except Exception:  # the version is a label: never fail a run over it
+                pass
 
     def _version(self, subj):
         """What the subject's server says it is; None if it cannot be asked."""
@@ -449,6 +539,9 @@ class LocalRunnerIO:
             loc = self._loc(subj, self._db)
             if loc["kind"] == "ch":
                 return "ClickHouse " + str(_ch_client(loc["cp"]).command("SELECT version()"))
+            if loc["kind"] == "sf":
+                with _sf_conn(loc["cp"]) as c:
+                    return "Snowflake " + str(c.cursor().execute("SELECT CURRENT_VERSION()").fetchone()[0])
             if loc["kind"] == "duck":
                 con = self._duck(loc)
                 try:
@@ -474,8 +567,9 @@ class LocalRunnerIO:
                 manifest = json.load(fh)
         except (OSError, ValueError):
             manifest = None
+        fold = self._loc(self.subject, self._db)["kind"] == "sf" if self._db else False
         for rel in built_relations(results, manifest):
-            into[canonical_key(rel, target_schema)] = rel
+            into[canonical_key(rel, target_schema, fold_case=fold)] = rel
 
     def build_reference(self, journey) -> None:
         """Run the journey once on the reference and keep what it built.
@@ -549,6 +643,8 @@ class LocalRunnerIO:
             types = {col: ch_type(t.name) for col, t in zip(columns, res.column_types)}
             rows = [{col: str(v) for col, v in zip(columns, r)} for r in res.result_rows]
             return Table(columns=columns, types=types, rows=rows)
+        if loc["kind"] == "sf":
+            return self._sf_table(loc, rel)
         quoted = ".".join(f'"{p}"' for p in rel.split("."))
         if loc["kind"] == "pg":
             cp = loc["cp"]
@@ -567,6 +663,24 @@ class LocalRunnerIO:
         columns = [d[0] for d in cur.description]
         types = {d[0]: duck_type(d[1]) for d in cur.description}
         rows = [{col: str(v) for col, v in zip(columns, r)} for r in cur.fetchall()]
+        return Table(columns=columns, types=types, rows=rows)
+
+    def _sf_table(self, loc, rel) -> Table:
+        """A Snowflake table by schema.table in any case: the exact names come from
+        INFORMATION_SCHEMA, then are quoted, so dbt v1's and dbt v2's names both resolve."""
+        schema, _, table = rel.partition(".")
+        with _sf_conn(loc["cp"], database=loc["database"]) as c:
+            cur = c.cursor()
+            cur.execute("SELECT TABLE_SCHEMA, TABLE_NAME FROM INFORMATION_SCHEMA.TABLES "
+                        "WHERE UPPER(TABLE_SCHEMA) = %s AND UPPER(TABLE_NAME) = %s", (schema.upper(), table.upper()))
+            found = cur.fetchone()
+            if not found:
+                raise LookupError(f"no table {rel} in {loc['database']}")
+            cur.execute(f'SELECT * FROM "{found[0]}"."{found[1]}"')
+            columns = [d.name for d in cur.description]
+            types = {d.name: sf_type(_sf_type_name(d.type_code), d.scale)
+                     for d in cur.description}
+            rows = [{col: str(v) for col, v in zip(columns, r)} for r in cur.fetchall()]
         return Table(columns=columns, types=types, rows=rows)
 
     def fetch_table(self, subject, name: str) -> Table:
@@ -642,6 +756,11 @@ class LocalRunnerIO:
 
     def _drop_schemas(self, subj, run: str) -> None:
         loc = self._loc(subj, run)
+        if loc["kind"] == "sf":
+            # A hosted account: a run's database never outlives the run, whatever the subject's teardown says.
+            with _sf_conn(loc["cp"]) as c:
+                c.cursor().execute(f'DROP DATABASE IF EXISTS "{loc["database"]}"')
+            return
         if loc["kind"] == "ch":
             client = _ch_client(loc["cp"])
             for (name,) in client.query("SELECT name FROM system.databases WHERE name = {r:String} "

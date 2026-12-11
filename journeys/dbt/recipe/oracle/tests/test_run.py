@@ -255,3 +255,31 @@ def test_a_single_run_cell_records_the_version_the_runner_learned_during_it():
 
     cell = run_cell(journey([step(["dbt", "run"])]), subject(), REF, 1, IO([StepExec(exit_code=0)]))
     assert cell.server_version == "Redshift 1.0.567997"
+
+
+def test_a_cells_dbt_version_roundtrips_the_ledger(tmp_path):
+    """A 2.0.18 column that silently ran another dbt must show it: the ledger names the dbt that ran."""
+    from journeys.run import CellResult, RunResult
+    cell = CellResult(journey="j", subject="s", reference="r", dbt_version="dbt 2.0.18",
+                      runs=[RunResult(step_outcomes=["passed"], ending="completed")])
+    path = str(tmp_path / "runs.jsonl")
+    write_ledger(cell, path)
+    assert read_ledger(path).dbt_version == "dbt 2.0.18"
+
+
+def test_a_cell_records_the_dbt_version_the_runner_ran():
+    class IO(FakeIO):
+        dbt_version = None
+
+        def fresh(self, subj):
+            self.dbt_version = "dbt 2.0.18"
+
+    cell = run_cell(journey([step(["dbt", "run"])]), subject(), REF, 1, IO([StepExec(exit_code=0)]))
+    assert cell.dbt_version == "dbt 2.0.18"
+
+
+def test_a_secret_is_redacted_in_any_case():
+    """A hostname or account identifier may come back from a driver in another case."""
+    from journeys.run import redact_text
+    assert redact_text("login to ACME-X1.snowflakecomputing.com", ["acme-x1"]) == \
+        "login to ***REDACTED***.snowflakecomputing.com"

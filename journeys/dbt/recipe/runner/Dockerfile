@@ -15,6 +15,9 @@ RUN pip install --no-cache-dir "dbt-redshift==1.11.2"
 # dbt-clickhouse for ClickHouse subjects run with dbt v1; it brings clickhouse-connect,
 # which the runner reads ClickHouse tables with. dbt v2 supports ClickHouse itself.
 RUN pip install --no-cache-dir "dbt-clickhouse==1.10.4"
+# dbt-snowflake for Snowflake subjects run with dbt v1; it brings
+# snowflake-connector-python, which the runner reads Snowflake tables with.
+RUN pip install --no-cache-dir "dbt-snowflake==1.12.6"
 # dbt v2 in its own environment, so its `dbt` never shadows v1's. A subject
 # runs it by naming dbt_bin: /opt/dbt2/bin/dbt. The package downloads the
 # prebuilt wheel for this platform and checks it against a pinned sha256.
@@ -44,6 +47,27 @@ RUN python -m venv /opt/dbt21 && /opt/dbt21/bin/pip install --no-cache-dir "dbt=
     && (XDG_CACHE_HOME=/opt/dbt21-drivers /opt/dbt21/bin/dbt debug --profiles-dir . >/dev/null 2>&1 || true) \
     && find /opt/dbt21-drivers -name 'libadbc_driver_clickhouse-0.1.2.so' | grep -q . \
     && cd / && rm -rf /tmp/drv
+# dbt 2.0.18, the current stable dbt v2, for the dbt-on-Snowflake matrix. /opt/dbt2
+# stays 2.0.12, the version the ClickHouse matrices ran. A cell picks 2.0.18 by its
+# exact version (runner.dbt_by_version).
+RUN python -m venv /opt/dbt2018 && /opt/dbt2018/bin/pip install --no-cache-dir "dbt==2.0.18" \
+    && /opt/dbt2018/bin/dbt --version \
+    && mkdir -p /tmp/drv && cd /tmp/drv \
+    && printf 'name: drv\nversion: "1.0"\nprofile: drv\n' > dbt_project.yml \
+    && printf 'drv:\n  target: d\n  outputs:\n    d:\n      type: clickhouse\n      host: 127.0.0.1\n      port: 8123\n      user: default\n      password: ""\n      schema: default\n' > profiles.yml \
+    && (XDG_CACHE_HOME=/opt/dbt2018-drivers /opt/dbt2018/bin/dbt debug --profiles-dir . >/dev/null 2>&1 || true) \
+    && find /opt/dbt2018-drivers -name 'libadbc_driver_clickhouse-0.1.1.so' | grep -q . \
+    && cd / && rm -rf /tmp/drv
+# dbt v2's Snowflake driver, for 2.0.18 and the 2.1 beta: `dbt debug` against a
+# placeholder Snowflake profile downloads it without reaching any account.
+RUN for env in dbt2018 dbt21; do \
+      mkdir -p /tmp/drv && cd /tmp/drv \
+      && printf 'name: drv\nversion: "1.0"\nprofile: drv\n' > dbt_project.yml \
+      && printf 'drv:\n  target: d\n  outputs:\n    d:\n      type: snowflake\n      account: placeholder\n      user: u\n      password: p\n      role: r\n      warehouse: w\n      database: d\n      schema: s\n' > profiles.yml \
+      && (XDG_CACHE_HOME=/opt/$env-drivers /opt/$env/bin/dbt debug --profiles-dir . >/dev/null 2>&1 || true) \
+      && find /opt/$env-drivers -name 'libadbc_driver_snowflake-*.so' | grep -q . \
+      && cd / && rm -rf /tmp/drv || exit 1; \
+    done
 # dbt-autofix, dbt Labs' upgrade helper, in its own environment, for the
 # upgrade journeys' autofix steps (dbt-autofix deprecations / packages).
 RUN python -m venv /opt/autofix && /opt/autofix/bin/pip install --no-cache-dir "dbt-autofix==0.22.6" \

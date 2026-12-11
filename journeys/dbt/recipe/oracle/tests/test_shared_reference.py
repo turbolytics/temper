@@ -155,3 +155,21 @@ def test_compare_snapshots_is_plain_data():
     from journeys.compare import compare_snapshots
     out = compare_snapshots({"public.customers": CUSTOMERS}, {"public.customers": CUSTOMERS})
     assert out == {"public.customers": {"equal": True, "difference": None, "rule": None, "types": []}}
+
+
+def test_a_reference_that_fails_to_log_in_saves_no_account_identifier(tmp_path, monkeypatch):
+    """snowflake-connector's login errors carry the account's URL, in any case: the saved reference must not."""
+    monkeypatch.setenv("SNOWFLAKE_ACCOUNT", "acme-x1")
+    spec = json.loads(json.dumps(SPEC))
+    wh = next(b for b in spec["bindings"] if b["role"] != "dbt")
+    wh["host_env"] = "SNOWFLAKE_ACCOUNT"
+
+    class FailingIO(RefIO):
+        def build_reference(self, journey):
+            raise RuntimeError("250001: Could not connect to https://ACME-X1.snowflakecomputing.com:443/session")
+
+    cli_reference.main(["--spec", write_spec(tmp_path, spec), "--out", str(tmp_path / "ref")], io=FailingIO())
+    with gzip.open(tmp_path / "ref" / "reference.json.gz", "rt") as fh:
+        text = fh.read()
+    assert "acme-x1" not in text.lower()
+    assert json.loads(text)["ending"].startswith("stopped: 250001: Could not connect")
