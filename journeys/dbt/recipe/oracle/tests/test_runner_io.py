@@ -562,3 +562,82 @@ def test_without_downloaded_drivers_dbt2_keeps_its_environment(tmp_path):
 
     env = {"HOME": "/tmp/home"}
     assert dbt2_env(env, str(tmp_path / "missing")) == env
+
+
+# -- Snowflake ---------------------------------------------------------------
+
+SF_CONNECT = {"via": "hosted", "host_env": "SNOWFLAKE_ACCOUNT", "secret_env": "SNOWFLAKE_PASSWORD",
+              "user": "TEMPER_SVC", "role": "TEMPER_ROLE", "warehouse": "TEMPER_WH"}
+
+
+def _sf_subject(**kw):
+    from journeys.subjects import Subject
+    return Subject(id="snowflake", adapter="dbt-snowflake", label="snowflake", connect=dict(SF_CONNECT), **kw)
+
+
+class _SfFake:
+    """Stands in for a snowflake-connector connection: records each statement."""
+
+    def __init__(self, sql, rows=None):
+        self.sql, self.rows = sql, rows or []
+
+    def cursor(self):
+        return self
+
+    def execute(self, q, *a):
+        self.sql.append(q)
+        return self
+
+    def fetchone(self):
+        return self.rows[0] if self.rows else None
+
+    def close(self):
+        pass
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+
+def test_snowflake_profile_names_the_account_and_token_by_environment_variable():
+    import yaml
+    from journeys.runner_io import profile_yaml
+    p = yaml.safe_load(profile_yaml("jaffle_shop", "dbt-snowflake", threads=4, account="acme-x1",
+                                    account_env="SNOWFLAKE_ACCOUNT", user="TEMPER_SVC", role="TEMPER_ROLE",
+                                    warehouse="TEMPER_WH", password="tok", password_env="SNOWFLAKE_PASSWORD",
+                                    database="J_1", schema="PUBLIC"))
+    assert p["jaffle_shop"]["outputs"]["subject"] == {
+        "type": "snowflake", "account": "{{ env_var('SNOWFLAKE_ACCOUNT') }}", "user": "TEMPER_SVC",
+        "password": "{{ env_var('SNOWFLAKE_PASSWORD') }}", "role": "TEMPER_ROLE", "warehouse": "TEMPER_WH",
+        "database": "J_1", "schema": "PUBLIC", "threads": 4}
+
+
+def test_a_snowflake_subject_reads_its_account_and_token_from_the_environment(monkeypatch):
+    from journeys.runner_io import _sf_cp
+    monkeypatch.setenv("SNOWFLAKE_ACCOUNT", "acme-x1")
+    monkeypatch.setenv("SNOWFLAKE_PASSWORD", "tok")
+    cp = _sf_cp(_sf_subject())
+    assert (cp["account"], cp["password"], cp["user"], cp["role"], cp["warehouse"]) == \
+        ("acme-x1", "tok", "TEMPER_SVC", "TEMPER_ROLE", "TEMPER_WH")
+    assert (cp["account_env"], cp["password_env"]) == ("SNOWFLAKE_ACCOUNT", "SNOWFLAKE_PASSWORD")
+
+
+def test_a_snowflake_run_creates_its_own_database_and_writes_a_profile(monkeypatch, tmp_path):
+    from journeys import runner_io
+    from journeys.runner_io import LocalRunnerIO
+    monkeypatch.setenv("SNOWFLAKE_ACCOUNT", "acme-x1")
+    monkeypatch.setenv("SNOWFLAKE_PASSWORD", "tok")
+    sql = []
+    monkeypatch.setattr(runner_io, "_sf_conn", lambda cp, database=None: _SfFake(sql))
+    (tmp_path / "dbt_project.yml").write_text("name: p\nprofile: p\n")
+    sf = _sf_subject()
+    io = LocalRunnerIO(sf, sf, project_dir=str(tmp_path), profiles_dir=str(tmp_path / "prof"), log_dir=str(tmp_path))
+    io._start(sf, "j_1")
+    assert sql == ['CREATE DATABASE "J_1"']
+    text = (tmp_path / "prof" / "profiles.yml").read_text()
+    import yaml
+    out = yaml.safe_load(text)["p"]["outputs"]["subject"]
+    assert (out["type"], out["database"], out["schema"]) == ("snowflake", "J_1", "PUBLIC")
+    assert "acme-x1" not in text and "tok" not in text

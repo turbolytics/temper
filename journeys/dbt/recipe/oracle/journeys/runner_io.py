@@ -220,6 +220,33 @@ def _ch_cp(subj):
     }
 
 
+def _sf_cp(subj):
+    """A Snowflake subject's connection parameters. The account identifier and the
+    token come from the environment variables ``host_env`` and ``secret_env`` name;
+    user, role and warehouse from the subject's definition."""
+    c = subj.connect
+    account_env, secret_env = c.get("host_env"), c.get("secret_env")
+    return {
+        "account": os.environ.get(account_env, "") if account_env else c.get("account", ""),
+        "account_env": account_env,
+        "user": c.get("user", ""),
+        "role": c.get("role", ""),
+        "warehouse": c.get("warehouse", ""),
+        "password": os.environ.get(secret_env, "") if secret_env else c.get("password", ""),
+        "password_env": secret_env,
+    }
+
+
+def _sf_conn(cp, database=None):
+    import snowflake.connector
+
+    kw = dict(account=cp["account"], user=cp["user"], password=cp["password"], role=cp["role"],
+              warehouse=cp["warehouse"], login_timeout=60)
+    if database:
+        kw["database"] = database
+    return snowflake.connector.connect(**kw)
+
+
 def _ch_client(cp):
     import clickhouse_connect
 
@@ -313,6 +340,11 @@ def profile_yaml(name: str, adapter: str, threads: int, **f) -> str:
         password = "{{ env_var('%s') }}" % f["password_env"] if f.get("password_env") else f["password"]
         out = {"type": "clickhouse", "host": f["host"], "port": f["port"], "user": f["user"],
                "password": password, "schema": f["schema"], "secure": bool(f.get("secure")), "threads": threads}
+    elif adapter == "dbt-snowflake":
+        env = lambda name, value: "{{ env_var('%s') }}" % name if name else value  # noqa: E731
+        out = {"type": "snowflake", "account": env(f.get("account_env"), f["account"]), "user": f["user"],
+               "password": env(f.get("password_env"), f["password"]), "role": f["role"],
+               "warehouse": f["warehouse"], "database": f["database"], "schema": f["schema"], "threads": threads}
     elif adapter == "dbt-redshift":
         password = "{{ env_var('%s') }}" % f["password_env"] if f.get("password_env") else f["password"]
         out = {"type": "redshift", "host": f["host"], "port": f["port"], "user": f["user"],
@@ -385,6 +417,9 @@ class LocalRunnerIO:
             # the file, and a catalog named like the schema makes "run.table" ambiguous.
             return {"kind": "duck", "path": os.path.join(self.work_dir, run, "dbt.duckdb"), "schema": run,
                     "shared": False}
+        if subj.adapter == "dbt-snowflake":
+            # A database per run: unquoted names are upper case in Snowflake, so the run's is too.
+            return {"kind": "sf", "cp": _sf_cp(subj), "database": run.upper(), "schema": "PUBLIC", "shared": False}
         if subj.adapter == "dbt-clickhouse":
             # dbt-clickhouse's schema is a database: dbt creates j_<id> (and j_<id>_*) itself.
             return {"kind": "ch", "cp": _ch_cp(subj), "schema": run, "shared": True}
@@ -408,6 +443,14 @@ class LocalRunnerIO:
             text = profile_yaml(self._profile_name(), subj.adapter, self.threads, host=cp["host"], port=cp["port"],
                                 user=cp["user"], password=cp["password"], password_env=cp["password_env"],
                                 schema=loc["schema"], secure=cp["secure"])
+        elif loc["kind"] == "sf":
+            cp = loc["cp"]
+            with _sf_conn(cp) as c:
+                c.cursor().execute(f'CREATE DATABASE "{loc["database"]}"')
+            text = profile_yaml(self._profile_name(), subj.adapter, self.threads, account=cp["account"],
+                                account_env=cp["account_env"], user=cp["user"], role=cp["role"],
+                                warehouse=cp["warehouse"], password=cp["password"], password_env=cp["password_env"],
+                                database=loc["database"], schema=loc["schema"])
         elif loc["kind"] == "pg":
             cp = loc["cp"]
             if not loc["shared"]:  # a shared database: dbt creates the run's schema itself
