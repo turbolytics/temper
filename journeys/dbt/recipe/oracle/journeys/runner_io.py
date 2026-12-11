@@ -286,6 +286,21 @@ _OID_TYPES = {
 }
 
 
+_SF_TYPES = {
+    "REAL": "double precision", "TEXT": "text", "DATE": "date", "TIMESTAMP": "timestamp",
+    "TIMESTAMP_NTZ": "timestamp", "TIMESTAMP_LTZ": "timestamptz", "TIMESTAMP_TZ": "timestamptz",
+    "BOOLEAN": "boolean", "TIME": "time",
+}
+
+
+def sf_type(type_name: str, scale) -> str:
+    """A Snowflake column type, as the comparison names it. Every Snowflake number is
+    NUMBER (FIXED): a scale of 0 holds whole numbers, any other scale decimals."""
+    if type_name == "FIXED":
+        return "bigint" if not scale else "numeric"
+    return _SF_TYPES.get(type_name, type_name.lower())
+
+
 def _oid_type(oid) -> str:
     return _OID_TYPES.get(oid, f"oid:{oid}")
 
@@ -314,13 +329,18 @@ def built_relations(run_results: dict, manifest: dict = None) -> set:
     return out
 
 
-def canonical_key(rel: str, target_schema: str) -> str:
+def canonical_key(rel: str, target_schema: str, fold_case: bool = False) -> str:
     """Name a built model independent of its run's schema.
 
     A fresh run on a shared database (one database for every run) gets its own
     schema, j_ab12, so j_ab12.customers and j_ab12_elementary.t become public.customers
     and public_elementary.t, the names a fresh PostgreSQL database gives them.
+
+    fold_case (Snowflake): dbt v1 names PUBLIC.CUSTOMERS where dbt v2 may name
+    public.customers, so both become public.customers.
     """
+    if fold_case:
+        rel, target_schema = rel.lower(), target_schema.lower()
     schema, _, table = rel.partition(".")
     if schema == target_schema:
         schema = "public"
@@ -517,8 +537,9 @@ class LocalRunnerIO:
                 manifest = json.load(fh)
         except (OSError, ValueError):
             manifest = None
+        fold = self._loc(self.subject, self._db)["kind"] == "sf" if self._db else False
         for rel in built_relations(results, manifest):
-            into[canonical_key(rel, target_schema)] = rel
+            into[canonical_key(rel, target_schema, fold_case=fold)] = rel
 
     def build_reference(self, journey) -> None:
         """Run the journey once on the reference and keep what it built.
@@ -592,6 +613,8 @@ class LocalRunnerIO:
             types = {col: ch_type(t.name) for col, t in zip(columns, res.column_types)}
             rows = [{col: str(v) for col, v in zip(columns, r)} for r in res.result_rows]
             return Table(columns=columns, types=types, rows=rows)
+        if loc["kind"] == "sf":
+            return self._sf_table(loc, rel)
         quoted = ".".join(f'"{p}"' for p in rel.split("."))
         if loc["kind"] == "pg":
             cp = loc["cp"]
@@ -610,6 +633,26 @@ class LocalRunnerIO:
         columns = [d[0] for d in cur.description]
         types = {d[0]: duck_type(d[1]) for d in cur.description}
         rows = [{col: str(v) for col, v in zip(columns, r)} for r in cur.fetchall()]
+        return Table(columns=columns, types=types, rows=rows)
+
+    def _sf_table(self, loc, rel) -> Table:
+        """A Snowflake table by schema.table in any case: the exact names come from
+        INFORMATION_SCHEMA, then are quoted, so dbt v1's and dbt v2's names both resolve."""
+        from snowflake.connector.constants import FIELD_ID_TO_NAME
+
+        schema, _, table = rel.partition(".")
+        with _sf_conn(loc["cp"], database=loc["database"]) as c:
+            cur = c.cursor()
+            cur.execute("SELECT TABLE_SCHEMA, TABLE_NAME FROM INFORMATION_SCHEMA.TABLES "
+                        "WHERE UPPER(TABLE_SCHEMA) = %s AND UPPER(TABLE_NAME) = %s", (schema.upper(), table.upper()))
+            found = cur.fetchone()
+            if not found:
+                raise LookupError(f"no table {rel} in {loc['database']}")
+            cur.execute(f'SELECT * FROM "{found[0]}"."{found[1]}"')
+            columns = [d.name for d in cur.description]
+            types = {d.name: sf_type(FIELD_ID_TO_NAME.get(d.type_code, str(d.type_code)), d.scale)
+                     for d in cur.description}
+            rows = [{col: str(v) for col, v in zip(columns, r)} for r in cur.fetchall()]
         return Table(columns=columns, types=types, rows=rows)
 
     def fetch_table(self, subject, name: str) -> Table:

@@ -641,3 +641,26 @@ def test_a_snowflake_run_creates_its_own_database_and_writes_a_profile(monkeypat
     out = yaml.safe_load(text)["p"]["outputs"]["subject"]
     assert (out["type"], out["database"], out["schema"]) == ("snowflake", "J_1", "PUBLIC")
     assert "acme-x1" not in text and "tok" not in text
+
+
+def test_snowflake_relations_name_the_same_table_in_any_case():
+    """dbt v1 names J_1.PUBLIC.CUSTOMERS and dbt v2 may name "j_1"."public"."customers": one table."""
+    from journeys.runner_io import canonical_key
+    assert canonical_key("PUBLIC.CUSTOMERS", "PUBLIC", fold_case=True) == "public.customers"
+    assert canonical_key("public.customers", "PUBLIC", fold_case=True) == "public.customers"
+    assert canonical_key("PUBLIC_ELEMENTARY.DBT_MODELS", "PUBLIC", fold_case=True) == "public_elementary.dbt_models"
+
+
+def test_other_warehouses_keep_their_relation_case():
+    from journeys.runner_io import canonical_key
+    assert canonical_key("j_1.Customers", "j_1") == "public.Customers"
+
+
+@pytest.mark.parametrize("name,scale,want", [
+    ("FIXED", 0, "bigint"), ("FIXED", 2, "numeric"), ("REAL", None, "double precision"), ("TEXT", None, "text"),
+    ("DATE", None, "date"), ("TIMESTAMP_NTZ", None, "timestamp"), ("TIMESTAMP_LTZ", None, "timestamptz"),
+    ("TIMESTAMP_TZ", None, "timestamptz"), ("BOOLEAN", None, "boolean"), ("TIME", None, "time"),
+    ("VARIANT", None, "variant")])
+def test_snowflake_types_as_the_comparison_names_them(name, scale, want):
+    from journeys.runner_io import sf_type
+    assert sf_type(name, scale) == want
