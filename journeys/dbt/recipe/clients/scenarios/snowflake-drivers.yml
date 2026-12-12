@@ -237,6 +237,9 @@ scenarios:
     source: https://docs.snowflake.com/en/sql-reference/intro-summary-data-types
     read: '2026-12-12'
     sql: SELECT I, TO_GEOMETRY(V) AS V FROM (VALUES (1, 'POINT(1 2)'), (2, NULL)) AS t(I, V) ORDER BY I
+- id: vector
+  name: VECTOR values
+  steps:
   - phase: run
     cmd:
     - client
