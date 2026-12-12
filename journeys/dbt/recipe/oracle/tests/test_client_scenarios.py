@@ -45,3 +45,12 @@ def test_the_number_lattice_holds_the_values_drivers_lose():
     assert "9007199254740993" in lattice["number_38_0"]  # 2^53 + 1: the first integer a double can't hold
     assert "'nan'" in lattice["float"] and "'inf'" in lattice["float"]
     assert "-05:00" in lattice["timestamp_tz"] and "1969-12-31" in lattice["timestamp_ntz_9"]
+
+
+def test_only_the_errors_scenario_expects_errors_and_only_the_session_zone_compares_wall_clocks():
+    rules = {(s["id"], st["cmd"][2]): (st.get("expect"), st.get("compare")) for s in load() for st in s["steps"]}
+    expected = {k for k, (e, _) in rules.items() if e is not None}
+    assert expected == {("errors", "syntax"), ("errors", "missing-table"), ("errors", "division-by-zero")}
+    assert {e for e, _ in rules.values()} <= {None, "error"}
+    assert {k for k, (_, c) in rules.items() if c is not None} == {("session-settings", "ltz")}
+    assert rules[("session-settings", "ltz")][1] == "wall_clock"

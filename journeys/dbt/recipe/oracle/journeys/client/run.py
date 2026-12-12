@@ -9,6 +9,7 @@ import gzip
 import json
 import os
 import subprocess
+import sys
 import tempfile
 import uuid
 from typing import Optional, Tuple
@@ -41,6 +42,34 @@ def actions_from(spec: dict) -> list:
         out.append({"id": cmd[2], "action": cmd[1], "sql": s.get("sql"), "params": s.get("params"),
                     "cancel_after_s": s.get("cancel_after_s"), "n": s.get("n")})
     return out
+
+
+def step_rules(spec: dict) -> dict:
+    """Each step's rules for the runner, which never reach the client: compare (a comparison rule, e.g.
+    wall_clock) and expect ("error" where the scenario means the statement to fail)."""
+    return {s["cmd"][2]: {"compare": s.get("compare"), "expect": s.get("expect")}
+            for s in spec["implementation"]["steps"]}
+
+
+def _unexpected_error(actions: list, rules: dict, results: dict) -> Optional[str]:
+    """The reference's ending when a step it should pass fails: every column would fail it too and read
+    "same", so a reference that ran nothing must not read completed."""
+    by_id = {r.get("id"): r for r in results.get("results", [])}
+    for i, a in enumerate(actions, 1):
+        got = by_id.get(a["id"])
+        if got is None or (got.get("status") == "error" and rules[a["id"]]["expect"] != "error"):
+            message = ((got or {}).get("error") or {}).get("message") or "no result"
+            return f"stopped at step {i}: {message[:200]}"
+    return None
+
+
+def _drop(cp: dict, db: str) -> None:
+    """Drop the run's database. A failed drop is logged, never allowed to replace the run's outcome."""
+    try:
+        with runner_io._sf_conn(cp) as c:
+            c.cursor().execute(f'DROP DATABASE IF EXISTS "{db}"')
+    except Exception as e:  # noqa: BLE001 - the results stand; the leftover database is named for cleanup
+        print(f"could not drop {db}: {type(e).__name__}", file=sys.stderr)
 
 
 def client_for(bindings: list) -> Tuple[str, Subject]:
@@ -94,8 +123,7 @@ def run_actions(client: str, actions: list, subject: Subject, out: str, timeout:
             with open(results_path) as fh:
                 return _redact(json.load(fh), secrets)
     finally:
-        with runner_io._sf_conn(cp) as c:
-            c.cursor().execute(f'DROP DATABASE IF EXISTS "{db}"')
+        _drop(cp, db)
 
 
 def client_cell(spec: dict, out: str, reference: Optional[dict]) -> CellResult:
@@ -105,11 +133,17 @@ def client_cell(spec: dict, out: str, reference: Optional[dict]) -> CellResult:
     ref_tables = (reference or {}).get("tables") or {}
     cell = CellResult(journey=spec["scenario"], subject=subject.id, reference=subject.id + ".reference",
                       reference_ending=(reference or {}).get("ending"))
+    rules = step_rules(spec)
     try:
         results = run_actions(client, actions, subject, out)
     except ClientFailed as e:
         cell.runs.append(RunResult(step_outcomes=[], ending=f"crashed: {e}", crash_count=1,
                                    evidence={"client": {"stderr": e.stderr}}))
+        return cell
+    except Exception as e:  # noqa: BLE001 - setup, a misshapen results file: a crash, redacted, not a traceback
+        message = _redact(f"{type(e).__name__}: {e}"[:500], _secrets(subject))
+        cell.runs.append(RunResult(step_outcomes=[], ending=f"crashed: {message}", crash_count=1,
+                                   evidence={"runner": {"error": message}}))
         return cell
     cell.dbt_version = results.get("driver")
     by_id = {r.get("id"): r for r in results.get("results", [])}
@@ -119,9 +153,10 @@ def client_cell(spec: dict, out: str, reference: Optional[dict]) -> CellResult:
         outcomes.append("passed" if got.get("status") in ("ok", "cancelled") else "failed")
         ref = ref_tables.get(a["id"])
         if ref is None:
-            outputs[a["id"]] = {"equal": False, "difference": "not run on the reference", "rule": None}
+            outputs[a["id"]] = {"equal": False, "difference": "not run on the reference",
+                                "rule": rules[a["id"]]["compare"]}
             continue
-        outputs[a["id"]] = compare_action(ref, got)
+        outputs[a["id"]] = compare_action(ref, got, rule=rules[a["id"]]["compare"], sql=a.get("sql"))
         if ending == "completed" and ref.get("status") in ("ok", "cancelled") and got.get("status") == "error":
             ending = f"stopped at step {i}: {((got.get('error') or {}).get('message') or '')[:200]}"
     evidence = {"results": {r["id"]: {k: r.get(k) for k in ("elapsed_ms", "types", "error")}
@@ -143,11 +178,15 @@ def client_reference(spec: dict, out: str) -> dict:
     """oracle reference for a client scenario: run the reference driver once and save its results."""
     os.makedirs(out, exist_ok=True)
     client, subject = client_for(spec["bindings"])
+    actions = actions_from(spec)
     try:
-        results = run_actions(client, actions_from(spec), subject, out)
-        saved = {"ending": "completed", "tables": {r["id"]: r for r in results.get("results", []) if "id" in r}}
+        results = run_actions(client, actions, subject, out)
+        saved = {"ending": _unexpected_error(actions, step_rules(spec), results) or "completed",
+                 "tables": {r["id"]: r for r in results.get("results", []) if "id" in r}}
     except ClientFailed as e:
         saved = {"ending": f"stopped: {e}", "tables": {}}
+    except Exception as e:  # noqa: BLE001 - redacted below, like every saved field
+        saved = {"ending": f"stopped: {type(e).__name__}: {e}"[:500], "tables": {}}
     saved = _redact(saved, _secrets(subject))
     with gzip.open(os.path.join(out, "reference.json.gz"), "wt") as fh:
         json.dump(saved, fh)

@@ -20,6 +20,30 @@ const options = () => ({
   schema: 'PUBLIC',
 });
 
+// The zone's offset in minutes at an instant: snowflake-sdk gives TIMESTAMP_TZ's as a number of minutes
+// and TIMESTAMP_LTZ's as the session's zone name.
+function offsetMinutes(tz, ms) {
+  if (typeof tz === 'number') return tz;
+  if (!tz || tz === 'UTC') return 0;
+  const name = new Intl.DateTimeFormat('en-US', { timeZone: tz, timeZoneName: 'longOffset' })
+    .formatToParts(new Date(ms)).find((p) => p.type === 'timeZoneName').value; // "GMT-04:00" or "GMT"
+  const m = /GMT([+-])(\d{2}):(\d{2})/.exec(name);
+  return m ? (m[1] === '-' ? -1 : 1) * (Number(m[2]) * 60 + Number(m[3])) : 0;
+}
+
+// snowflake-sdk's timestamps are Dates that also carry nanoseconds and the zone the driver applied
+// (getNanoSeconds, getTimezone). toISOString() would keep only milliseconds in UTC, so render from those.
+function timestamp(v, t) {
+  const secs = Math.floor(v.getTime() / 1000); // floor: 1969-12-31T23:59:59.999999999 is second -1
+  const nanos = v.getNanoSeconds();
+  const frac = nanos ? '.' + String(nanos).padStart(9, '0') : '';
+  if (t === 'timestamp_ntz') return new Date(secs * 1000).toISOString().slice(0, 19) + frac;
+  const off = offsetMinutes(v.getTimezone(), secs * 1000);
+  const local = new Date((secs + off * 60) * 1000).toISOString().slice(0, 19);
+  const a = Math.abs(off);
+  return local + frac + (off < 0 ? '-' : '+') + String(Math.floor(a / 60)).padStart(2, '0') + ':' + String(a % 60).padStart(2, '0');
+}
+
 // By the column's SQL type: snowflake-sdk returns DATE and every TIMESTAMP as a JavaScript Date, and
 // parses VARIANT, OBJECT and ARRAY into JavaScript values.
 function render(v, type) {
@@ -30,6 +54,7 @@ function render(v, type) {
   if (Buffer.isBuffer(v)) return v.toString('hex');
   if (v instanceof Date) {
     if (t === 'date') return v.toISOString().slice(0, 10);
+    if (t.startsWith('timestamp') && typeof v.getNanoSeconds === 'function') return timestamp(v, t);
     if (t === 'timestamp_ntz') return v.toISOString().replace(/Z$/, '');
     return v.toISOString();
   }

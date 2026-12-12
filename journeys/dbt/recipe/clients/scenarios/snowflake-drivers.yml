@@ -305,6 +305,7 @@ scenarios:
     source: https://docs.snowflake.com/en/sql-reference/intro-summary-data-types
     read: '2026-12-12'
     sql: SELEC 1
+    expect: error
   - phase: run
     cmd:
     - client
@@ -314,6 +315,7 @@ scenarios:
     source: https://docs.snowflake.com/en/sql-reference/intro-summary-data-types
     read: '2026-12-12'
     sql: SELECT * FROM NO_SUCH_TABLE
+    expect: error
   - phase: run
     cmd:
     - client
@@ -323,6 +325,7 @@ scenarios:
     source: https://docs.snowflake.com/en/sql-reference/intro-summary-data-types
     read: '2026-12-12'
     sql: SELECT 1/0 AS X
+    expect: error
 - id: large-result
   name: A large result, in chunks
   steps:
@@ -430,3 +433,4 @@ scenarios:
     source: https://docs.snowflake.com/en/sql-reference/intro-summary-data-types
     read: '2026-12-12'
     sql: SELECT '2024-07-01 12:00:00 +00:00'::TIMESTAMP_LTZ AS T
+    compare: wall_clock

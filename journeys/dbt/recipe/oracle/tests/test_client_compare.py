@@ -30,13 +30,45 @@ def test_infinity_and_nan_compare_by_meaning_across_languages(a, b, equal):
     ("5e-324", "4.9E-324", True),                                  # the smallest double, printed by Python and Java
     ("1.7976931348623157e+308", "1.7976931348623157E308", True),
     ("0.1", "0.10000000000000001", True),                          # one double, two printings
-    ("99999999999999999999999999999999999999", "1e+38", False),    # 38 digits: exact, so precision loss shows
-    ("-9223372036854775808", "-9223372036854776000", False),       # 19 digits: exact
-    ("9.9999999999999999999999999999999999999", "10", False),
-    ("10.50", "10.51", False),
 ])
-def test_values_that_fit_a_double_compare_as_doubles_longer_ones_exactly(a, b, equal):
+def test_values_in_a_float_column_compare_as_doubles(a, b, equal):
+    assert same_value(a, b, as_double=True) is equal
+
+
+@pytest.mark.parametrize("a,b", [
+    ("9007199254740993", "9007199254740992"),                      # 2^53 + 1: the first integer a double can't hold
+    ("12345678901234567", "1.2345678901234568e+16"),
+    ("99999999999999999", "1e+17"),
+    ("99999999999999999999999999999999999999", "1e+38"),
+    ("-9223372036854775808", "-9223372036854776000"),
+    ("9.9999999999999999999999999999999999999", "10"),
+    ("0.1", "0.10000000000000001"),                                # NUMBER: a double's printing is a different value
+])
+def test_values_outside_a_float_column_compare_exactly(a, b):
+    assert same_value(a, b) is False
+
+
+def test_an_action_compares_doubles_only_in_the_references_float_columns():
+    ref = {"id": "f", "status": "ok", "columns": ["F", "N"], "types": ["REAL", "FIXED"], "rows": [["5e-324", "9007199254740993"]]}
+    assert compare_action(ref, {**ref, "rows": [["4.9E-324", "9007199254740993"]]})["equal"]
+    assert not compare_action(ref, {**ref, "rows": [["5e-324", "9007199254740992"]]})["equal"]
+
+
+@pytest.mark.parametrize("a,b,equal", [
+    ("9999-12-31T23:59:59.999999999", "9999-12-31T23:59:59.999999", False),   # nanoseconds count
+    ("2024-03-10T02:30:00.1234567", "2024-03-10T02:30:00.123456700", True),
+    ("2024-03-10T02:30:00.000000001+00:00", "2024-03-09T21:30:00.000000001-05:00", True),
+    ("2024-03-10T02:30:00.000000001+00:00", "2024-03-09T21:30:00-05:00", False),
+])
+def test_timestamps_compare_to_the_nanosecond(a, b, equal):
     assert same_value(a, b) is equal
+
+
+def test_a_wall_clock_action_compares_the_offset_a_driver_applied_not_only_the_instant():
+    ref = {"id": "ltz", "status": "ok", "columns": ["T"], "rows": [["2024-07-01T08:00:00-04:00"]]}
+    assert compare_action(ref, {**ref, "rows": [["2024-07-01T08:00:00-04:00"]]}, rule="wall_clock")["equal"]
+    assert not compare_action(ref, {**ref, "rows": [["2024-07-01T12:00:00+00:00"]]}, rule="wall_clock")["equal"]
+    assert compare_action(ref, {**ref, "rows": [["2024-07-01T12:00:00+00:00"]]})["equal"]  # same instant otherwise
 
 
 @pytest.mark.parametrize("a,b,equal", [
@@ -73,3 +105,11 @@ def test_cancel_compares_status_and_the_follow_up():
     assert compare_action(ref, dict(ref))["equal"]
     assert not compare_action(ref, {**ref, "status": "ok"})["equal"]
     assert not compare_action(ref, {**ref, "after": None})["equal"]
+
+
+def test_a_row_count_is_compared_only_for_dml():
+    ref = {"id": "x", "status": "ok", "rowcount": 1}
+    assert compare_action(ref, {**ref, "rowcount": None}, sql="CREATE TABLE T (I INT)")["equal"]
+    assert compare_action(ref, {**ref, "rowcount": 0}, sql="ALTER SESSION SET TIMEZONE = 'UTC'")["equal"]
+    assert not compare_action(ref, {**ref, "rowcount": 0}, sql="  insert into T values (1)")["equal"]
+    assert not compare_action(ref, {**ref, "rowcount": 0}, sql="DELETE FROM T")["equal"]

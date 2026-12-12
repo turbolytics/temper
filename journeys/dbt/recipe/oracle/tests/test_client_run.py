@@ -82,11 +82,81 @@ def test_steps_become_protocol_actions():
     spec = spec_for("/x", steps=[step("connect", "c"), step("query", "q", sql="SELECT 1", params=["a"]),
                                  step("cancel", "x", sql="SELECT SYSTEM$WAIT(30)", cancel_after_s=2),
                                  step("concurrent", "p", sql="SELECT 1", n=8)])
+    base = {"sql": None, "params": None, "cancel_after_s": None, "n": None}
     assert client_run.actions_from(spec) == [
-        {"id": "c", "action": "connect", "sql": None, "params": None, "cancel_after_s": None, "n": None},
-        {"id": "q", "action": "query", "sql": "SELECT 1", "params": ["a"], "cancel_after_s": None, "n": None},
-        {"id": "x", "action": "cancel", "sql": "SELECT SYSTEM$WAIT(30)", "params": None, "cancel_after_s": 2, "n": None},
-        {"id": "p", "action": "concurrent", "sql": "SELECT 1", "params": None, "cancel_after_s": None, "n": 8}]
+        {**base, "id": "c", "action": "connect"},
+        {**base, "id": "q", "action": "query", "sql": "SELECT 1", "params": ["a"]},
+        {**base, "id": "x", "action": "cancel", "sql": "SELECT SYSTEM$WAIT(30)", "cancel_after_s": 2},
+        {**base, "id": "p", "action": "concurrent", "sql": "SELECT 1", "n": 8}]
+
+
+def test_the_runner_keeps_a_steps_compare_rule_and_expected_error_out_of_the_actions():
+    spec = spec_for("/x", steps=[step("query", "q", sql="SELECT 1", compare="wall_clock"),
+                                 step("query", "e", sql="SELECT 1/0", expect="error")])
+    assert [set(a) for a in client_run.actions_from(spec)] == [{"id", "action", "sql", "params", "cancel_after_s", "n"}] * 2
+    assert client_run.step_rules(spec) == {"q": {"compare": "wall_clock", "expect": None},
+                                           "e": {"compare": None, "expect": "error"}}
+
+
+def test_a_steps_compare_rule_reaches_the_comparison(tmp_path, snowflake):
+    ref = {"driver": "ref", "results": [{"id": "q", "status": "ok", "columns": ["T"], "rows": [["2024-07-01T08:00:00-04:00"]]}]}
+    got = {"driver": "d", "results": [{"id": "q", "status": "ok", "columns": ["T"], "rows": [["2024-07-01T12:00:00+00:00"]]}]}
+    spec = spec_for(fake_client(tmp_path, got), steps=[step("query", "q", sql="SELECT 1", compare="wall_clock")])
+    run = client_run.client_cell(spec, str(tmp_path / "out"), ref_of(ref)).runs[0]
+    assert run.outputs["q"]["equal"] is False and run.outputs["q"]["rule"] == "wall_clock"
+
+
+def test_a_ddl_row_count_never_makes_a_cell_different(tmp_path, snowflake):
+    ref = {"driver": "ref", "results": [{"id": "t", "status": "ok", "rowcount": 1}]}
+    got = {"driver": "d", "results": [{"id": "t", "status": "ok"}]}  # no row count, as Node reports DDL
+    spec = spec_for(fake_client(tmp_path, got), steps=[step("execute", "t", sql="CREATE TABLE T (I INT)")])
+    assert client_run.client_cell(spec, str(tmp_path / "out"), ref_of(ref)).runs[0].outputs["t"]["equal"]
+
+
+def test_a_reference_whose_step_fails_unexpectedly_is_stopped_not_completed(tmp_path, snowflake):
+    denied = {"driver": "ref", "results": [
+        {"id": "c", "status": "error", "error": {"code": "000606", "message": "No active warehouse"}},
+        {"id": "e", "status": "error", "error": {"code": "100051", "message": "Division by zero"}}]}
+    spec = spec_for(fake_client(tmp_path, denied), steps=[step("connect", "c"), step("query", "e", sql="SELECT 1/0", expect="error")])
+    saved = client_run.client_reference(spec, str(tmp_path / "ref"))
+    assert saved["ending"].startswith("stopped at step 1") and "No active warehouse" in saved["ending"]
+    expected = {"driver": "ref", "results": [denied["results"][1]]}
+    spec = spec_for(fake_client(tmp_path, expected), steps=[step("query", "e", sql="SELECT 1/0", expect="error")])
+    assert client_run.client_reference(spec, str(tmp_path / "ref2"))["ending"] == "completed"
+
+
+def test_a_failure_outside_the_client_is_a_redacted_crash_not_a_traceback(tmp_path, snowflake, monkeypatch):
+    def boom(cp, database=None):
+        raise RuntimeError("could not reach https://acme-x1.snowflakecomputing.com")
+    monkeypatch.setattr(runner_io, "_sf_conn", boom)
+    out = tmp_path / "out"
+    assert client_run.main_cell(spec_for(fake_client(tmp_path, OK)), str(out), ref_of(OK)) == 0
+    run = read_ledger(str(out / "ledger.jsonl")).runs[0]
+    assert run.crash_count == 1 and run.ending.startswith("crashed:")
+    assert "acme-x1" not in open(out / "ledger.jsonl").read().lower()
+    saved = client_run.client_reference(spec_for(fake_client(tmp_path, OK)), str(tmp_path / "ref"))
+    assert saved["ending"].startswith("stopped") and "acme-x1" not in json.dumps(saved).lower()
+
+
+def test_a_failed_drop_keeps_the_runs_results(tmp_path, snowflake, monkeypatch):
+    real = runner_io._sf_conn
+
+    class Failing:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def cursor(self):
+            return self
+
+        def execute(self, q, *a):
+            raise RuntimeError("drop failed")
+
+    monkeypatch.setattr(runner_io, "_sf_conn", lambda cp, database=None: real(cp) if not snowflake else Failing())
+    run = client_run.client_cell(spec_for(fake_client(tmp_path, OK)), str(tmp_path / "out"), ref_of(OK)).runs[0]
+    assert run.ending == "completed" and all(v["equal"] for v in run.outputs.values())
 
 
 def test_a_driver_version_picks_its_client():

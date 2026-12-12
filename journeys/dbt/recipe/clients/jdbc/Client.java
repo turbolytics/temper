@@ -47,10 +47,25 @@ public class Client {
             for (int i = 0; i < b.length; i++) { out[2 * i] = HEX[(b[i] >> 4) & 0xf]; out[2 * i + 1] = HEX[b[i] & 0xf]; }
             return new String(out);
         }
+        // java.sql.Time holds milliseconds; its toString() prints only hh:mm:ss, so render from getTime().
+        if (v instanceof java.sql.Time) {
+            long ms = ((java.sql.Time) v).getTime();
+            long local = Math.floorMod(ms + java.util.TimeZone.getDefault().getOffset(ms), 86_400_000L);
+            return java.time.LocalTime.ofNanoOfDay(local * 1_000_000L).format(java.time.format.DateTimeFormatter.ISO_LOCAL_TIME);
+        }
         // By the column's SQL type: TIMESTAMP_NTZ is a wall-clock time, so its fields render with no offset
-        // (toInstant() would also switch Java's calendar for dates before 1582); LTZ and TZ are instants.
-        if (v instanceof Timestamp) return type != null && type.toUpperCase().contains("NTZ")
-                ? ((Timestamp) v).toLocalDateTime().toString() : ((Timestamp) v).toInstant().toString();
+        // (toInstant() would also switch Java's calendar for dates before 1582). For LTZ and TZ the driver
+        // returns a Timestamp that carries the zone it applied (SnowflakeTimestampWithTimezone, in an internal
+        // package, so by its public toZonedDateTime()); render that zone, not UTC.
+        if (v instanceof Timestamp) {
+            if (type != null && type.toUpperCase().contains("NTZ")) return ((Timestamp) v).toLocalDateTime().toString();
+            try {
+                Object z = v.getClass().getMethod("toZonedDateTime").invoke(v);
+                return ((java.time.ZonedDateTime) z).format(java.time.format.DateTimeFormatter.ISO_OFFSET_DATE_TIME);
+            } catch (ReflectiveOperationException e) {
+                return ((Timestamp) v).toInstant().toString();
+            }
+        }
         return v.toString();
     }
 
