@@ -50,6 +50,7 @@ def test_the_number_lattice_holds_the_values_drivers_lose():
     assert "99999999999999999999999999999999999999" in lattice["number_38_0"]
     assert "9007199254740993" in lattice["number_38_0"]  # 2^53 + 1: the first integer a double can't hold
     assert "'nan'" in lattice["float"] and "'inf'" in lattice["float"]
+    assert "'2.718281828459045'" in lattice["float"] and "'0.30000000000000004'" in lattice["float"]  # 16-17 digits
     assert "-05:00" in lattice["timestamp_tz"] and "1969-12-31" in lattice["timestamp_ntz_9"]
 
 

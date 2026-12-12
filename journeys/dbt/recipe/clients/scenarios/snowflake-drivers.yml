@@ -87,10 +87,12 @@ scenarios:
     - client
     - query
     - float
-    quote: SELECT I, V::FLOAT AS V FROM (VALUES (1, '1.7976931348623157e308'), (2, '5e-324'), (3, '0.1'), (4, 'inf'), (5, '-inf'), (6, 'nan'), (7, NULL)) AS t(I, V) ORDER BY I
+    quote: SELECT I, V::FLOAT AS V FROM (VALUES (1, '1.7976931348623157e308'), (2, '5e-324'), (3, '0.1'), (4, '0.30000000000000004'), (5, '2.718281828459045'), (6, '123456789.12345679'), (7, 'inf'), (8,
+      '-inf'), (9, 'nan'), (10, NULL)) AS t(I, V) ORDER BY I
     source: https://docs.snowflake.com/en/sql-reference/intro-summary-data-types
     read: '2026-12-12'
-    sql: SELECT I, V::FLOAT AS V FROM (VALUES (1, '1.7976931348623157e308'), (2, '5e-324'), (3, '0.1'), (4, 'inf'), (5, '-inf'), (6, 'nan'), (7, NULL)) AS t(I, V) ORDER BY I
+    sql: SELECT I, V::FLOAT AS V FROM (VALUES (1, '1.7976931348623157e308'), (2, '5e-324'), (3, '0.1'), (4, '0.30000000000000004'), (5, '2.718281828459045'), (6, '123456789.12345679'), (7, 'inf'), (8, '-inf'),
+      (9, 'nan'), (10, NULL)) AS t(I, V) ORDER BY I
   - phase: run
     cmd:
     - client
