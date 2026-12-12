@@ -18,7 +18,7 @@ from concurrent.futures import ThreadPoolExecutor
 from importlib import metadata
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from render import render  # noqa: E402
+from render import render, type_name  # noqa: E402
 
 PACKAGES = {"connector": "snowflake-connector-python", "adbc": "adbc-driver-snowflake", "odbc": "pyodbc"}
 
@@ -87,10 +87,19 @@ def run_sql(cur, sql, params):
         cur.execute(sql)
 
 
+def _names():
+    try:
+        from snowflake.connector.constants import FIELD_ID_TO_NAME
+        return FIELD_ID_TO_NAME
+    except ImportError:
+        return None
+
+
 def fetch(cur):
     desc = cur.description or []
     rows = cur.fetchall() if desc else []
-    return ([d[0] for d in desc], [str(d[1]) for d in desc], [[render(v) for v in row] for row in rows])
+    names = _names()
+    return ([d[0] for d in desc], [type_name(d[1], names) for d in desc], [[render(v) for v in row] for row in rows])
 
 
 def cancelled(e):

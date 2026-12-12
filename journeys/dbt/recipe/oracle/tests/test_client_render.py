@@ -29,3 +29,11 @@ def test_error_codes_compare_as_numbers_across_drivers():
     ref = {"id": "e", "status": "error", "error": {"code": "001003"}}
     assert compare_action(ref, {"id": "e", "status": "error", "error": {"code": "1003"}})["equal"]
     assert not compare_action(ref, {"id": "e", "status": "error", "error": {"code": "2003"}})["equal"]
+
+
+def test_the_connectors_type_codes_become_the_type_names_the_comparison_reads():
+    from render import type_name
+    names = {0: "FIXED", 1: "REAL", 2: "TEXT"}  # the connector's FIELD_ID_TO_NAME, which the runner image has
+    assert type_name(1, names) == "REAL" and type_name(0, names) == "FIXED"
+    assert type_name("NUMBER") == "NUMBER"  # a driver that already gives a name keeps it
+    assert type_name(1) == "1"  # no map: the code, never a guess

@@ -22,3 +22,12 @@ def render(value) -> Optional[str]:
     if isinstance(value, (dict, list)):
         return json.dumps(value)
     return str(value)
+
+
+def type_name(code, names=None) -> str:
+    """The column's type name. The Python connector's description gives an integer type code (1 is REAL),
+    named by its FIELD_ID_TO_NAME (passed as names); the comparison reads names, e.g. to compare a FLOAT
+    column's values as doubles."""
+    if names and isinstance(code, int) and not isinstance(code, bool):
+        return names.get(code, str(code))
+    return str(code)
