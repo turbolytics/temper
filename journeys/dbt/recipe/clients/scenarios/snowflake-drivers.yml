@@ -1,0 +1,436 @@
+comment: The Snowflake driver parity scenarios (runner.client). One implementation per scenario; each step is a client protocol action. See docs/superpowers/plans/2026-12-12-snowflake-driver-parity.md.
+scenarios:
+- id: connect
+  name: Connect
+  steps:
+  - phase: run
+    cmd:
+    - client
+    - connect
+    - connect
+    quote: snowflake.connector.connect(...)
+    source: https://docs.snowflake.com/en/developer-guide/python-connector/python-connector-example
+    read: '2026-12-12'
+- id: count
+  name: SELECT COUNT(*)
+  steps:
+  - phase: run
+    cmd:
+    - client
+    - execute
+    - create
+    quote: CREATE TABLE T (ID INT, NAME VARCHAR)
+    source: https://docs.snowflake.com/en/sql-reference/intro-summary-data-types
+    read: '2026-12-12'
+    sql: CREATE TABLE T (ID INT, NAME VARCHAR)
+  - phase: run
+    cmd:
+    - client
+    - execute
+    - load
+    quote: INSERT INTO T SELECT SEQ4(), 'row ' || SEQ4() FROM TABLE(GENERATOR(ROWCOUNT => 1000))
+    source: https://docs.snowflake.com/en/sql-reference/intro-summary-data-types
+    read: '2026-12-12'
+    sql: INSERT INTO T SELECT SEQ4(), 'row ' || SEQ4() FROM TABLE(GENERATOR(ROWCOUNT => 1000))
+  - phase: run
+    cmd:
+    - client
+    - query
+    - count
+    quote: SELECT COUNT(*) AS N FROM T
+    source: https://docs.snowflake.com/en/sql-reference/intro-summary-data-types
+    read: '2026-12-12'
+    sql: SELECT COUNT(*) AS N FROM T
+- id: type-lattice
+  name: Every Snowflake type, at its edges
+  steps:
+  - phase: run
+    cmd:
+    - client
+    - query
+    - number_38_0
+    quote: SELECT I, V::NUMBER(38,0) AS V FROM (VALUES (1, '99999999999999999999999999999999999999'), (2, '-99999999999999999999999999999999999999'), (3, '0'), (4, '9007199254740993'), (5, NULL)) AS t(I,
+      V) ORDER BY I
+    source: https://docs.snowflake.com/en/sql-reference/intro-summary-data-types
+    read: '2026-12-12'
+    sql: SELECT I, V::NUMBER(38,0) AS V FROM (VALUES (1, '99999999999999999999999999999999999999'), (2, '-99999999999999999999999999999999999999'), (3, '0'), (4, '9007199254740993'), (5, NULL)) AS t(I,
+      V) ORDER BY I
+  - phase: run
+    cmd:
+    - client
+    - query
+    - number_38_37
+    quote: SELECT I, V::NUMBER(38,37) AS V FROM (VALUES (1, '9.9999999999999999999999999999999999999'), (2, '-0.0000000000000000000000000000000000001'), (3, NULL)) AS t(I, V) ORDER BY I
+    source: https://docs.snowflake.com/en/sql-reference/intro-summary-data-types
+    read: '2026-12-12'
+    sql: SELECT I, V::NUMBER(38,37) AS V FROM (VALUES (1, '9.9999999999999999999999999999999999999'), (2, '-0.0000000000000000000000000000000000001'), (3, NULL)) AS t(I, V) ORDER BY I
+  - phase: run
+    cmd:
+    - client
+    - query
+    - number_10_2
+    quote: SELECT I, V::NUMBER(10,2) AS V FROM (VALUES (1, '10.50'), (2, '-0.01'), (3, '99999999.99'), (4, NULL)) AS t(I, V) ORDER BY I
+    source: https://docs.snowflake.com/en/sql-reference/intro-summary-data-types
+    read: '2026-12-12'
+    sql: SELECT I, V::NUMBER(10,2) AS V FROM (VALUES (1, '10.50'), (2, '-0.01'), (3, '99999999.99'), (4, NULL)) AS t(I, V) ORDER BY I
+  - phase: run
+    cmd:
+    - client
+    - query
+    - int
+    quote: SELECT I, V::INT AS V FROM (VALUES (1, '2147483648'), (2, '-9223372036854775808'), (3, '9223372036854775807'), (4, NULL)) AS t(I, V) ORDER BY I
+    source: https://docs.snowflake.com/en/sql-reference/intro-summary-data-types
+    read: '2026-12-12'
+    sql: SELECT I, V::INT AS V FROM (VALUES (1, '2147483648'), (2, '-9223372036854775808'), (3, '9223372036854775807'), (4, NULL)) AS t(I, V) ORDER BY I
+  - phase: run
+    cmd:
+    - client
+    - query
+    - float
+    quote: SELECT I, V::FLOAT AS V FROM (VALUES (1, '1.7976931348623157e308'), (2, '5e-324'), (3, '0.1'), (4, 'inf'), (5, '-inf'), (6, 'nan'), (7, NULL)) AS t(I, V) ORDER BY I
+    source: https://docs.snowflake.com/en/sql-reference/intro-summary-data-types
+    read: '2026-12-12'
+    sql: SELECT I, V::FLOAT AS V FROM (VALUES (1, '1.7976931348623157e308'), (2, '5e-324'), (3, '0.1'), (4, 'inf'), (5, '-inf'), (6, 'nan'), (7, NULL)) AS t(I, V) ORDER BY I
+  - phase: run
+    cmd:
+    - client
+    - query
+    - varchar
+    quote: SELECT I, V::VARCHAR AS V FROM (VALUES (1, ''), (2, 'naïve 🧊'), (3, 'line1\nline2'), (4, 'tab\there'), (5, NULL)) AS t(I, V) ORDER BY I
+    source: https://docs.snowflake.com/en/sql-reference/intro-summary-data-types
+    read: '2026-12-12'
+    sql: SELECT I, V::VARCHAR AS V FROM (VALUES (1, ''), (2, 'naïve 🧊'), (3, 'line1\nline2'), (4, 'tab\there'), (5, NULL)) AS t(I, V) ORDER BY I
+  - phase: run
+    cmd:
+    - client
+    - query
+    - char
+    quote: SELECT I, V::CHAR(5) AS V FROM (VALUES (1, 'ab'), (2, 'abcde'), (3, NULL)) AS t(I, V) ORDER BY I
+    source: https://docs.snowflake.com/en/sql-reference/intro-summary-data-types
+    read: '2026-12-12'
+    sql: SELECT I, V::CHAR(5) AS V FROM (VALUES (1, 'ab'), (2, 'abcde'), (3, NULL)) AS t(I, V) ORDER BY I
+  - phase: run
+    cmd:
+    - client
+    - query
+    - binary
+    quote: SELECT I, TO_BINARY(V, 'HEX') AS V FROM (VALUES (1, ''), (2, 'DEADBEEF'), (3, '00FF'), (4, NULL)) AS t(I, V) ORDER BY I
+    source: https://docs.snowflake.com/en/sql-reference/intro-summary-data-types
+    read: '2026-12-12'
+    sql: SELECT I, TO_BINARY(V, 'HEX') AS V FROM (VALUES (1, ''), (2, 'DEADBEEF'), (3, '00FF'), (4, NULL)) AS t(I, V) ORDER BY I
+  - phase: run
+    cmd:
+    - client
+    - query
+    - boolean
+    quote: SELECT I, V::BOOLEAN AS V FROM (VALUES (1, 'true'), (2, 'false'), (3, NULL)) AS t(I, V) ORDER BY I
+    source: https://docs.snowflake.com/en/sql-reference/intro-summary-data-types
+    read: '2026-12-12'
+    sql: SELECT I, V::BOOLEAN AS V FROM (VALUES (1, 'true'), (2, 'false'), (3, NULL)) AS t(I, V) ORDER BY I
+  - phase: run
+    cmd:
+    - client
+    - query
+    - date
+    quote: SELECT I, V::DATE AS V FROM (VALUES (1, '0001-01-01'), (2, '1969-12-31'), (3, '1970-01-01'), (4, '2024-02-29'), (5, '9999-12-31'), (6, NULL)) AS t(I, V) ORDER BY I
+    source: https://docs.snowflake.com/en/sql-reference/intro-summary-data-types
+    read: '2026-12-12'
+    sql: SELECT I, V::DATE AS V FROM (VALUES (1, '0001-01-01'), (2, '1969-12-31'), (3, '1970-01-01'), (4, '2024-02-29'), (5, '9999-12-31'), (6, NULL)) AS t(I, V) ORDER BY I
+  - phase: run
+    cmd:
+    - client
+    - query
+    - time_9
+    quote: SELECT I, V::TIME(9) AS V FROM (VALUES (1, '00:00:00'), (2, '23:59:59.999999999'), (3, '12:34:56.123456789'), (4, NULL)) AS t(I, V) ORDER BY I
+    source: https://docs.snowflake.com/en/sql-reference/intro-summary-data-types
+    read: '2026-12-12'
+    sql: SELECT I, V::TIME(9) AS V FROM (VALUES (1, '00:00:00'), (2, '23:59:59.999999999'), (3, '12:34:56.123456789'), (4, NULL)) AS t(I, V) ORDER BY I
+  - phase: run
+    cmd:
+    - client
+    - query
+    - time_3
+    quote: SELECT I, V::TIME(3) AS V FROM (VALUES (1, '12:34:56.789'), (2, NULL)) AS t(I, V) ORDER BY I
+    source: https://docs.snowflake.com/en/sql-reference/intro-summary-data-types
+    read: '2026-12-12'
+    sql: SELECT I, V::TIME(3) AS V FROM (VALUES (1, '12:34:56.789'), (2, NULL)) AS t(I, V) ORDER BY I
+  - phase: run
+    cmd:
+    - client
+    - query
+    - timestamp_ntz_9
+    quote: SELECT I, V::TIMESTAMP_NTZ(9) AS V FROM (VALUES (1, '0001-01-01 00:00:00'), (2, '1969-12-31 23:59:59.999999999'), (3, '2024-03-10 02:30:00'), (4, '9999-12-31 23:59:59.999999999'), (5, NULL))
+      AS t(I, V) ORDER BY I
+    source: https://docs.snowflake.com/en/sql-reference/intro-summary-data-types
+    read: '2026-12-12'
+    sql: SELECT I, V::TIMESTAMP_NTZ(9) AS V FROM (VALUES (1, '0001-01-01 00:00:00'), (2, '1969-12-31 23:59:59.999999999'), (3, '2024-03-10 02:30:00'), (4, '9999-12-31 23:59:59.999999999'), (5, NULL)) AS
+      t(I, V) ORDER BY I
+  - phase: run
+    cmd:
+    - client
+    - query
+    - timestamp_ntz_0
+    quote: SELECT I, V::TIMESTAMP_NTZ(0) AS V FROM (VALUES (1, '2024-03-10 02:30:00'), (2, NULL)) AS t(I, V) ORDER BY I
+    source: https://docs.snowflake.com/en/sql-reference/intro-summary-data-types
+    read: '2026-12-12'
+    sql: SELECT I, V::TIMESTAMP_NTZ(0) AS V FROM (VALUES (1, '2024-03-10 02:30:00'), (2, NULL)) AS t(I, V) ORDER BY I
+  - phase: run
+    cmd:
+    - client
+    - query
+    - timestamp_ltz
+    quote: SELECT I, V::TIMESTAMP_LTZ(9) AS V FROM (VALUES (1, '2024-03-10 07:30:00 +00:00'), (2, '1969-12-31 23:59:59 +00:00'), (3, NULL)) AS t(I, V) ORDER BY I
+    source: https://docs.snowflake.com/en/sql-reference/intro-summary-data-types
+    read: '2026-12-12'
+    sql: SELECT I, V::TIMESTAMP_LTZ(9) AS V FROM (VALUES (1, '2024-03-10 07:30:00 +00:00'), (2, '1969-12-31 23:59:59 +00:00'), (3, NULL)) AS t(I, V) ORDER BY I
+  - phase: run
+    cmd:
+    - client
+    - query
+    - timestamp_tz
+    quote: SELECT I, V::TIMESTAMP_TZ(9) AS V FROM (VALUES (1, '2024-03-10 02:30:00 -05:00'), (2, '2024-03-10 03:30:00 -04:00'), (3, '1969-12-31 23:59:59 +14:00'), (4, NULL)) AS t(I, V) ORDER BY I
+    source: https://docs.snowflake.com/en/sql-reference/intro-summary-data-types
+    read: '2026-12-12'
+    sql: SELECT I, V::TIMESTAMP_TZ(9) AS V FROM (VALUES (1, '2024-03-10 02:30:00 -05:00'), (2, '2024-03-10 03:30:00 -04:00'), (3, '1969-12-31 23:59:59 +14:00'), (4, NULL)) AS t(I, V) ORDER BY I
+  - phase: run
+    cmd:
+    - client
+    - query
+    - variant
+    quote: SELECT I, PARSE_JSON(V) AS V FROM (VALUES (1, '{"a":[1,2],"b":null}'), (2, '[1.5,"x"]'), (3, '"text"'), (4, '12345678901234567890'), (5, NULL)) AS t(I, V) ORDER BY I
+    source: https://docs.snowflake.com/en/sql-reference/intro-summary-data-types
+    read: '2026-12-12'
+    sql: SELECT I, PARSE_JSON(V) AS V FROM (VALUES (1, '{"a":[1,2],"b":null}'), (2, '[1.5,"x"]'), (3, '"text"'), (4, '12345678901234567890'), (5, NULL)) AS t(I, V) ORDER BY I
+  - phase: run
+    cmd:
+    - client
+    - query
+    - object
+    quote: SELECT I, PARSE_JSON(V)::OBJECT AS V FROM (VALUES (1, '{"k":{"n":1}}'), (2, NULL)) AS t(I, V) ORDER BY I
+    source: https://docs.snowflake.com/en/sql-reference/intro-summary-data-types
+    read: '2026-12-12'
+    sql: SELECT I, PARSE_JSON(V)::OBJECT AS V FROM (VALUES (1, '{"k":{"n":1}}'), (2, NULL)) AS t(I, V) ORDER BY I
+  - phase: run
+    cmd:
+    - client
+    - query
+    - array
+    quote: SELECT I, PARSE_JSON(V)::ARRAY AS V FROM (VALUES (1, '[1,[2,3],{"a":4}]'), (2, NULL)) AS t(I, V) ORDER BY I
+    source: https://docs.snowflake.com/en/sql-reference/intro-summary-data-types
+    read: '2026-12-12'
+    sql: SELECT I, PARSE_JSON(V)::ARRAY AS V FROM (VALUES (1, '[1,[2,3],{"a":4}]'), (2, NULL)) AS t(I, V) ORDER BY I
+  - phase: run
+    cmd:
+    - client
+    - query
+    - geography
+    quote: SELECT I, TO_GEOGRAPHY(V) AS V FROM (VALUES (1, 'POINT(-122.35 37.55)'), (2, NULL)) AS t(I, V) ORDER BY I
+    source: https://docs.snowflake.com/en/sql-reference/intro-summary-data-types
+    read: '2026-12-12'
+    sql: SELECT I, TO_GEOGRAPHY(V) AS V FROM (VALUES (1, 'POINT(-122.35 37.55)'), (2, NULL)) AS t(I, V) ORDER BY I
+  - phase: run
+    cmd:
+    - client
+    - query
+    - geometry
+    quote: SELECT I, TO_GEOMETRY(V) AS V FROM (VALUES (1, 'POINT(1 2)'), (2, NULL)) AS t(I, V) ORDER BY I
+    source: https://docs.snowflake.com/en/sql-reference/intro-summary-data-types
+    read: '2026-12-12'
+    sql: SELECT I, TO_GEOMETRY(V) AS V FROM (VALUES (1, 'POINT(1 2)'), (2, NULL)) AS t(I, V) ORDER BY I
+  - phase: run
+    cmd:
+    - client
+    - query
+    - vector
+    quote: SELECT I, PARSE_JSON(V)::ARRAY::VECTOR(FLOAT, 3) AS V FROM (VALUES (1, '[1.5,2,3]'), (2, NULL)) AS t(I, V) ORDER BY I
+    source: https://docs.snowflake.com/en/sql-reference/intro-summary-data-types
+    read: '2026-12-12'
+    sql: SELECT I, PARSE_JSON(V)::ARRAY::VECTOR(FLOAT, 3) AS V FROM (VALUES (1, '[1.5,2,3]'), (2, NULL)) AS t(I, V) ORDER BY I
+- id: binds
+  name: Bound parameters
+  steps:
+  - phase: run
+    cmd:
+    - client
+    - execute
+    - create
+    quote: CREATE TABLE B (N NUMBER(38,0), D NUMBER(10,2), S VARCHAR, T TIMESTAMP_NTZ(9))
+    source: https://docs.snowflake.com/en/sql-reference/intro-summary-data-types
+    read: '2026-12-12'
+    sql: CREATE TABLE B (N NUMBER(38,0), D NUMBER(10,2), S VARCHAR, T TIMESTAMP_NTZ(9))
+  - phase: run
+    cmd:
+    - client
+    - execute
+    - insert
+    quote: INSERT INTO B VALUES (?, ?, ?, ?)
+    source: https://docs.snowflake.com/en/sql-reference/intro-summary-data-types
+    read: '2026-12-12'
+    sql: INSERT INTO B VALUES (?, ?, ?, ?)
+    params:
+    - '99999999999999999999999999999999999999'
+    - '10.50'
+    - naïve 🧊
+    - '2024-03-10 02:30:00.123456789'
+  - phase: run
+    cmd:
+    - client
+    - query
+    - read
+    quote: SELECT N, D, S, T FROM B
+    source: https://docs.snowflake.com/en/sql-reference/intro-summary-data-types
+    read: '2026-12-12'
+    sql: SELECT N, D, S, T FROM B
+  - phase: run
+    cmd:
+    - client
+    - query
+    - select
+    quote: SELECT ?::NUMBER(38,0) AS N, ? AS S
+    source: https://docs.snowflake.com/en/sql-reference/intro-summary-data-types
+    read: '2026-12-12'
+    sql: SELECT ?::NUMBER(38,0) AS N, ? AS S
+    params:
+    - '9007199254740993'
+    - quote ' and backslash \
+- id: errors
+  name: Errors
+  steps:
+  - phase: run
+    cmd:
+    - client
+    - query
+    - syntax
+    quote: SELEC 1
+    source: https://docs.snowflake.com/en/sql-reference/intro-summary-data-types
+    read: '2026-12-12'
+    sql: SELEC 1
+    expect: error
+  - phase: run
+    cmd:
+    - client
+    - query
+    - missing-table
+    quote: SELECT * FROM NO_SUCH_TABLE
+    source: https://docs.snowflake.com/en/sql-reference/intro-summary-data-types
+    read: '2026-12-12'
+    sql: SELECT * FROM NO_SUCH_TABLE
+    expect: error
+  - phase: run
+    cmd:
+    - client
+    - query
+    - division-by-zero
+    quote: SELECT 1/0 AS X
+    source: https://docs.snowflake.com/en/sql-reference/intro-summary-data-types
+    read: '2026-12-12'
+    sql: SELECT 1/0 AS X
+    expect: error
+- id: large-result
+  name: A large result, in chunks
+  steps:
+  - phase: run
+    cmd:
+    - client
+    - query
+    - rows
+    quote: SELECT ROW_NUMBER() OVER (ORDER BY SEQ4()) AS ID, MD5(SEQ4()::VARCHAR) AS H FROM TABLE(GENERATOR(ROWCOUNT => 100000)) ORDER BY ID
+    source: https://docs.snowflake.com/en/sql-reference/intro-summary-data-types
+    read: '2026-12-12'
+    sql: SELECT ROW_NUMBER() OVER (ORDER BY SEQ4()) AS ID, MD5(SEQ4()::VARCHAR) AS H FROM TABLE(GENERATOR(ROWCOUNT => 100000)) ORDER BY ID
+- id: cancel
+  name: Cancel a running query
+  steps:
+  - phase: run
+    cmd:
+    - client
+    - cancel
+    - wait
+    quote: SELECT SYSTEM$WAIT(30)
+    source: https://docs.snowflake.com/en/sql-reference/intro-summary-data-types
+    read: '2026-12-12'
+    sql: SELECT SYSTEM$WAIT(30)
+    cancel_after_s: 2
+- id: concurrency
+  name: Queries at once over a pool
+  steps:
+  - phase: run
+    cmd:
+    - client
+    - concurrent
+    - eight
+    quote: SELECT 42 AS ANSWER
+    source: https://docs.snowflake.com/en/sql-reference/intro-summary-data-types
+    read: '2026-12-12'
+    sql: SELECT 42 AS ANSWER
+    n: 8
+- id: transaction
+  name: A rolled-back transaction
+  steps:
+  - phase: run
+    cmd:
+    - client
+    - execute
+    - create
+    quote: CREATE TABLE X (ID INT)
+    source: https://docs.snowflake.com/en/sql-reference/intro-summary-data-types
+    read: '2026-12-12'
+    sql: CREATE TABLE X (ID INT)
+  - phase: run
+    cmd:
+    - client
+    - execute
+    - begin
+    quote: BEGIN
+    source: https://docs.snowflake.com/en/sql-reference/intro-summary-data-types
+    read: '2026-12-12'
+    sql: BEGIN
+  - phase: run
+    cmd:
+    - client
+    - execute
+    - insert
+    quote: INSERT INTO X VALUES (1)
+    source: https://docs.snowflake.com/en/sql-reference/intro-summary-data-types
+    read: '2026-12-12'
+    sql: INSERT INTO X VALUES (1)
+  - phase: run
+    cmd:
+    - client
+    - execute
+    - rollback
+    quote: ROLLBACK
+    source: https://docs.snowflake.com/en/sql-reference/intro-summary-data-types
+    read: '2026-12-12'
+    sql: ROLLBACK
+  - phase: run
+    cmd:
+    - client
+    - query
+    - count
+    quote: SELECT COUNT(*) AS N FROM X
+    source: https://docs.snowflake.com/en/sql-reference/intro-summary-data-types
+    read: '2026-12-12'
+    sql: SELECT COUNT(*) AS N FROM X
+- id: session-settings
+  name: Session time zone
+  steps:
+  - phase: run
+    cmd:
+    - client
+    - execute
+    - set-zone
+    quote: ALTER SESSION SET TIMEZONE = 'America/New_York'
+    source: https://docs.snowflake.com/en/sql-reference/intro-summary-data-types
+    read: '2026-12-12'
+    sql: ALTER SESSION SET TIMEZONE = 'America/New_York'
+  - phase: run
+    cmd:
+    - client
+    - query
+    - ltz
+    quote: SELECT '2024-07-01 12:00:00 +00:00'::TIMESTAMP_LTZ AS T
+    source: https://docs.snowflake.com/en/sql-reference/intro-summary-data-types
+    read: '2026-12-12'
+    sql: SELECT '2024-07-01 12:00:00 +00:00'::TIMESTAMP_LTZ AS T
+    compare: wall_clock

@@ -68,6 +68,12 @@ features:
   - id: runner.hosted_clickhouse
     description: "A hosted ClickHouse, such as ClickHouse Cloud, runs as a platform cell: the binding's host_env and secret_env names reach the runner's subject, the host and password are read from the worker's environment by name, and the dbt profile and the table reader connect over TLS (secure: true, HTTPS on 8443). No host or password is written to a spec, profile, log or ledger."
     requires: []
+  - id: runner.client
+    description: "A platform cell whose implementation's runner is client runs a scenario's actions through one client program per driver, all speaking one JSON protocol, compares each action's status, values and error code with the reference driver's, and writes the same ledger and reference snapshot as a dbt cell. Elapsed times, session IDs and driver type names are kept as evidence, not compared."
+    requires: []
+  - id: client.snowflake_drivers
+    description: "The runner image holds clients for snowflake-connector-python 5.4.0, snowflake-jdbc 4.4.2, gosnowflake 2.4.1, snowflake-sdk 3.5.0, Snowflake.Data 6.6.0, the Snowflake ODBC driver through pyodbc, and adbc-driver-snowflake 1.11.0; the driver component's bin maps each version to its client. Credentials reach a client by environment variable only."
+    requires: []
   - id: journeys.golden
     description: "oracle reference --golden compares the build with a golden, tables a person approved as the correct answers, table by table under the same rules as a reference comparison, and writes golden.json; a table on one side only is unequal and named."
     requires: []

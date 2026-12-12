@@ -72,6 +72,16 @@ def main(argv, io=None) -> int:
     args = ap.parse_args(argv)
     with open(args.spec) as fh:
         spec = json.load(fh)
+    if spec["implementation"].get("runner") == "client":  # runner.client: a scenario through a driver's client
+        from journeys.client.run import main_cell
+
+        reference = None
+        if args.reference_snapshot:
+            with gzip.open(args.reference_snapshot, "rt") as fh:
+                reference = json.load(fh)
+        elif args.reference_ending:
+            reference = {"ending": args.reference_ending, "tables": {}}
+        return main_cell(spec, args.out, reference)
 
     journey = journey_from(spec)
     warehouse = next(b for b in spec["bindings"] if b["role"] != "dbt")["component"]
