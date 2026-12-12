@@ -115,7 +115,17 @@ func render(v any, dbType string) *string {
 			s = string(x)
 		}
 	case time.Time:
-		s = x.Format(time.RFC3339Nano)
+		// By the column's SQL type: Go has one time type for DATE, TIME and every TIMESTAMP.
+		switch dbType {
+		case "DATE":
+			s = x.Format("2006-01-02")
+		case "TIME":
+			s = x.Format("15:04:05.999999999")
+		case "TIMESTAMP_NTZ":
+			s = x.Format("2006-01-02T15:04:05.999999999")
+		default:
+			s = x.Format(time.RFC3339Nano)
+		}
 	default:
 		s = fmt.Sprint(x)
 	}

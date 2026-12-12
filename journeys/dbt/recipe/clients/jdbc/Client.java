@@ -39,7 +39,7 @@ public class Client {
     // -- rendering ---------------------------------------------------------
     static final char[] HEX = "0123456789abcdef".toCharArray();
 
-    static String render(Object v) {
+    static String render(Object v, String type) {
         if (v == null) return null;
         if (v instanceof Boolean) return ((Boolean) v) ? "true" : "false";
         if (v instanceof byte[]) {
@@ -47,7 +47,10 @@ public class Client {
             for (int i = 0; i < b.length; i++) { out[2 * i] = HEX[(b[i] >> 4) & 0xf]; out[2 * i + 1] = HEX[b[i] & 0xf]; }
             return new String(out);
         }
-        if (v instanceof Timestamp) return ((Timestamp) v).toInstant().toString();
+        // By the column's SQL type: TIMESTAMP_NTZ is a wall-clock time, so its fields render with no offset
+        // (toInstant() would also switch Java's calendar for dates before 1582); LTZ and TZ are instants.
+        if (v instanceof Timestamp) return type != null && type.toUpperCase().contains("NTZ")
+                ? ((Timestamp) v).toLocalDateTime().toString() : ((Timestamp) v).toInstant().toString();
         return v.toString();
     }
 
@@ -78,7 +81,7 @@ public class Client {
         List<List<String>> rows = new ArrayList<>();
         while (rs.next()) {
             List<String> row = new ArrayList<>();
-            for (int i = 1; i <= cols.size(); i++) row.add(render(rs.getObject(i)));
+            for (int i = 1; i <= cols.size(); i++) row.add(render(rs.getObject(i), types.get(i - 1)));
             rows.add(row);
         }
         r.put("columns", cols); r.put("types", types); r.put("rows", rows);

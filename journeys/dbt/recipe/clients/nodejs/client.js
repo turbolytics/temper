@@ -20,11 +20,19 @@ const options = () => ({
   schema: 'PUBLIC',
 });
 
-function render(v) {
+// By the column's SQL type: snowflake-sdk returns DATE and every TIMESTAMP as a JavaScript Date, and
+// parses VARIANT, OBJECT and ARRAY into JavaScript values.
+function render(v, type) {
   if (v === null || v === undefined) return null;
+  const t = String(type || '').toLowerCase();
+  if (t === 'variant' || t === 'object' || t === 'array') return JSON.stringify(v);
   if (typeof v === 'boolean') return v ? 'true' : 'false';
   if (Buffer.isBuffer(v)) return v.toString('hex');
-  if (v instanceof Date) return v.toISOString();
+  if (v instanceof Date) {
+    if (t === 'date') return v.toISOString().slice(0, 10);
+    if (t === 'timestamp_ntz') return v.toISOString().replace(/Z$/, '');
+    return v.toISOString();
+  }
   if (typeof v === 'object') return JSON.stringify(v);
   return String(v);
 }
@@ -51,7 +59,7 @@ function fetch({ stmt, rows }) {
   return {
     columns: cols.map((c) => c.getName()),
     types: cols.map((c) => c.getType()),
-    rows: rows.map((r) => cols.map((c) => render(r[c.getName()]))),
+    rows: rows.map((r) => cols.map((c) => render(r[c.getName()], c.getType()))),
   };
 }
 

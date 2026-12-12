@@ -37,12 +37,18 @@ static class Client
         return c;
     }
 
-    static string? Render(object? v) => v switch
+    // By the column's SQL type: .NET has one DateTime for DATE, TIME and TIMESTAMP_NTZ.
+    static string? Render(object? v, string type) => v switch
     {
         null or DBNull => null,
         bool b => b ? "true" : "false",
         byte[] bytes => Convert.ToHexString(bytes).ToLowerInvariant(),
-        DateTime dt => dt.ToString("o", CultureInfo.InvariantCulture),
+        DateTime dt when type.StartsWith("DATE", StringComparison.OrdinalIgnoreCase) && !type.Contains("TIME", StringComparison.OrdinalIgnoreCase)
+            => dt.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+        DateTime dt when type.Equals("TIME", StringComparison.OrdinalIgnoreCase)
+            => dt.ToString("HH:mm:ss.FFFFFFF", CultureInfo.InvariantCulture).TrimEnd('.'),
+        TimeSpan ts => ts.ToString(@"hh\:mm\:ss\.FFFFFFF", CultureInfo.InvariantCulture).TrimEnd('.'),
+        DateTime dt => dt.ToString("yyyy-MM-dd'T'HH:mm:ss.FFFFFFF", CultureInfo.InvariantCulture).TrimEnd('.'),
         DateTimeOffset dto => dto.ToString("o", CultureInfo.InvariantCulture),
         IFormattable f => f.ToString(null, CultureInfo.InvariantCulture),
         _ => v.ToString(),
@@ -80,7 +86,7 @@ static class Client
         while (rd.Read())
         {
             var row = new JsonArray();
-            for (int i = 0; i < rd.FieldCount; i++) row.Add(Render(rd.GetValue(i)));
+            for (int i = 0; i < rd.FieldCount; i++) row.Add(Render(rd.GetValue(i), rd.GetDataTypeName(i)));
             rows.Add(row);
         }
         return (cols, types, rows);

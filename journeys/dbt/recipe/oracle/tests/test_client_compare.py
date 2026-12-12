@@ -26,6 +26,29 @@ def test_infinity_and_nan_compare_by_meaning_across_languages(a, b, equal):
     assert same_value(a, b) is equal
 
 
+@pytest.mark.parametrize("a,b,equal", [
+    ("5e-324", "4.9E-324", True),                                  # the smallest double, printed by Python and Java
+    ("1.7976931348623157e+308", "1.7976931348623157E308", True),
+    ("0.1", "0.10000000000000001", True),                          # one double, two printings
+    ("99999999999999999999999999999999999999", "1e+38", False),    # 38 digits: exact, so precision loss shows
+    ("-9223372036854775808", "-9223372036854776000", False),       # 19 digits: exact
+    ("9.9999999999999999999999999999999999999", "10", False),
+    ("10.50", "10.51", False),
+])
+def test_values_that_fit_a_double_compare_as_doubles_longer_ones_exactly(a, b, equal):
+    assert same_value(a, b) is equal
+
+
+@pytest.mark.parametrize("a,b,equal", [
+    ("12:34:56.789000", "12:34:56.789", True),
+    ("00:00:00", "00:00:00.000000000", True),
+    ("23:59:59.999999", "23:59:59", False),                # a driver that drops the fraction
+    ("23:59:59.999999", "23:59:59.999999999", False),      # nanoseconds the reference can't hold: still a difference
+])
+def test_times_of_day_compare_by_value(a, b, equal):
+    assert same_value(a, b) is equal
+
+
 def test_an_action_differs_when_a_value_differs_and_names_it():
     ref = {"id": "types", "status": "ok", "columns": ["N"], "rows": [["12345678901234567890123456789012345678"]]}
     got = {**ref, "rows": [["1.2345678901234568e+37"]]}

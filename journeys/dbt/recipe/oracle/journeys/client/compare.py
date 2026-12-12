@@ -7,6 +7,7 @@ values, everything else as text. Elapsed times, session IDs and the drivers'
 own type names are evidence and never compared.
 """
 import json
+import re
 from datetime import datetime
 from decimal import Decimal, InvalidOperation
 from typing import Optional
@@ -20,6 +21,13 @@ def _decimal(text: str) -> Optional[Decimal]:
     return d if d.is_finite() else None
 
 
+def _digits(d: Decimal) -> int:
+    """Significant digits, leading and trailing zeros removed: 10.50 has 3, 1e+38 has 1. Counted from the
+    exact digits: Decimal.normalize() rounds to the 28-digit context and would hide a 38-digit value."""
+    digits = "".join(map(str, d.as_tuple().digits)).strip("0")
+    return max(len(digits), 1)
+
+
 def _non_finite(text: str) -> Optional[str]:
     """"inf", "-inf" or "nan" for any language's spelling of them (Python inf, Go +Inf, JS Infinity)."""
     try:
@@ -31,6 +39,18 @@ def _non_finite(text: str) -> Optional[str]:
     if d.is_infinite():
         return "-inf" if d < 0 else "inf"
     return None
+
+
+_TIME = re.compile(r"^(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,9}))?$")
+
+
+def _time_of_day(text: str):
+    """A time of day as (h, m, s, nanoseconds): 12:34:56.789 and 12:34:56.789000 are one value."""
+    m = _TIME.match(text.strip())
+    if not m:
+        return None
+    h, mi, se, frac = m.groups()
+    return int(h), int(mi), int(se), int((frac or "").ljust(9, "0"))
 
 
 def _instant(text: str) -> Optional[datetime]:
@@ -59,10 +79,20 @@ def same_value(a: Optional[str], b: Optional[str]) -> bool:
         return a is None and b is None
     da, db = _decimal(a), _decimal(b)
     if da is not None and db is not None:
-        return da == db  # exact: a float rendering of a big integer is a different value
+        if da == db:
+            return True
+        # Two printings of one double (Python 5e-324, Java 4.9E-324) are one value: when both sides fit a
+        # double's 17 significant digits, compare them as doubles. A longer value compares exactly, so a
+        # 38-digit NUMBER a driver returned as a double (1e+38) stays different.
+        if _digits(da) <= 17 and _digits(db) <= 17:
+            return float(da) == float(db)
+        return False
     na, nb = _non_finite(a), _non_finite(b)
     if na is not None and nb is not None:
         return na == nb  # inf, +Inf and Infinity are one value; nan and NaN too
+    ha, hb = _time_of_day(a), _time_of_day(b)
+    if ha is not None and hb is not None:
+        return ha == hb
     ta, tb = _instant(a), _instant(b)
     if ta is not None and tb is not None:
         if (ta.tzinfo is None) != (tb.tzinfo is None):
