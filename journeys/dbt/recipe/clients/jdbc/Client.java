@@ -1,0 +1,279 @@
+// A Snowflake client for the driver parity matrix: snowflake-jdbc (Java).
+//
+//   java -cp snowflake-jdbc.jar:. Client <actions.json> <results.json>
+//   java -cp snowflake-jdbc.jar:. Client --version
+//
+// It does what a user's code does with the driver and nothing more: values are rendered from
+// exactly what ResultSet.getObject returns. The protocol is in
+// docs/superpowers/plans/2026-12-12-snowflake-driver-parity.md. Credentials come from the
+// environment and are never written anywhere. JSON is read and written by hand so the client
+// needs no library beyond the driver.
+
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Paths;
+import java.sql.*;
+import java.util.*;
+import java.util.concurrent.*;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+public class Client {
+    static String version() {
+        String v = net.snowflake.client.jdbc.SnowflakeDriver.class.getPackage().getImplementationVersion();
+        return "snowflake-jdbc " + (v != null ? v : "unknown");
+    }
+
+    static String env(String n) { String v = System.getenv(n); return v == null ? "" : v; }
+
+    static Connection connect() throws SQLException {
+        Properties p = new Properties();
+        p.put("user", env("SNOWFLAKE_USER"));
+        p.put("password", env("SNOWFLAKE_PASSWORD"));
+        p.put("role", env("SNOWFLAKE_ROLE"));
+        p.put("warehouse", env("SNOWFLAKE_WAREHOUSE"));
+        if (!env("SNOWFLAKE_DATABASE").isEmpty()) { p.put("db", env("SNOWFLAKE_DATABASE")); p.put("schema", "PUBLIC"); }
+        return DriverManager.getConnection("jdbc:snowflake://" + env("SNOWFLAKE_ACCOUNT") + ".snowflakecomputing.com/", p);
+    }
+
+    // -- rendering ---------------------------------------------------------
+    static final char[] HEX = "0123456789abcdef".toCharArray();
+
+    static String render(Object v) {
+        if (v == null) return null;
+        if (v instanceof Boolean) return ((Boolean) v) ? "true" : "false";
+        if (v instanceof byte[]) {
+            byte[] b = (byte[]) v; char[] out = new char[b.length * 2];
+            for (int i = 0; i < b.length; i++) { out[2 * i] = HEX[(b[i] >> 4) & 0xf]; out[2 * i + 1] = HEX[b[i] & 0xf]; }
+            return new String(out);
+        }
+        if (v instanceof Timestamp) return ((Timestamp) v).toInstant().toString();
+        return v.toString();
+    }
+
+    // -- results -----------------------------------------------------------
+    static Map<String, Object> error(SQLException e) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("code", String.valueOf(e.getErrorCode()));
+        m.put("sqlstate", e.getSQLState() == null ? "" : e.getSQLState());
+        String msg = e.getMessage() == null ? "" : e.getMessage().split("\n", 2)[0];
+        m.put("message", msg.length() > 500 ? msg.substring(0, 500) : msg);
+        return m;
+    }
+
+    static Map<String, Object> error(String message) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("code", ""); m.put("sqlstate", ""); m.put("message", message);
+        return m;
+    }
+
+    static void bind(PreparedStatement st, List<String> params) throws SQLException {
+        if (params != null) for (int i = 0; i < params.size(); i++) st.setString(i + 1, params.get(i));
+    }
+
+    static void fetch(ResultSet rs, Map<String, Object> r) throws SQLException {
+        ResultSetMetaData md = rs.getMetaData();
+        List<String> cols = new ArrayList<>(), types = new ArrayList<>();
+        for (int i = 1; i <= md.getColumnCount(); i++) { cols.add(md.getColumnLabel(i)); types.add(md.getColumnTypeName(i)); }
+        List<List<String>> rows = new ArrayList<>();
+        while (rs.next()) {
+            List<String> row = new ArrayList<>();
+            for (int i = 1; i <= cols.size(); i++) row.add(render(rs.getObject(i)));
+            rows.add(row);
+        }
+        r.put("columns", cols); r.put("types", types); r.put("rows", rows);
+    }
+
+    static List<List<String>> rowsOf(Connection c, String sql, List<String> params) throws SQLException {
+        try (PreparedStatement st = c.prepareStatement(sql)) {
+            bind(st, params);
+            try (ResultSet rs = st.executeQuery()) {
+                Map<String, Object> r = new LinkedHashMap<>();
+                fetch(rs, r);
+                @SuppressWarnings("unchecked") List<List<String>> rows = (List<List<String>>) r.get("rows");
+                return rows;
+            }
+        }
+    }
+
+    static boolean cancelled(SQLException e) {
+        return e.getErrorCode() == 604 || (e.getMessage() != null && e.getMessage().toLowerCase().contains("cancel"));
+    }
+
+    @SuppressWarnings("unchecked")
+    static Map<String, Object> run(Connection conn, Map<String, Object> a) {
+        Map<String, Object> r = new LinkedHashMap<>();
+        r.put("id", a.get("id")); r.put("status", "ok"); r.put("error", null);
+        long t0 = System.nanoTime();
+        String action = (String) a.get("action"), sql = (String) a.get("sql");
+        List<String> params = (List<String>) a.get("params");
+        try {
+            switch (action) {
+                case "connect":
+                case "query":
+                    try (PreparedStatement st = conn.prepareStatement("connect".equals(action) ? "SELECT CURRENT_VERSION()" : sql)) {
+                        bind(st, "connect".equals(action) ? null : params);
+                        try (ResultSet rs = st.executeQuery()) { fetch(rs, r); }
+                    }
+                    break;
+                case "execute":
+                    try (PreparedStatement st = conn.prepareStatement(sql)) {
+                        bind(st, params);
+                        st.execute();
+                        int n = st.getUpdateCount();
+                        r.put("rowcount", n >= 0 ? (Object) (long) n : null);
+                    }
+                    break;
+                case "cancel": {
+                    PreparedStatement st = conn.prepareStatement(sql);
+                    bind(st, params);
+                    double after = a.get("cancel_after_s") == null ? 2 : ((Number) a.get("cancel_after_s")).doubleValue();
+                    ExecutorService ex = Executors.newSingleThreadExecutor();
+                    Future<?> f = ex.submit(() -> { try (ResultSet rs = st.executeQuery()) { while (rs.next()) { } } return null; });
+                    Thread.sleep((long) (after * 1000));
+                    st.cancel();
+                    try {
+                        f.get(60, TimeUnit.SECONDS);
+                        r.put("status", "ok");
+                    } catch (ExecutionException ee) {
+                        Throwable c = ee.getCause();
+                        if (c instanceof SQLException && cancelled((SQLException) c)) r.put("status", "cancelled");
+                        else { r.put("status", "error"); r.put("error", c instanceof SQLException ? error((SQLException) c) : error(String.valueOf(c))); }
+                    } catch (TimeoutException te) {
+                        r.put("status", "error"); r.put("error", error("still running after cancel"));
+                    }
+                    ex.shutdownNow();
+                    st.close();
+                    r.put("after", rowsOf(conn, "SELECT 1", null));
+                    break;
+                }
+                case "concurrent": {
+                    int n = a.get("n") == null ? 1 : ((Number) a.get("n")).intValue();
+                    ExecutorService ex = Executors.newFixedThreadPool(n);
+                    List<Future<List<List<String>>>> fs = new ArrayList<>();
+                    for (int i = 0; i < n; i++) fs.add(ex.submit(() -> { try (Connection c = connect()) { return rowsOf(c, sql, params); } }));
+                    List<List<List<String>>> ok = new ArrayList<>();
+                    Throwable first = null;
+                    for (Future<List<List<String>>> f : fs) {
+                        try { ok.add(f.get(300, TimeUnit.SECONDS)); } catch (Exception e) { if (first == null) first = e.getCause() != null ? e.getCause() : e; }
+                    }
+                    ex.shutdownNow();
+                    Set<String> distinct = new HashSet<>();
+                    for (List<List<String>> o : ok) distinct.add(Json.write(o));
+                    r.put("succeeded", ok.size()); r.put("distinct", distinct.size());
+                    r.put("rows", ok.isEmpty() ? new ArrayList<>() : ok.get(0));
+                    if (ok.isEmpty() && first != null) {
+                        r.put("status", "error");
+                        r.put("error", first instanceof SQLException ? error((SQLException) first) : error(String.valueOf(first)));
+                    }
+                    break;
+                }
+                default:
+                    r.put("status", "error"); r.put("error", error("unknown action " + action));
+            }
+        } catch (SQLException e) {
+            r.put("status", "error"); r.put("error", error(e));
+        } catch (Exception e) {
+            r.put("status", "error"); r.put("error", error(String.valueOf(e)));
+        }
+        r.put("elapsed_ms", (System.nanoTime() - t0) / 1_000_000);
+        return r;
+    }
+
+    @SuppressWarnings("unchecked")
+    public static void main(String[] args) throws Exception {
+        if (args.length == 1 && "--version".equals(args[0])) { System.out.println(version()); return; }
+        if (args.length != 2) { System.err.println("usage: Client <actions.json> <results.json>"); System.exit(2); }
+        Map<String, Object> in = (Map<String, Object>) Json.parse(new String(Files.readAllBytes(Paths.get(args[0])), StandardCharsets.UTF_8));
+        List<Map<String, Object>> actions = (List<Map<String, Object>>) in.get("actions");
+        List<Object> results = new ArrayList<>();
+        Connection conn = null;
+        for (Map<String, Object> a : actions) {
+            if (conn == null && !"concurrent".equals(a.get("action"))) {
+                try { conn = connect(); } catch (SQLException e) {
+                    Map<String, Object> r = new LinkedHashMap<>();
+                    r.put("id", a.get("id")); r.put("status", "error"); r.put("error", error(e)); r.put("elapsed_ms", 0);
+                    results.add(r);
+                    continue;
+                }
+            }
+            results.add(run(conn, a));
+        }
+        if (conn != null) conn.close();
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("driver", version()); out.put("results", results);
+        Files.write(Paths.get(args[1]), Json.write(out).getBytes(StandardCharsets.UTF_8));
+        System.exit(0);
+    }
+
+    // -- a minimal JSON reader and writer ------------------------------------
+    static final class Json {
+        private final String s; private int i;
+        private Json(String s) { this.s = s; }
+
+        static Object parse(String s) { Json j = new Json(s); j.ws(); return j.value(); }
+
+        private void ws() { while (i < s.length() && Character.isWhitespace(s.charAt(i))) i++; }
+
+        private Object value() {
+            char c = s.charAt(i);
+            if (c == '{') { i++; Map<String, Object> m = new LinkedHashMap<>(); ws();
+                if (s.charAt(i) == '}') { i++; return m; }
+                while (true) { ws(); String k = str(); ws(); i++; ws(); m.put(k, value()); ws();
+                    if (s.charAt(i++) == '}') return m; } }
+            if (c == '[') { i++; List<Object> l = new ArrayList<>(); ws();
+                if (s.charAt(i) == ']') { i++; return l; }
+                while (true) { ws(); l.add(value()); ws(); if (s.charAt(i++) == ']') return l; } }
+            if (c == '"') return str();
+            if (s.startsWith("null", i)) { i += 4; return null; }
+            if (s.startsWith("true", i)) { i += 4; return Boolean.TRUE; }
+            if (s.startsWith("false", i)) { i += 5; return Boolean.FALSE; }
+            int start = i;
+            while (i < s.length() && "+-0123456789.eE".indexOf(s.charAt(i)) >= 0) i++;
+            String num = s.substring(start, i);
+            return num.matches("-?\\d+") ? (Object) Long.parseLong(num) : (Object) Double.parseDouble(num);
+        }
+
+        private String str() {
+            StringBuilder b = new StringBuilder(); i++;
+            while (true) { char c = s.charAt(i++);
+                if (c == '"') return b.toString();
+                if (c != '\\') { b.append(c); continue; }
+                char e = s.charAt(i++);
+                switch (e) {
+                    case 'n': b.append('\n'); break; case 't': b.append('\t'); break; case 'r': b.append('\r'); break;
+                    case 'b': b.append('\b'); break; case 'f': b.append('\f'); break;
+                    case 'u': b.append((char) Integer.parseInt(s.substring(i, i + 4), 16)); i += 4; break;
+                    default: b.append(e);
+                } }
+        }
+
+        static String write(Object v) { StringBuilder b = new StringBuilder(); write(v, b); return b.toString(); }
+
+        private static void write(Object v, StringBuilder b) {
+            if (v == null) { b.append("null"); return; }
+            if (v instanceof String) { quote((String) v, b); return; }
+            if (v instanceof Number || v instanceof Boolean) { b.append(v); return; }
+            if (v instanceof Map) { b.append('{'); boolean first = true;
+                for (Map.Entry<?, ?> e : ((Map<?, ?>) v).entrySet()) { if (!first) b.append(','); first = false;
+                    quote(String.valueOf(e.getKey()), b); b.append(':'); write(e.getValue(), b); }
+                b.append('}'); return; }
+            if (v instanceof Collection) { b.append('['); boolean first = true;
+                for (Object o : (Collection<?>) v) { if (!first) b.append(','); first = false; write(o, b); }
+                b.append(']'); return; }
+            quote(String.valueOf(v), b);
+        }
+
+        private static void quote(String s, StringBuilder b) {
+            b.append('"');
+            for (char c : s.toCharArray()) {
+                switch (c) {
+                    case '"': b.append("\\\""); break; case '\\': b.append("\\\\"); break;
+                    case '\n': b.append("\\n"); break; case '\r': b.append("\\r"); break; case '\t': b.append("\\t"); break;
+                    default: if (c < 0x20) b.append(String.format("\\u%04x", (int) c)); else b.append(c);
+                }
+            }
+            b.append('"');
+        }
+    }
+}
