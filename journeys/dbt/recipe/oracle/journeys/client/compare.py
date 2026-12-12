@@ -58,6 +58,14 @@ def same_value(a: Optional[str], b: Optional[str]) -> bool:
     return a == b
 
 
+def _same_code(a, b) -> bool:
+    """Error codes: drivers report Snowflake's 001003 as "001003", "1003" or 1003."""
+    sa, sb = str(a if a is not None else "").strip(), str(b if b is not None else "").strip()
+    if sa.isdigit() and sb.isdigit():
+        return int(sa) == int(sb)
+    return sa == sb
+
+
 def _rows_difference(ref_rows, got_rows, columns) -> Optional[str]:
     ref_rows, got_rows = ref_rows or [], got_rows or []
     if len(ref_rows) != len(got_rows):
@@ -82,7 +90,7 @@ def compare_action(ref: dict, got: dict) -> dict:
     status = ref.get("status")
     if status == "error":
         rc, gc = (ref.get("error") or {}).get("code"), (got.get("error") or {}).get("code")
-        return out(None if rc == gc else f"error code {gc!r}, the reference's is {rc!r}")
+        return out(None if _same_code(rc, gc) else f"error code {gc!r}, the reference's is {rc!r}")
     if status == "cancelled":
         return out(_rows_difference(ref.get("after"), got.get("after"), None)
                    if ref.get("after") is not None and got.get("after") is not None
