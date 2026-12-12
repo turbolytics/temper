@@ -7,11 +7,11 @@ from journeys.client.run import ACTIONS
 
 PATH = os.path.join(os.environ.get("JOURNEYS_ROOT", "/journeys"), "recipe", "clients", "scenarios",
                     "snowflake-drivers.yml")
-ORDER = ["connect", "count", "type-lattice", "binds", "errors", "large-result", "cancel", "concurrency",
+ORDER = ["connect", "count", "type-lattice", "vector", "binds", "errors", "large-result", "cancel", "concurrency",
          "transaction", "session-settings"]
 LATTICE = ["number_38_0", "number_38_37", "number_10_2", "int", "float", "varchar", "char", "binary", "boolean",
            "date", "time_9", "time_3", "timestamp_ntz_9", "timestamp_ntz_0", "timestamp_ltz", "timestamp_tz",
-           "variant", "object", "array", "geography", "geometry", "vector"]
+           "variant", "object", "array", "geography", "geometry"]
 
 
 def load():
@@ -37,6 +37,12 @@ def test_the_type_lattice_has_one_action_per_type_each_ending_in_null():
     assert [st["cmd"][2] for st in lattice["steps"]] == LATTICE
     for st in lattice["steps"]:
         assert st["cmd"][1] == "query" and "ORDER BY I" in st["sql"] and "NULL" in st["sql"], st["cmd"]
+
+
+def test_vector_is_its_own_row_so_a_driver_that_cant_read_it_can_be_the_reference():
+    vector = next(s for s in load() if s["id"] == "vector")
+    assert [st["cmd"][2] for st in vector["steps"]] == ["vector"]
+    assert "VECTOR(FLOAT, 3)" in vector["steps"][0]["sql"] and "NULL" in vector["steps"][0]["sql"]
 
 
 def test_the_number_lattice_holds_the_values_drivers_lose():
