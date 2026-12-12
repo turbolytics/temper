@@ -1,0 +1,154 @@
+"""Run one client scenario: the actions go to one client program, its results are compared with the reference.
+
+The protocol is in docs/superpowers/plans/2026-12-12-snowflake-driver-parity.md. The runner writes
+actions.json, runs `<client> <actions.json> <results.json>` with the credentials in its environment,
+and reads results.json. Each run gets its own Snowflake database, dropped whatever happens. The ledger
+and the reference snapshot have the same format as a dbt cell's.
+"""
+import gzip
+import json
+import os
+import subprocess
+import tempfile
+import uuid
+from typing import Optional, Tuple
+
+from journeys import runner_io
+from journeys.client.compare import compare_action
+from journeys.cli_run import _secrets
+from journeys.run import CellResult, RunResult, _redact, write_ledger
+from journeys.subjects import Subject
+
+ACTIONS = ("connect", "query", "execute", "cancel", "concurrent")
+STEP_TIMEOUT = 1800
+
+
+class ClientFailed(Exception):
+    """The client exited without writing results: a crash, with its stderr."""
+
+    def __init__(self, message: str, stderr: str = ""):
+        super().__init__(message)
+        self.stderr = stderr
+
+
+def actions_from(spec: dict) -> list:
+    """The protocol's actions, one per step: cmd is ["client", <action>, <id>]."""
+    out = []
+    for s in spec["implementation"]["steps"]:
+        cmd = s["cmd"]
+        if len(cmd) != 3 or cmd[0] != "client" or cmd[1] not in ACTIONS:
+            raise ValueError(f"not a client step: {cmd!r}")
+        out.append({"id": cmd[2], "action": cmd[1], "sql": s.get("sql"), "params": s.get("params"),
+                    "cancel_after_s": s.get("cancel_after_s"), "n": s.get("n")})
+    return out
+
+
+def client_for(bindings: list) -> Tuple[str, Subject]:
+    """The client program for the driver binding's version, and the warehouse it runs against."""
+    driver = next(b for b in bindings if "bin" in (b.get("connect") or {}))
+    warehouse = next(b for b in bindings if b is not driver)
+    bins, version = driver["connect"]["bin"], driver["version"] or ""
+    parts = version.split(".")
+    key = next((k for k in (version, ".".join(parts[:2]), parts[0]) if k in bins), None)
+    if key is None:
+        raise ValueError(f"{driver['component']} {version} has no client in the runner "
+                         f"(known: {', '.join(sorted(bins))})")
+    c = warehouse["connect"]
+    connect = dict(c.get("connect", {}))
+    if warehouse.get("host_env"):
+        connect.setdefault("host_env", warehouse["host_env"])
+    if warehouse.get("secret_env"):
+        connect.setdefault("secret_env", warehouse["secret_env"][0])
+    subject = Subject(id=warehouse["component"], adapter=c.get("adapter", ""), label=warehouse["component"],
+                      connect=connect, fresh=dict(c.get("fresh", {})), teardown=c.get("teardown"))
+    return bins[key], subject
+
+
+def run_actions(client: str, actions: list, subject: Subject, out: str, timeout: int = STEP_TIMEOUT) -> dict:
+    """Run the client in a fresh database; return its redacted results or raise ClientFailed."""
+    cp = runner_io._sf_cp(subject)
+    secrets = _secrets(subject)
+    db = "J_" + uuid.uuid4().hex[:8].upper()
+    with runner_io._sf_conn(cp) as c:
+        c.cursor().execute(f'CREATE DATABASE "{db}"')
+    try:
+        with tempfile.TemporaryDirectory() as work:
+            actions_path, results_path = os.path.join(work, "actions.json"), os.path.join(work, "results.json")
+            with open(actions_path, "w") as fh:
+                json.dump({"actions": actions}, fh)
+            env = {**os.environ, "SNOWFLAKE_ACCOUNT": cp["account"], "SNOWFLAKE_PASSWORD": cp["password"],
+                   "SNOWFLAKE_USER": cp["user"], "SNOWFLAKE_ROLE": cp["role"],
+                   "SNOWFLAKE_WAREHOUSE": cp["warehouse"], "SNOWFLAKE_DATABASE": db}
+            try:
+                p = subprocess.run([client, actions_path, results_path], cwd=work, env=env, capture_output=True,
+                                   text=True, timeout=timeout)
+                code, stdout, stderr = p.returncode, p.stdout, p.stderr
+            except subprocess.TimeoutExpired as e:
+                code, stdout, stderr = None, e.stdout or "", f"killed after {timeout}s"
+            os.makedirs(os.path.join(out, "logs"), exist_ok=True)
+            with open(os.path.join(out, "logs", f"{os.path.basename(client)}.{db.lower()}.log"), "w") as fh:
+                fh.write(_redact(f"{stdout or ''}\n{stderr or ''}", secrets))
+            if code != 0 or not os.path.exists(results_path):
+                raise ClientFailed(f"client exited {code} without results" if code else "client wrote no results",
+                                   _redact((stderr or "")[-2000:], secrets))
+            with open(results_path) as fh:
+                return _redact(json.load(fh), secrets)
+    finally:
+        with runner_io._sf_conn(cp) as c:
+            c.cursor().execute(f'DROP DATABASE IF EXISTS "{db}"')
+
+
+def client_cell(spec: dict, out: str, reference: Optional[dict]) -> CellResult:
+    """One run of the scenario through the cell's driver, compared with the reference's results."""
+    actions = actions_from(spec)
+    client, subject = client_for(spec["bindings"])
+    ref_tables = (reference or {}).get("tables") or {}
+    cell = CellResult(journey=spec["scenario"], subject=subject.id, reference=subject.id + ".reference",
+                      reference_ending=(reference or {}).get("ending"))
+    try:
+        results = run_actions(client, actions, subject, out)
+    except ClientFailed as e:
+        cell.runs.append(RunResult(step_outcomes=[], ending=f"crashed: {e}", crash_count=1,
+                                   evidence={"client": {"stderr": e.stderr}}))
+        return cell
+    cell.dbt_version = results.get("driver")
+    by_id = {r.get("id"): r for r in results.get("results", [])}
+    outcomes, outputs, ending = [], {}, "completed"
+    for i, a in enumerate(actions, 1):
+        got = by_id.get(a["id"]) or {"id": a["id"], "status": "error", "error": {"code": "", "message": "no result"}}
+        outcomes.append("passed" if got.get("status") in ("ok", "cancelled") else "failed")
+        ref = ref_tables.get(a["id"])
+        if ref is None:
+            outputs[a["id"]] = {"equal": False, "difference": "not run on the reference", "rule": None}
+            continue
+        outputs[a["id"]] = compare_action(ref, got)
+        if ending == "completed" and ref.get("status") in ("ok", "cancelled") and got.get("status") == "error":
+            ending = f"stopped at step {i}: {((got.get('error') or {}).get('message') or '')[:200]}"
+    evidence = {"results": {r["id"]: {k: r.get(k) for k in ("elapsed_ms", "types", "error")}
+                            for r in results.get("results", []) if "id" in r}}
+    cell.runs.append(RunResult(step_outcomes=outcomes, ending=ending, evidence=evidence, outputs=outputs))
+    return cell
+
+
+def main_cell(spec: dict, out: str, reference: Optional[dict]) -> int:
+    """oracle cell for a client scenario: run it and write the ledger."""
+    os.makedirs(out, exist_ok=True)
+    cell = client_cell(spec, out, reference)
+    _, subject = client_for(spec["bindings"])
+    write_ledger(cell, os.path.join(out, "ledger.jsonl"), redact=_secrets(subject) or None)
+    return 0
+
+
+def client_reference(spec: dict, out: str) -> dict:
+    """oracle reference for a client scenario: run the reference driver once and save its results."""
+    os.makedirs(out, exist_ok=True)
+    client, subject = client_for(spec["bindings"])
+    try:
+        results = run_actions(client, actions_from(spec), subject, out)
+        saved = {"ending": "completed", "tables": {r["id"]: r for r in results.get("results", []) if "id" in r}}
+    except ClientFailed as e:
+        saved = {"ending": f"stopped: {e}", "tables": {}}
+    saved = _redact(saved, _secrets(subject))
+    with gzip.open(os.path.join(out, "reference.json.gz"), "wt") as fh:
+        json.dump(saved, fh)
+    return saved

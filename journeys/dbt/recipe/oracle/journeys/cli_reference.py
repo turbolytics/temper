@@ -34,6 +34,11 @@ def main(argv, io=None) -> int:
     with open(args.spec) as fh:
         spec = json.load(fh)
 
+    if spec["implementation"].get("runner") == "client":  # runner.client
+        from journeys.client.run import client_reference
+
+        client_reference(spec, args.out)
+        return 0
     journey = journey_from(spec)
     reference = subject_from(spec["bindings"], next(b for b in spec["bindings"] if b["role"] != "dbt")["component"]
                              + ".reference")
