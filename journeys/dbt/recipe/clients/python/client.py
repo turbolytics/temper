@@ -23,6 +23,17 @@ from render import render  # noqa: E402
 PACKAGES = {"connector": "snowflake-connector-python", "adbc": "adbc-driver-snowflake", "odbc": "pyodbc"}
 
 
+def driver_version(driver):
+    """<package> <version>. The ODBC column is the Snowflake ODBC driver, not pyodbc: its version is the
+    installed package's (dpkg), or SNOWFLAKE_ODBC_VERSION where it isn't installed from a .deb."""
+    if driver == "odbc":
+        import subprocess
+        v = os.environ.get("SNOWFLAKE_ODBC_VERSION") or subprocess.run(
+            ["dpkg-query", "-W", "-f=${Version}", "snowflake-odbc"], capture_output=True, text=True).stdout.strip()
+        return f"snowflake-odbc {v or 'unknown'}"
+    return f"{PACKAGES[driver]} {metadata.version(PACKAGES[driver])}"
+
+
 def env(name):
     return os.environ.get(name, "")
 
@@ -201,7 +212,7 @@ def _try(fn, arg):
 def main(argv):
     driver = argv[argv.index("--driver") + 1]
     rest = [a for i, a in enumerate(argv) if a != "--driver" and (i == 0 or argv[i - 1] != "--driver")]
-    version = f"{PACKAGES[driver]} {metadata.version(PACKAGES[driver])}"
+    version = driver_version(driver)
     if "--version" in rest:
         print(version)
         return 0

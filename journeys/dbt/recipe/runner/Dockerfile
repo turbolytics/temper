@@ -1,3 +1,29 @@
+# The Snowflake driver parity clients that need a build (client.snowflake_drivers): each is
+# compiled in its own stage, so the runner carries only the runtimes, not the toolchains.
+FROM golang:1.25 AS client-go
+WORKDIR /src
+COPY recipe/clients/go/ .
+RUN CGO_ENABLED=0 go build -o /out/client .
+
+FROM eclipse-temurin:21-jdk AS client-jdbc
+WORKDIR /src
+# snowflake-jdbc 4.4.2 from Maven Central, pinned by SHA-256 (its SHA-1 matches Maven's).
+RUN curl -fsSL -o /tmp/snowflake-jdbc.jar https://repo1.maven.org/maven2/net/snowflake/snowflake-jdbc/4.4.2/snowflake-jdbc-4.4.2.jar \
+    && echo "8dcc192a7d5452f29c49a21d2f4e347ec3591fb138345ce9a00f15cafb67d2f8  /tmp/snowflake-jdbc.jar" | sha256sum -c - \
+    && mkdir -p /out && mv /tmp/snowflake-jdbc.jar /out/snowflake-jdbc.jar
+COPY recipe/clients/jdbc/Client.java .
+RUN javac -d /out -cp /out/snowflake-jdbc.jar Client.java
+
+FROM mcr.microsoft.com/dotnet/sdk:8.0 AS client-dotnet
+WORKDIR /src
+COPY recipe/clients/dotnet/ .
+RUN dotnet publish -c Release -o /out --nologo -v q
+
+FROM node:22-slim AS client-nodejs
+WORKDIR /out
+COPY recipe/clients/nodejs/package.json recipe/clients/nodejs/package-lock.json recipe/clients/nodejs/client.js ./
+RUN npm ci --omit=dev --no-audit --no-fund --loglevel=error
+
 # The runner: dbt-core 1.x + the postgres adapter + the journeys oracle, on one
 # image. The oracle runs here, inside the Compose network, so it reaches each
 # subject by its service name and drives dbt as a local subprocess. dbt 2
@@ -99,6 +125,48 @@ COPY recipe/overlays/incremental /tmp/overlay-incremental
 COPY recipe/overlays/snapshots /tmp/overlay-snapshots
 RUN cp -r jaffle-shop-classic jaffle-incremental && cp -r /tmp/overlay-incremental/. jaffle-incremental/ \
     && cp -r jaffle-shop-classic jaffle-snapshots && cp -r /tmp/overlay-snapshots/. jaffle-snapshots/
+
+# The Snowflake driver parity clients (client.snowflake_drivers): one per column, all speaking the
+# client protocol, each reached through /clients/bin/<column>. The build fails unless every client
+# reports its pinned version.
+COPY --from=eclipse-temurin:21-jre /opt/java/openjdk /opt/java/openjdk
+COPY --from=mcr.microsoft.com/dotnet/runtime:8.0 /usr/share/dotnet /usr/share/dotnet
+COPY --from=node:22-slim /usr/local/bin/node /usr/local/bin/node
+ENV JAVA_HOME=/opt/java/openjdk DOTNET_ROOT=/usr/share/dotnet DOTNET_CLI_TELEMETRY_OPTOUT=1 \
+    PATH=/opt/java/openjdk/bin:/usr/share/dotnet:$PATH
+# The Snowflake ODBC driver 3.22.0 (the stable line; 4.x is the Universal Core) under unixODBC, pinned
+# by SHA-256 for each architecture. Snowflake publishes no checksum, so these are the hashes of the
+# packages as first downloaded on 2026-12-12.
+RUN apt-get update && apt-get install -y --no-install-recommends unixodbc libstdc++6 curl \
+    && arch="$(dpkg --print-architecture)" \
+    && case "$arch" in \
+         arm64) f=linuxaarch64/3.22.0/snowflake-odbc-3.22.0.aarch64.deb; sum=3354ce5a02ab4553065854ed24243e53e55596178d7f654370043c638fe65ab5;; \
+         amd64) f=linux/3.22.0/snowflake-odbc-3.22.0.x86_64.deb; sum=8b309333f3f95ffde48763b7a8dc5e42c703a06df01f07f7cc87b9c149fdbea5;; \
+         *) echo "no Snowflake ODBC driver for $arch"; exit 1;; \
+       esac \
+    && curl -fsSL -o /tmp/snowflake-odbc.deb "https://sfc-repo.snowflakecomputing.com/odbc/$f" \
+    && echo "$sum  /tmp/snowflake-odbc.deb" | sha256sum -c - \
+    && apt-get install -y --no-install-recommends /tmp/snowflake-odbc.deb \
+    && rm -f /tmp/snowflake-odbc.deb && rm -rf /var/lib/apt/lists/*
+RUN pip install --no-cache-dir "snowflake-connector-python==5.4.0" "adbc-driver-snowflake[dbapi]==1.11.0" "pyodbc==5.5.0" && python -c "import pyarrow; print('pyarrow', pyarrow.__version__)"
+COPY recipe/clients/python /clients/python
+COPY --from=client-go /out/client /clients/go/client
+COPY --from=client-jdbc /out /clients/jdbc
+COPY --from=client-dotnet /out /clients/dotnet
+COPY --from=client-nodejs /out /clients/nodejs
+# One wrapper per column. JDBC runs with the flag Snowflake's docs give for Java 16 and later.
+RUN mkdir -p /clients/bin \
+    && for d in connector adbc odbc; do n=$d; [ $d = connector ] && n=python-connector; \
+         printf '#!/bin/sh\nexec python /clients/python/client.py --driver %s "$@"\n' "$d" > /clients/bin/$n; done \
+    && printf '#!/bin/sh\nexec node /clients/nodejs/client.js "$@"\n' > /clients/bin/nodejs \
+    && printf '#!/bin/sh\nexec /clients/go/client "$@"\n' > /clients/bin/go \
+    && printf '#!/bin/sh\nexec java --add-opens=java.base/java.nio=ALL-UNNAMED -cp /clients/jdbc/snowflake-jdbc.jar:/clients/jdbc Client "$@"\n' > /clients/bin/jdbc \
+    && printf '#!/bin/sh\nexec dotnet /clients/dotnet/Client.dll "$@"\n' > /clients/bin/dotnet \
+    && chmod +x /clients/bin/* \
+    && check() { got="$(/clients/bin/$1 --version 2>/dev/null)"; [ "$got" = "$2" ] || { echo "$1 reports '$got', expected '$2'"; exit 1; }; } \
+    && check python-connector "snowflake-connector-python 5.4.0" && check adbc "adbc-driver-snowflake 1.11.0" \
+    && check odbc "snowflake-odbc 3.22.0" && check nodejs "snowflake-sdk 3.5.0" && check go "gosnowflake 2.4.1" \
+    && check jdbc "snowflake-jdbc 4.4.2" && check dotnet "Snowflake.Data 6.6.0"
 
 # The oracle and the method (journeys, subjects, reports) it loads with --root.
 COPY recipe/oracle /oracle
