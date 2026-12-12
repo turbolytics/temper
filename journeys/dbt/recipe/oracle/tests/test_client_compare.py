@@ -18,6 +18,14 @@ def test_values_compare_by_meaning(a, b, equal):
     assert same_value(a, b) is equal
 
 
+@pytest.mark.parametrize("a,b,equal", [
+    ("inf", "+Inf", True), ("inf", "Infinity", True), ("-inf", "-Infinity", True),
+    ("nan", "NaN", True), ("inf", "-inf", False), ("nan", "inf", False), ("inf", "1e308", False),
+])
+def test_infinity_and_nan_compare_by_meaning_across_languages(a, b, equal):
+    assert same_value(a, b) is equal
+
+
 def test_an_action_differs_when_a_value_differs_and_names_it():
     ref = {"id": "types", "status": "ok", "columns": ["N"], "rows": [["12345678901234567890123456789012345678"]]}
     got = {**ref, "rows": [["1.2345678901234568e+37"]]}

@@ -20,6 +20,19 @@ def _decimal(text: str) -> Optional[Decimal]:
     return d if d.is_finite() else None
 
 
+def _non_finite(text: str) -> Optional[str]:
+    """"inf", "-inf" or "nan" for any language's spelling of them (Python inf, Go +Inf, JS Infinity)."""
+    try:
+        d = Decimal(text.strip())
+    except (InvalidOperation, ValueError):
+        return None
+    if d.is_nan():
+        return "nan"
+    if d.is_infinite():
+        return "-inf" if d < 0 else "inf"
+    return None
+
+
 def _instant(text: str) -> Optional[datetime]:
     t = text.strip()
     if len(t) < 10 or t[4:5] != "-":
@@ -47,6 +60,9 @@ def same_value(a: Optional[str], b: Optional[str]) -> bool:
     da, db = _decimal(a), _decimal(b)
     if da is not None and db is not None:
         return da == db  # exact: a float rendering of a big integer is a different value
+    na, nb = _non_finite(a), _non_finite(b)
+    if na is not None and nb is not None:
+        return na == nb  # inf, +Inf and Infinity are one value; nan and NaN too
     ta, tb = _instant(a), _instant(b)
     if ta is not None and tb is not None:
         if (ta.tzinfo is None) != (tb.tzinfo is None):
