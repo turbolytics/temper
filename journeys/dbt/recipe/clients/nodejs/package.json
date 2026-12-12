@@ -1,0 +1,8 @@
+{
+  "name": "temper-snowflake-client-nodejs",
+  "private": true,
+  "description": "The Node.js client for the Snowflake driver parity matrix.",
+  "dependencies": {
+    "snowflake-sdk": "3.5.0"
+  }
+}
