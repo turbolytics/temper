@@ -144,14 +144,17 @@ voice: no Temper terms, each term defined before use, vendor claims sourced.
    them as an approved golden (`core.models.Golden`) that every variant's cell
    compares with, or a new reference kind. Required: every column, Postgres
    included, compares with the expected rows, and the cell names the part.
-3. **Trino's catalog.** Prefer a single container: a connector that keeps
-   tables on the container's own disk with Trino's file metastore, if it
-   supports MERGE, UPDATE and DELETE (check Delta Lake and Iceberg). If none
-   does, the executor gains companion containers for a component, each pinned
-   by digest, and Trino runs on Iceberg with MinIO and a catalog database.
-4. **Where the Spark and Trino images come from.** Use a published image if
-   one carries what the cell needs. Otherwise build one in temper and pin it
-   by digest.
+3. **Trino's catalog (decided 2026-12-13).** Trino 484 on Iceberg, with tables on
+   Trino's own disk and Iceberg's JDBC catalog in a small PostgreSQL: two
+   containers. A single container doesn't work. Trino's Delta Lake connector
+   refuses writes to a local disk even with `delta.enable-non-concurrent-writes`,
+   and its Iceberg connector has no file metastore. So the platform executor gains
+   companion containers (plan Task 15). Both are configured by their start
+   commands, never a mounted file.
+4. **The Spark image (decided 2026-12-13).** Built in temper (`recipe/spark`) from
+   `apache/spark:3.5.10-java17`, with Delta 3.3.2's jars baked in and checked by
+   SHA-256. Delta's own image downloads its jars at start, which an internal
+   network can't do. The image is local to the worker, used by its image ID.
 5. **Which `dbt-tests-adapter` cases each part ports,** and how the page shows
    the citation.
 6. **The exact type lattice values.** Start from the drivers report's lattice.
