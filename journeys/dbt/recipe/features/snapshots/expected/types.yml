@@ -1,0 +1,3 @@
+snap_timestamp_shape: {id: bigint, name: text, state: text}
+snap_check_shape: {id: bigint, name: text, state: text}
+snap_hard_deletes_shape: {id: bigint, name: text, state: text}
