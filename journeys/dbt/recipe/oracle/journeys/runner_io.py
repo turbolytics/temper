@@ -321,6 +321,65 @@ def sf_type(type_name: str, scale) -> str:
     return _SF_TYPES.get(type_name, type_name.lower())
 
 
+_TRINO_TYPES = [
+    ("timestamp", "timestamp"), ("decimal", "numeric"), ("double", "double precision"), ("real", "real"),
+    ("bigint", "bigint"), ("integer", "int"), ("smallint", "smallint"), ("tinyint", "smallint"),
+    ("varchar", "text"), ("char", "text"), ("date", "date"), ("boolean", "boolean"), ("uuid", "uuid"),
+]
+
+
+def trino_type(t) -> str:
+    """A Trino column type, as the comparison names it."""
+    t = str(t).strip().lower()
+    if t.startswith("timestamp") and t.endswith("with time zone"):
+        return "timestamptz"
+    for prefix, name in _TRINO_TYPES:
+        if t.startswith(prefix):
+            return name
+    return t
+
+
+_SPARK_TYPES = {
+    "int": "int", "integer": "int", "bigint": "bigint", "smallint": "smallint", "tinyint": "smallint",
+    "double": "double precision", "float": "real", "string": "text", "date": "date", "boolean": "boolean",
+    # Spark's TIMESTAMP is an instant shown in the session time zone; TIMESTAMP_NTZ has no zone.
+    "timestamp": "timestamptz", "timestamp_ntz": "timestamp",
+}
+
+
+def spark_type(t) -> str:
+    """A Spark column type, as the comparison names it."""
+    t = str(t).strip().lower()
+    if t.startswith("decimal"):
+        return "numeric"
+    if t.startswith(("varchar", "char")):
+        return "text"
+    return _SPARK_TYPES.get(t, t)
+
+
+def _trino_cp(subj):
+    c = subj.connect
+    return {"host": c.get("host") or c.get("service", subj.id), "port": int(c.get("port", 8080)),
+            "user": c.get("user", "temper"), "catalog": c.get("catalog", "lake")}
+
+
+def _trino_conn(cp):
+    import trino
+
+    return trino.dbapi.connect(host=cp["host"], port=cp["port"], user=cp["user"], catalog=cp["catalog"])
+
+
+def _spark_cp(subj):
+    c = subj.connect
+    return {"host": c.get("host") or c.get("service", subj.id), "port": int(c.get("port", 10000))}
+
+
+def _spark_conn(cp):
+    from pyhive import hive
+
+    return hive.connect(host=cp["host"], port=cp["port"], auth="NONE")
+
+
 def _oid_type(oid) -> str:
     return _OID_TYPES.get(oid, f"oid:{oid}")
 
@@ -346,6 +405,31 @@ def built_relations(run_results: dict, manifest: dict = None) -> set:
         elif uid in nodes:
             node = nodes[uid]
             out.add(f"{node['schema']}.{node.get('alias') or node['name']}")
+    return out
+
+
+def node_results(run_results: dict, manifest: dict, target_schema: str, fold_case: bool = False) -> dict:
+    """Each node one dbt command ran (journeys.parts): models, seeds and snapshots by
+    canonical name, tests as "test:<name>", each {"status", "message"}."""
+    nodes = (manifest or {}).get("nodes", {})
+    out = {}
+    for r in run_results.get("results", []):
+        uid = r.get("unique_id", "")
+        entry = {"status": r.get("status"), "message": r.get("message")}
+        if uid.startswith("test."):
+            name = nodes.get(uid, {}).get("name") or uid.split(".")[2]
+            out["test:" + name] = entry
+            continue
+        if not uid.startswith(_BUILT_KINDS):
+            continue
+        parts = [p.strip('"`') for p in (r.get("relation_name") or "").split(".")]
+        if len(parts) >= 2:
+            rel = ".".join(parts[-2:])
+        elif uid in nodes:
+            rel = f"{nodes[uid]['schema']}.{nodes[uid].get('alias') or nodes[uid]['name']}"
+        else:
+            continue
+        out[canonical_key(rel, target_schema, fold_case=fold_case)] = entry
     return out
 
 
@@ -385,6 +469,12 @@ def profile_yaml(name: str, adapter: str, threads: int, **f) -> str:
         out = {"type": "snowflake", "account": env(f.get("account_env"), f["account"]), "user": f["user"],
                "password": env(f.get("password_env"), f["password"]), "role": f["role"],
                "warehouse": f["warehouse"], "database": f["database"], "schema": f["schema"], "threads": threads}
+    elif adapter == "dbt-trino":
+        out = {"type": "trino", "method": "none", "host": f["host"], "port": f["port"], "http_scheme": "http",
+               "user": f["user"], "database": f["catalog"], "schema": f["schema"], "threads": threads}
+    elif adapter == "dbt-spark":
+        out = {"type": "spark", "method": "thrift", "host": f["host"], "port": f["port"], "schema": f["schema"],
+               "threads": threads}
     elif adapter == "dbt-redshift":
         password = "{{ env_var('%s') }}" % f["password_env"] if f.get("password_env") else f["password"]
         out = {"type": "redshift", "host": f["host"], "port": f["port"], "user": f["user"],
@@ -461,6 +551,10 @@ class LocalRunnerIO:
         if subj.adapter == "dbt-snowflake":
             # A database per run: unquoted names are upper case in Snowflake, so the run's is too.
             return {"kind": "sf", "cp": _sf_cp(subj), "database": run.upper(), "schema": "PUBLIC", "shared": False}
+        if subj.adapter == "dbt-trino":  # a schema per run in the lake catalog, dropped after the run
+            return {"kind": "trino", "cp": _trino_cp(subj), "schema": run, "shared": True}
+        if subj.adapter == "dbt-spark":  # a schema (Spark database) per run, dropped after the run
+            return {"kind": "spark", "cp": _spark_cp(subj), "schema": run, "shared": True}
         if subj.adapter == "dbt-clickhouse":
             # dbt-clickhouse's schema is a database: dbt creates j_<id> (and j_<id>_*) itself.
             return {"kind": "ch", "cp": _ch_cp(subj), "schema": run, "shared": True}
@@ -484,6 +578,14 @@ class LocalRunnerIO:
             text = profile_yaml(self._profile_name(), subj.adapter, self.threads, host=cp["host"], port=cp["port"],
                                 user=cp["user"], password=cp["password"], password_env=cp["password_env"],
                                 schema=loc["schema"], secure=cp["secure"])
+        elif loc["kind"] == "trino":  # dbt creates the run's schema itself
+            cp = loc["cp"]
+            text = profile_yaml(self._profile_name(), subj.adapter, self.threads, host=cp["host"], port=cp["port"],
+                                user=cp["user"], catalog=cp["catalog"], schema=loc["schema"])
+        elif loc["kind"] == "spark":
+            cp = loc["cp"]
+            text = profile_yaml(self._profile_name(), subj.adapter, self.threads, host=cp["host"], port=cp["port"],
+                                schema=loc["schema"])
         elif loc["kind"] == "sf":
             cp = loc["cp"]
             with _sf_conn(cp) as c:
@@ -539,6 +641,14 @@ class LocalRunnerIO:
             loc = self._loc(subj, self._db)
             if loc["kind"] == "ch":
                 return "ClickHouse " + str(_ch_client(loc["cp"]).command("SELECT version()"))
+            if loc["kind"] == "trino":
+                cur = _trino_conn(loc["cp"]).cursor()
+                cur.execute("SELECT version()")
+                return "Trino " + str(cur.fetchone()[0])
+            if loc["kind"] == "spark":
+                cur = _spark_conn(loc["cp"]).cursor()
+                cur.execute("SELECT version()")
+                return "Spark " + str(cur.fetchone()[0]).split()[0]
             if loc["kind"] == "sf":
                 with _sf_conn(loc["cp"]) as c:
                     return "Snowflake " + str(c.cursor().execute("SELECT CURRENT_VERSION()").fetchone()[0])
@@ -627,7 +737,26 @@ class LocalRunnerIO:
             if os.path.exists(lock):
                 with open(lock) as fh:
                     evidence["packages"] = parse_package_lock(fh.read())
-        return StepExec(exit_code=code, crash_count=crashes, evidence=evidence)
+        return StepExec(exit_code=code, crash_count=crashes, evidence=evidence, nodes=self._nodes(subject))
+
+    def _nodes(self, subject):
+        """The nodes this step's dbt command ran (journeys.parts), or None when it wrote
+        no run_results.json. exec_step removes any older one first, so a file here is fresh."""
+        import json
+
+        target = os.path.join(self.project_dir, "target")
+        try:
+            with open(os.path.join(target, "run_results.json")) as fh:
+                results = json.load(fh)
+        except (OSError, ValueError):
+            return None
+        try:
+            with open(os.path.join(target, "manifest.json")) as fh:
+                manifest = json.load(fh)
+        except (OSError, ValueError):
+            manifest = None
+        loc = self._loc(subject, self._db)
+        return node_results(results, manifest, loc["schema"], fold_case=loc["kind"] == "sf")
 
     # -- reading tables ----------------------------------------------------
     def _duck(self, loc):
@@ -645,6 +774,29 @@ class LocalRunnerIO:
             return Table(columns=columns, types=types, rows=rows)
         if loc["kind"] == "sf":
             return self._sf_table(loc, rel)
+        if loc["kind"] == "trino":
+            cur = _trino_conn(loc["cp"]).cursor()
+            cur.execute("SELECT * FROM " + ".".join(f'"{p}"' for p in rel.split(".")))
+            rows_raw = cur.fetchall()
+            columns = [d[0] for d in cur.description]
+            types = {d[0]: trino_type(d[1]) for d in cur.description}
+            rows = [{col: str(v) for col, v in zip(columns, r)} for r in rows_raw]
+            return Table(columns=columns, types=types, rows=rows)
+        if loc["kind"] == "spark":
+            cur = _spark_conn(loc["cp"]).cursor()
+            schema, _, table = rel.partition(".")
+            cur.execute(f"DESCRIBE `{schema}`.`{table}`")
+            described = {}
+            for name, dtype, *_ in cur.fetchall():
+                if not name or name.startswith("#"):
+                    break  # partition and detail sections follow the columns
+                described[name] = dtype
+            cur.execute(f"SELECT * FROM `{schema}`.`{table}`")
+            rows_raw = cur.fetchall()
+            columns = [d[0].split(".")[-1] for d in cur.description]
+            types = {col: spark_type(described.get(col, "")) for col in columns}
+            rows = [{col: str(v) for col, v in zip(columns, r)} for r in rows_raw]
+            return Table(columns=columns, types=types, rows=rows)
         quoted = ".".join(f'"{p}"' for p in rel.split("."))
         if loc["kind"] == "pg":
             cp = loc["cp"]
@@ -760,6 +912,21 @@ class LocalRunnerIO:
             # A hosted account: a run's database never outlives the run, whatever the subject's teardown says.
             with _sf_conn(loc["cp"]) as c:
                 c.cursor().execute(f'DROP DATABASE IF EXISTS "{loc["database"]}"')
+            return
+        if loc["kind"] == "trino":
+            cur = _trino_conn(loc["cp"]).cursor()
+            cur.execute(f"SHOW SCHEMAS FROM \"{loc['cp']['catalog']}\"")
+            for (name,) in cur.fetchall():
+                if name == run or name.startswith(run + "_"):
+                    cur.execute(f"DROP SCHEMA IF EXISTS \"{loc['cp']['catalog']}\".\"{name}\" CASCADE")
+                    cur.fetchall()
+            return
+        if loc["kind"] == "spark":
+            cur = _spark_conn(loc["cp"]).cursor()
+            cur.execute("SHOW DATABASES")
+            for (name,) in cur.fetchall():
+                if name == run or name.startswith(run + "_"):
+                    cur.execute(f"DROP DATABASE IF EXISTS `{name}` CASCADE")
             return
         if loc["kind"] == "ch":
             client = _ch_client(loc["cp"])

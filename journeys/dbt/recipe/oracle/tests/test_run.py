@@ -283,3 +283,61 @@ def test_a_secret_is_redacted_in_any_case():
     from journeys.run import redact_text
     assert redact_text("login to ACME-X1.snowflakecomputing.com", ["acme-x1"]) == \
         "login to ***REDACTED***.snowflakecomputing.com"
+
+
+# -- journeys.parts ---------------------------------------------------------------
+def keep_going(cmd):
+    st = step(cmd)
+    st.keep_going = True
+    return st
+
+
+def part_step(cmd, name, expect):
+    st = step(cmd)
+    st.part, st.expect = name, expect
+    return st
+
+
+def test_keep_going_step_with_node_errors_continues():
+    io = FakeIO([StepExec(exit_code=1, nodes={"public.m_ok": {"status": "success", "message": None},
+                                              "public.m_bad": {"status": "error",
+                                                               "message": "Strategy merge is not supported\nmore"}}),
+                 StepExec(exit_code=0)])
+    io.outputs = {"public.m_ok": {"equal": True, "difference": None},
+                  "public.m_bad": {"equal": False, "difference": "not built on this database"}}
+    cell = run_cell(journey([keep_going(["dbt", "build"]), step(["dbt", "test"])]), subject(), REF, k=1, io=io)
+    run = cell.runs[0]
+    assert run.ending == "completed"
+    assert run.outputs["public.m_bad"] == {"equal": False, "difference": "dbt error: Strategy merge is not supported",
+                                           "rule": None}
+    assert run.outputs["public.m_ok"] == {"equal": True, "difference": None}
+
+
+def test_a_later_error_wins_over_a_table_an_earlier_step_built():
+    io = FakeIO([StepExec(exit_code=0, nodes={"public.m": {"status": "success", "message": None}}),
+                 StepExec(exit_code=1, nodes={"public.m": {"status": "error", "message": "merge failed"}})])
+    io.outputs = {"public.m": {"equal": False, "difference": "row 2 differs"}}
+    cell = run_cell(journey([keep_going(["dbt", "run"]), keep_going(["dbt", "run"])]), subject(), REF, k=1, io=io)
+    assert cell.runs[0].outputs["public.m"]["difference"] == "dbt error: merge failed"
+
+
+def test_keep_going_step_without_run_results_stops():
+    io = FakeIO([StepExec(exit_code=1, nodes=None), StepExec(exit_code=0)])
+    cell = run_cell(journey([keep_going(["dbt", "build"]), step(["dbt", "test"])]), subject(), REF, k=1, io=io)
+    assert cell.runs[0].ending == "stopped at step 1"
+
+
+def test_part_step_holds_when_exit_matches_expect():
+    io = FakeIO([StepExec(exit_code=1)])
+    cell = run_cell(journey([part_step(["dbt", "run-operation", "x"], "not null enforced", "fails")]),
+                    subject(), REF, k=1, io=io)
+    assert cell.runs[0].ending == "completed"
+    assert cell.runs[0].outputs["part:not null enforced"] == {"equal": True, "difference": None, "rule": None}
+
+
+def test_part_step_that_succeeds_when_it_should_fail_differs():
+    io = FakeIO([StepExec(exit_code=0)])
+    cell = run_cell(journey([part_step(["dbt", "run-operation", "x"], "not null enforced", "fails")]),
+                    subject(), REF, k=1, io=io)
+    assert cell.runs[0].outputs["part:not null enforced"] == {
+        "equal": False, "difference": "expected the command to fail, and it succeeded", "rule": None}

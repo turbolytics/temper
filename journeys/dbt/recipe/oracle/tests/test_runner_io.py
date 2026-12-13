@@ -757,3 +757,61 @@ def test_a_snowflake_run_keys_built_tables_without_regard_to_case(monkeypatch, t
     built = {}
     io._record_built(built, "PUBLIC")
     assert built == {"public.customers": "PUBLIC.CUSTOMERS", "public.orders": "public.orders"}
+
+
+# -- subject.trino_local and subject.spark_local ---------------------------------
+import pytest
+import yaml
+
+
+def test_trino_profile_names_the_catalog_and_schema():
+    from journeys.runner_io import profile_yaml
+
+    y = yaml.safe_load(profile_yaml("p", "dbt-trino", 4, host="trino_local", port=8080, user="temper",
+                                    catalog="lake", schema="j_1"))
+    assert y["p"]["outputs"]["subject"] == {"type": "trino", "method": "none", "host": "trino_local", "port": 8080,
+                                            "http_scheme": "http", "user": "temper", "database": "lake",
+                                            "schema": "j_1", "threads": 4}
+
+
+def test_spark_profile_uses_thrift():
+    from journeys.runner_io import profile_yaml
+
+    y = yaml.safe_load(profile_yaml("p", "dbt-spark", 4, host="spark_local", port=10000, schema="j_1"))
+    assert y["p"]["outputs"]["subject"] == {"type": "spark", "method": "thrift", "host": "spark_local",
+                                            "port": 10000, "schema": "j_1", "threads": 4}
+
+
+@pytest.mark.parametrize("raw,name", [("integer", "int"), ("bigint", "bigint"), ("smallint", "smallint"),
+    ("decimal(38,0)", "numeric"), ("double", "double precision"), ("real", "real"), ("varchar", "text"),
+    ("varchar(10)", "text"), ("timestamp(6)", "timestamp"), ("timestamp(6) with time zone", "timestamptz"),
+    ("date", "date"), ("boolean", "boolean")])
+def test_trino_types(raw, name):
+    from journeys.runner_io import trino_type
+
+    assert trino_type(raw) == name
+
+
+@pytest.mark.parametrize("raw,name", [("int", "int"), ("bigint", "bigint"), ("smallint", "smallint"),
+    ("decimal(38,0)", "numeric"), ("double", "double precision"), ("float", "real"), ("string", "text"),
+    ("timestamp", "timestamptz"), ("timestamp_ntz", "timestamp"), ("date", "date"), ("boolean", "boolean")])
+def test_spark_types(raw, name):
+    from journeys.runner_io import spark_type
+
+    assert spark_type(raw) == name
+
+
+def test_node_results_key_models_by_canonical_name_and_tests_by_node_name():
+    from journeys.runner_io import node_results
+
+    rr = {"results": [
+        {"unique_id": "model.p.m_bad", "status": "error", "message": "boom", "relation_name": '"lake"."j_1"."m_bad"'},
+        {"unique_id": "model.p.m_ok", "status": "success", "message": None, "relation_name": '"lake"."j_1"."m_ok"'},
+        {"unique_id": "test.p.unique_m_ok_id.abc123", "status": "fail", "message": "Got 1 result"},
+    ]}
+    manifest = {"nodes": {"test.p.unique_m_ok_id.abc123": {"name": "unique_m_ok_id"}}}
+    assert node_results(rr, manifest, "j_1") == {
+        "public.m_bad": {"status": "error", "message": "boom"},
+        "public.m_ok": {"status": "success", "message": None},
+        "test:unique_m_ok_id": {"status": "fail", "message": "Got 1 result"},
+    }

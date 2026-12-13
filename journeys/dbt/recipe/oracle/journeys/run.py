@@ -15,7 +15,7 @@ from typing import Callable, Dict, List, Optional
 from journeys import normalize
 from journeys.compare import Comparison, compare_tables
 from journeys.load import applies
-from journeys.verdict import NOT_REACHED, SKIPPED, STOPPED, journey_outcome, step_outcome
+from journeys.verdict import NOT_REACHED, PASSED, SKIPPED, STOPPED, journey_outcome, step_outcome
 
 
 @dataclass
@@ -25,6 +25,10 @@ class StepExec:
     exit_code: int
     crash_count: int = 0
     evidence: Optional[dict] = None
+    # Each node the command ran, from its run_results.json, keyed by canonical name
+    # (models, seeds, snapshots) or "test:<name>": {"status", "message"}. None when the
+    # command wrote no run_results.json.
+    nodes: Optional[Dict[str, dict]] = None
 
 
 @dataclass
@@ -80,6 +84,8 @@ def _one_run(journey, subject, reference, io) -> RunResult:
         evidence: Dict = {}
         crash_count = 0
         stopped = False
+        node_errors: Dict[str, str] = {}  # the latest status of each node, when it is an error
+        parts: Dict[str, dict] = {}       # "part:<name>" results of part steps
         for idx, st in enumerate(steps):
             if stopped:
                 outcomes.append(None)
@@ -94,6 +100,17 @@ def _one_run(journey, subject, reference, io) -> RunResult:
             crash_count += ex.crash_count
             if ex.evidence:
                 evidence[idx] = ex.evidence
+            for key, node in (ex.nodes or {}).items():
+                if node.get("status") == "error":
+                    node_errors[key] = (str(node.get("message") or "").splitlines() or [""])[0]
+                else:
+                    node_errors.pop(key, None)
+            if st.part:
+                parts["part:" + st.part] = _part_result(ex.exit_code, st.expect)
+                outcomes.append(PASSED)
+                continue
+            if ex.exit_code != 0 and st.keep_going and ex.nodes is not None:
+                ex = StepExec(exit_code=0, crash_count=ex.crash_count, evidence=ex.evidence, nodes=ex.nodes)
             comparison = None
             if ex.exit_code == 0 and st.answer_key:
                 for name in st.answer_key:
@@ -118,6 +135,11 @@ def _one_run(journey, subject, reference, io) -> RunResult:
                 outputs = io.compare_outputs(subject)
             except Exception as e:
                 evidence["compare"] = {"error": f"could not compare outputs: {_first_line(e)}"}
+        if jr.ending.startswith("completed"):
+            for key, message in node_errors.items():
+                if not key.startswith("test:"):
+                    outputs[key] = {"equal": False, "difference": f"dbt error: {message}", "rule": None}
+            outputs.update(parts)
         return RunResult(
             step_outcomes=jr.steps, ending=jr.ending, crash_count=crash_count, evidence=evidence,
             outputs=outputs,
@@ -128,6 +150,16 @@ def _one_run(journey, subject, reference, io) -> RunResult:
                 io.end_run(subject)
             except Exception:
                 pass  # cleanup must never cost the run's result
+
+
+def _part_result(exit_code: int, expect: str) -> dict:
+    """A part step's result: it holds when the command's exit matches what was expected."""
+    succeeded = exit_code == 0
+    if succeeded == (expect == "succeeds"):
+        return {"equal": True, "difference": None, "rule": None}
+    if expect == "fails":
+        return {"equal": False, "difference": "expected the command to fail, and it succeeded", "rule": None}
+    return {"equal": False, "difference": "expected the command to succeed, and it failed", "rule": None}
 
 
 def run_cell(journey, subject, reference, k: int, io,

@@ -1,0 +1,19 @@
+id: dbt-warehouses
+title: dbt across warehouses
+# dbt 1.x on five warehouses that run in Docker. PostgreSQL is the answer key for
+# the project rows; the feature checks compare with expected rows committed in
+# each check's project (answer_key: expected in the journey).
+answer_key: postgres.local
+subjects:
+  - postgres.local
+  - duckdb.local
+  - clickhouse.local
+  - trino.local
+  - spark.local
+journeys:
+  - first-project
+  - project-build
+  - incremental
+  - snapshots
+  - observability
+subject_noun: warehouse
