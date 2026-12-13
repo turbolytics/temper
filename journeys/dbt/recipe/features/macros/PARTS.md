@@ -30,9 +30,11 @@ suite does with that case.
   date strings where DuckDB needs typed dates. dbt-duckdb's suite marks both
   `@pytest.mark.skip` (duckdb/dbt-duckdb, tests/functional/adapter/utils/test_utils.py).
 - **Spark 3.5:** 22 of 24.
-  - `listagg` with a limit returns the wrong items: a_|_p for 1_|_a. dbt-spark's
-    suite replaces the case's model (dbt-spark/tests/functional/adapter/utils/test_utils.py,
-    `TestListagg.models`).
+  - `listagg` ignores its `order by`. dbt-spark's macro warns "order_by_clause is not
+    supported for listagg on Spark/Databricks" and joins the values in the order Spark
+    collects them, which differed between two runs (1_|_p_|_a, then a_|_1_|_p, for
+    1_|_a_|_p). dbt-spark's suite replaces the case's model
+    (dbt-spark/tests/functional/adapter/utils/test_utils.py, `TestListagg.models`).
   - `get_intervals_between` fails, and dbt-spark's suite doesn't run it.
 - **Trino 484:** 20 of 24.
   - `datediff` stops at "Unsupported datepart for macro datediff in Trino:
