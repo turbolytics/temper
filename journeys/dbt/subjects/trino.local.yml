@@ -1,0 +1,10 @@
+id: trino.local
+label: Trino 484 · dbt v1 (1.12.8)
+# Trino 484 in Docker through dbt-core 1.12.8 + dbt-trino 1.12.0, on Iceberg:
+# tables on Trino's own disk, Iceberg's JDBC catalog in a small PostgreSQL
+# (compose service trino_catalog, started with it). Each run builds into its
+# own schema in the lake catalog, j_<id>, dropped after the run.
+adapter: dbt-trino
+image: trinodb/trino:484@sha256:0d22d9d4333a49dbb3194118d9a14e6726ed90f7eb76afdfe883df90a8b6ece1
+connect: {via: compose, service: trino_local, port: 8080, user: temper, catalog: lake}
+fresh: {new_schema: true}

@@ -14,6 +14,12 @@ features:
   - id: journeys.attribution
     description: Every journey step carries the command as the source prints it, the source URL and the date read. A step missing any of the three fails the loader and does not ship.
     requires: []
+  - id: journeys.parts
+    description: "A feature check reports each of its parts separately. A step marked keep_going that exits non-zero but wrote run_results.json does not stop the journey: each model that errored is reported as that part's result, with dbt's message, even when an earlier step built its table. A keep_going step that wrote no run_results.json (dbt never reached the warehouse) stops the journey as any step does. A step that names a part and what to expect (succeeds or fails) never stops the journey, and the part holds when the command's exit matches."
+    requires: []
+  - id: journeys.expected_answer_key
+    description: "A journey whose answer_key is expected compares every subject, PostgreSQL included, with rows committed in its project: expected/<model>.csv with each column's type in expected/types.yml, keyed like a built table (public.<model>). An unquoted empty field is NULL and a quoted one (\"\") an empty string. No reference build runs, and the cell records its reference as \"expected rows\". Tests listed in expected/statuses.yml compare by their final status (pass, fail or error)."
+    requires: []
   - id: subject.postgres_local
     description: PostgreSQL 17.12 (postgres:17.12), the baseline and the Postgres-compatible report's row-level answer key.
     requires: []
@@ -52,6 +58,12 @@ features:
     requires: []
   - id: subject.clickhouse_dbt2
     description: The same ClickHouse 26.11 through dbt v2 (dbt 2.0.12, which supports ClickHouse itself), so the only difference from the answer key is the dbt version. Same isolation as subject.clickhouse_dbt1.
+    requires: []
+  - id: subject.trino_local
+    description: Trino 484 in Docker through dbt v1 (dbt-core 1.12.8 + dbt-trino 1.12.0), on Iceberg with tables on Trino's own disk and Iceberg's JDBC catalog in a small PostgreSQL. Each run gets its own schema in the lake catalog, j_<id> and j_<id>_*, dropped after the run. Tables are read with the trino client and their types mapped to the comparison's.
+    requires: []
+  - id: subject.spark_local
+    description: Apache Spark 3.5.10's Thrift Server with Delta Lake 3.3.2 in Docker through dbt v1 (dbt-core 1.12.8 + dbt-spark 1.11.1, method thrift). Each run gets its own schema, j_<id> and j_<id>_*, dropped after the run. Tables are read with PyHive and their types mapped to the comparison's (Spark's session-local timestamp is a timestamptz).
     requires: []
   - id: subject.snowflake
     description: "Snowflake through dbt v1 (dbt-core 1.12.8 + dbt-snowflake 1.12.6), dbt 2.0.19 and dbt 2.1.0b1, for the dbt-on-Snowflake matrix. The account identifier is read from the component's host_env and a programmatic access token from its secret_env, both by name, and never written to a profile, log or ledger. Each run and each reference build creates its own database and drops it after the run and the cell. Tables are read with snowflake-connector-python, identifiers matched without regard to case, and Snowflake's column types mapped to the comparison's."

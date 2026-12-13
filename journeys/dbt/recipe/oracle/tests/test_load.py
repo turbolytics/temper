@@ -105,3 +105,33 @@ def test_a_step_can_be_limited_to_some_subjects(tmp_path):
     assert applies(st, Subject(id="redshift.dbt2.autofix", adapter="a", label="l"))
     assert not applies(st, Subject(id="redshift.dbt1", adapter="a", label="l"))
     assert applies(j.phases[0].steps[0], Subject(id="redshift.dbt1", adapter="a", label="l"))  # no only: every subject
+
+
+# -- journeys.parts ---------------------------------------------------------------
+def test_load_reads_keep_going_part_and_expect():
+    from journeys.load import _step
+
+    st = _step("p", {"cmd": ["dbt", "run-operation", "v"], "quote": "q", "source": "s", "read": "r",
+                     "keep_going": True, "part": "unique enforced", "expect": "fails"})
+    assert (st.keep_going, st.part, st.expect) == (True, "unique enforced", "fails")
+
+
+def test_load_rejects_expect_without_part_and_unknown_expect():
+    import pytest
+
+    from journeys.load import _step
+
+    base = {"cmd": ["dbt", "run"], "quote": "q", "source": "s", "read": "r"}
+    with pytest.raises(ValueError, match="part"):
+        _step("p", {**base, "expect": "fails"})
+    with pytest.raises(ValueError, match="succeeds or fails"):
+        _step("p", {**base, "part": "x", "expect": "maybe"})
+
+
+def test_a_journey_names_its_answer_key(tmp_path):
+    from journeys.load import load_journey
+
+    (tmp_path / "a.yml").write_text("id: j\nsource: s\ncommit: c\nphases: []\nanswer_key: expected\n")
+    (tmp_path / "b.yml").write_text("id: j\nsource: s\ncommit: c\nphases: []\n")
+    assert load_journey(str(tmp_path / "a.yml")).answer_key == "expected"
+    assert load_journey(str(tmp_path / "b.yml")).answer_key == "reference"

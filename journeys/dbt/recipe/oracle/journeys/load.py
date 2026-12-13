@@ -27,6 +27,13 @@ class Step:
     # Subject ids this step runs on; None means every subject. A step limited to
     # some subjects (an upgrade tool, say) is skipped, never run, on the others.
     only: Optional[List[str]] = None
+    # A feature check's parts (journeys.parts). keep_going: a non-zero exit that still
+    # wrote run_results.json doesn't stop the journey; each errored model is its part's
+    # result. part + expect ("succeeds" or "fails"): the step is one part, holding when
+    # the command's exit matches, and never stops the journey.
+    keep_going: bool = False
+    part: Optional[str] = None
+    expect: Optional[str] = None
 
 
 def applies(step: "Step", subject) -> bool:
@@ -52,6 +59,9 @@ class Journey:
     project: Optional[str] = None
     # Why this journey matters to a new user, shown above its walkthrough.
     why: Optional[str] = None
+    # What each run compares with: "reference" (the answer-key subject's build) or
+    # "expected" (rows committed in the project, journeys.expected_answer_key).
+    answer_key: str = "reference"
 
 
 def _step(phase_id: str, raw: dict) -> Step:
@@ -61,6 +71,10 @@ def _step(phase_id: str, raw: dict) -> Step:
                 f"phase {phase_id!r}: step {raw.get('cmd')!r} lacks {required!r}"
             )
     answer_key = raw.get("answer_key")
+    if raw.get("expect") is not None and not raw.get("part"):
+        raise ValueError(f"phase {phase_id!r}: step {raw.get('cmd')!r} has expect but no part")
+    if raw.get("part") and raw.get("expect") not in ("succeeds", "fails"):
+        raise ValueError(f"phase {phase_id!r}: step {raw.get('cmd')!r}: expect must be succeeds or fails")
     return Step(
         cmd=list(raw["cmd"]),
         quote=str(raw["quote"]),
@@ -69,6 +83,9 @@ def _step(phase_id: str, raw: dict) -> Step:
         answer_key=list(answer_key) if answer_key else None,
         does=raw.get("does"),
         only=list(raw["only"]) if raw.get("only") else None,
+        keep_going=bool(raw.get("keep_going", False)),
+        part=raw.get("part") or None,
+        expect=raw.get("expect"),
     )
 
 
@@ -87,4 +104,12 @@ def load_journey(path: str) -> Journey:
         phases=phases,
         project=doc.get("project"),
         why=doc.get("why"),
+        answer_key=_answer_key(doc.get("answer_key")),
     )
+
+
+def _answer_key(value) -> str:
+    value = value or "reference"
+    if value not in ("reference", "expected"):
+        raise ValueError(f"answer_key must be reference or expected, not {value!r}")
+    return value

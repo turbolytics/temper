@@ -53,6 +53,10 @@ RUN pip install --no-cache-dir "dbt-clickhouse==1.10.4"
 # dbt-snowflake for Snowflake subjects run with dbt v1; it brings
 # snowflake-connector-python, which the runner reads Snowflake tables with.
 RUN pip install --no-cache-dir "dbt-snowflake==1.12.6"
+# dbt-trino and dbt-spark for the warehouse matrix's Trino and Spark subjects, run with
+# dbt v1. dbt-spark's pyhive extra brings PyHive and thrift for the Thrift Server.
+RUN pip install --no-cache-dir "dbt-trino==1.12.0" "dbt-spark[pyhive]==1.11.1" \
+    && python -c "import trino, pyhive.hive; import dbt.adapters.trino, dbt.adapters.spark"
 # dbt v2 in its own environment, so its `dbt` never shadows v1's. A subject
 # runs it by naming dbt_bin: /opt/dbt2/bin/dbt. The package downloads the
 # prebuilt wheel for this platform and checks it against a pinned sha256.

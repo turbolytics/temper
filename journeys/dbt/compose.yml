@@ -34,6 +34,51 @@ services:
     environment: {CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: "1"}
     healthcheck: {test: [CMD, clickhouse-client, -q, "SELECT 1"], interval: 2s, retries: 60}
 
+  # Trino through dbt-trino (subject trino.local), on Iceberg: tables live on Trino's own
+  # disk, and a small PostgreSQL keeps Iceberg's catalog (its JDBC catalog). Iceberg
+  # gives MERGE, UPDATE and DELETE, which the incremental and snapshot checks need.
+  # Trino's Delta Lake connector refuses writes to a local disk, and Iceberg has no
+  # file metastore, so this is the smallest setup that writes (checked 2026-12-13).
+  # Both are configured by their start commands, never a mounted file, so a platform
+  # cell starts them the same way.
+  trino_local:
+    image: trinodb/trino:484@sha256:0d22d9d4333a49dbb3194118d9a14e6726ed90f7eb76afdfe883df90a8b6ece1
+    depends_on: {trino_catalog: {condition: service_healthy}}
+    tmpfs: ["/data:uid=1000"]
+    command:
+      - bash
+      - -c
+      - >-
+        printf '%s\n' connector.name=iceberg iceberg.catalog.type=jdbc iceberg.jdbc-catalog.catalog-name=lake
+        iceberg.jdbc-catalog.driver-class=org.postgresql.Driver
+        iceberg.jdbc-catalog.connection-url=jdbc:postgresql://trino_catalog:5432/iceberg
+        iceberg.jdbc-catalog.connection-user=postgres iceberg.jdbc-catalog.connection-password=postgres
+        iceberg.jdbc-catalog.default-warehouse-dir=local:///data/warehouse
+        fs.native-local.enabled=true local.location=/
+        > /etc/trino/catalog/lake.properties && exec /usr/lib/trino/bin/launcher run --etc-dir /etc/trino
+    healthcheck: {test: [CMD, trino, --execute, "SELECT 1"], interval: 2s, retries: 90}
+  trino_catalog:
+    image: postgres:17.12@sha256:87c8b42f423b45d5247e6aa8fdb2e7762fec164c68a50fe3eb07e7bfcaf4dbcf
+    environment: {POSTGRES_PASSWORD: postgres, POSTGRES_USER: postgres, POSTGRES_DB: iceberg}
+    # The tables Trino's Iceberg JDBC catalog keeps its pointers in (Trino's docs, Iceberg
+    # connector, JDBC catalog). Trino doesn't create them.
+    command:
+      - bash
+      - -c
+      - >-
+        printf '%s\n'
+        'CREATE TABLE iceberg_namespace_properties (catalog_name VARCHAR(255) NOT NULL, namespace VARCHAR(255) NOT NULL, property_key VARCHAR(255), property_value VARCHAR(1000), PRIMARY KEY (catalog_name, namespace, property_key));'
+        'CREATE TABLE iceberg_tables (catalog_name VARCHAR(255) NOT NULL, table_namespace VARCHAR(255) NOT NULL, table_name VARCHAR(255) NOT NULL, metadata_location VARCHAR(1000), previous_metadata_location VARCHAR(1000), iceberg_type VARCHAR(5), PRIMARY KEY (catalog_name, table_namespace, table_name));'
+        > /docker-entrypoint-initdb.d/iceberg.sql && exec docker-entrypoint.sh postgres
+    healthcheck: {test: [CMD-SHELL, "pg_isready -U postgres -d iceberg"], interval: 2s, retries: 60}
+
+  # Apache Spark through dbt-spark (subject spark.local): the Thrift Server with Delta
+  # Lake, built from recipe/spark (the jars baked in, checked by SHA-256).
+  spark_local:
+    build: {context: ./recipe/spark}
+    image: temper-spark-delta:3.5.10-3.3.2
+    healthcheck: {test: [CMD, /opt/spark/bin/beeline, -u, "jdbc:hive2://localhost:10000", -e, "SELECT 1"], interval: 3s, retries: 90}
+
   yugabyte:
     image: yugabytedb/yugabyte:2026.1.3.1-b6@sha256:d54820693f80a94c4ccf0ff10a86a34bc0065811c02412e62ed3686ec59d2cf0
     command: [bin/yugabyted, start, --background=false, --tserver_flags=ysql_enable_auth=false]
