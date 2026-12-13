@@ -341,3 +341,16 @@ def test_part_step_that_succeeds_when_it_should_fail_differs():
                     subject(), REF, k=1, io=io)
     assert cell.runs[0].outputs["part:not null enforced"] == {
         "equal": False, "difference": "expected the command to fail, and it succeeded", "rule": None}
+
+
+def test_test_nodes_compare_with_expected_statuses():
+    io = FakeIO([StepExec(exit_code=1, nodes={"test:unique_orders_id": {"status": "pass", "message": None},
+                                              "test:not_null_orders_id": {"status": "fail", "message": "1"}})])
+    io.expected_statuses = {"test:unique_orders_id": "fail", "test:not_null_orders_id": "fail",
+                            "test:relationships_x": "pass"}
+    cell = run_cell(journey([keep_going(["dbt", "build"])]), subject(), REF, k=1, io=io)
+    out = cell.runs[0].outputs
+    assert out["test:unique_orders_id"] == {"equal": False, "difference": "expected fail, got pass", "rule": None}
+    assert out["test:not_null_orders_id"] == {"equal": True, "difference": None, "rule": None}
+    assert out["test:relationships_x"] == {"equal": False, "difference": "expected pass, the test didn't run",
+                                           "rule": None}

@@ -87,7 +87,11 @@ def main(argv, io=None) -> int:
     # comparable). Its outcome is recorded: a failed reference build must not
     # pass silently as "nothing to compare".
     reference_ending = None
-    if hasattr(io, "build_reference"):
+    if journey.answer_key == "expected":  # journeys.expected_answer_key: no reference build
+        from journeys.expected import use_expected
+
+        reference_ending = use_expected(io, project_dir_for(journey))
+    elif hasattr(io, "build_reference"):
         try:
             reference_ending = io.build_reference(journey) or "completed"
         except Exception as e:

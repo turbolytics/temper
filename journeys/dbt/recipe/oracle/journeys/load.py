@@ -59,6 +59,9 @@ class Journey:
     project: Optional[str] = None
     # Why this journey matters to a new user, shown above its walkthrough.
     why: Optional[str] = None
+    # What each run compares with: "reference" (the answer-key subject's build) or
+    # "expected" (rows committed in the project, journeys.expected_answer_key).
+    answer_key: str = "reference"
 
 
 def _step(phase_id: str, raw: dict) -> Step:
@@ -101,4 +104,12 @@ def load_journey(path: str) -> Journey:
         phases=phases,
         project=doc.get("project"),
         why=doc.get("why"),
+        answer_key=_answer_key(doc.get("answer_key")),
     )
+
+
+def _answer_key(value) -> str:
+    value = value or "reference"
+    if value not in ("reference", "expected"):
+        raise ValueError(f"answer_key must be reference or expected, not {value!r}")
+    return value

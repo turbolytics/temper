@@ -17,6 +17,9 @@ features:
   - id: journeys.parts
     description: "A feature check reports each of its parts separately. A step marked keep_going that exits non-zero but wrote run_results.json does not stop the journey: each model that errored is reported as that part's result, with dbt's message, even when an earlier step built its table. A keep_going step that wrote no run_results.json (dbt never reached the warehouse) stops the journey as any step does. A step that names a part and what to expect (succeeds or fails) never stops the journey, and the part holds when the command's exit matches."
     requires: []
+  - id: journeys.expected_answer_key
+    description: "A journey whose answer_key is expected compares every subject, PostgreSQL included, with rows committed in its project: expected/<model>.csv with each column's type in expected/types.yml, keyed like a built table (public.<model>). An unquoted empty field is NULL and a quoted one (\"\") an empty string. No reference build runs, and the cell records its reference as \"expected rows\". Tests listed in expected/statuses.yml compare by their final status (pass, fail or error)."
+    requires: []
   - id: subject.postgres_local
     description: PostgreSQL 17.12 (postgres:17.12), the baseline and the Postgres-compatible report's row-level answer key.
     requires: []

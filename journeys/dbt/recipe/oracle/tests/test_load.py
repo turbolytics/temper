@@ -126,3 +126,12 @@ def test_load_rejects_expect_without_part_and_unknown_expect():
         _step("p", {**base, "expect": "fails"})
     with pytest.raises(ValueError, match="succeeds or fails"):
         _step("p", {**base, "part": "x", "expect": "maybe"})
+
+
+def test_a_journey_names_its_answer_key(tmp_path):
+    from journeys.load import load_journey
+
+    (tmp_path / "a.yml").write_text("id: j\nsource: s\ncommit: c\nphases: []\nanswer_key: expected\n")
+    (tmp_path / "b.yml").write_text("id: j\nsource: s\ncommit: c\nphases: []\n")
+    assert load_journey(str(tmp_path / "a.yml")).answer_key == "expected"
+    assert load_journey(str(tmp_path / "b.yml")).answer_key == "reference"

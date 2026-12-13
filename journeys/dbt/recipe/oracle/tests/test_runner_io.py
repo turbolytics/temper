@@ -815,3 +815,20 @@ def test_node_results_key_models_by_canonical_name_and_tests_by_node_name():
         "public.m_ok": {"status": "success", "message": None},
         "test:unique_m_ok_id": {"status": "fail", "message": "Got 1 result"},
     }
+
+
+def test_an_expected_answer_key_compares_only_the_tables_it_lists(tmp_path):
+    from journeys.compare import Table
+    from journeys.runner_io import LocalRunnerIO
+    from journeys.subjects import Subject
+
+    s = Subject(id="duckdb.local", adapter="dbt-duckdb", label="d")
+    io = LocalRunnerIO(s, s, str(tmp_path), str(tmp_path), str(tmp_path), work_dir=str(tmp_path))
+    io.load_reference_snapshot({"public.datediff": {"columns": ["d"], "types": {"d": "int"}, "rows": [{"d": "366"}]}},
+                               only_listed=True)
+    io._db = "j_1"
+    io._built = {"public.datediff": "j_1.datediff", "public.raw_dates": "j_1.raw_dates"}
+    io._table = lambda subj, run, rel, cons=None: Table(columns=["d"], types={"d": "int"}, rows=[{"d": "365"}])
+    out = io.compare_outputs(s)
+    assert set(out) == {"public.datediff"}
+    assert out["public.datediff"]["equal"] is False

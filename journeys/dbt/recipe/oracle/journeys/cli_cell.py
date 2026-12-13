@@ -20,7 +20,8 @@ import gzip
 import json
 import os
 
-from journeys.cli_run import _default_io, _secrets
+from journeys.cli_run import _default_io, _secrets, project_dir_for
+from journeys.expected import use_expected
 from journeys.load import Journey, Phase, _step
 from journeys.run import run_cell, write_ledger
 from journeys.subjects import Subject
@@ -60,7 +61,8 @@ def journey_from(spec) -> Journey:
             phases.append(Phase(id=raw["phase"]))
         phases[-1].steps.append(_step(raw["phase"], {k: v for k, v in raw.items() if k not in ("phase", "when")}))
     return Journey(id=spec["scenario"], name=spec["scenario"], source=impl["source"], commit=impl["source_commit"],
-                   phases=phases, project=impl.get("project") or None)
+                   phases=phases, project=impl.get("project") or None,
+                   answer_key=impl.get("answer_key") or "reference")
 
 
 def main(argv, io=None) -> int:
@@ -99,7 +101,9 @@ def main(argv, io=None) -> int:
         io = _default_io(args.out, journey, subject, reference)
 
     reference_ending = None
-    if args.reference_snapshot:
+    if journey.answer_key == "expected":  # journeys.expected_answer_key: no reference build
+        reference_ending = use_expected(io, project_dir_for(journey))
+    elif args.reference_snapshot:
         with gzip.open(args.reference_snapshot, "rt") as fh:
             saved = json.load(fh)
         io.load_reference_snapshot(saved["tables"])

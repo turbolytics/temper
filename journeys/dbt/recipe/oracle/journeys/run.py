@@ -86,6 +86,7 @@ def _one_run(journey, subject, reference, io) -> RunResult:
         stopped = False
         node_errors: Dict[str, str] = {}  # the latest status of each node, when it is an error
         parts: Dict[str, dict] = {}       # "part:<name>" results of part steps
+        test_status: Dict[str, str] = {}  # the latest status of each test node
         for idx, st in enumerate(steps):
             if stopped:
                 outcomes.append(None)
@@ -101,6 +102,8 @@ def _one_run(journey, subject, reference, io) -> RunResult:
             if ex.evidence:
                 evidence[idx] = ex.evidence
             for key, node in (ex.nodes or {}).items():
+                if key.startswith("test:"):
+                    test_status[key] = node.get("status")
                 if node.get("status") == "error":
                     node_errors[key] = (str(node.get("message") or "").splitlines() or [""])[0]
                 else:
@@ -136,6 +139,10 @@ def _one_run(journey, subject, reference, io) -> RunResult:
             except Exception as e:
                 evidence["compare"] = {"error": f"could not compare outputs: {_first_line(e)}"}
         if jr.ending.startswith("completed"):
+            from journeys.expected import status_result
+
+            for key, want in (getattr(io, "expected_statuses", None) or {}).items():
+                outputs[key] = status_result(want, test_status.get(key))
             for key, message in node_errors.items():
                 if not key.startswith("test:"):
                     outputs[key] = {"equal": False, "difference": f"dbt error: {message}", "rule": None}

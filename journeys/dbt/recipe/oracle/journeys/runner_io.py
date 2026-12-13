@@ -856,11 +856,14 @@ class LocalRunnerIO:
             for con in cons.values():
                 con.close()
 
-    def load_reference_snapshot(self, tables: dict) -> None:
+    def load_reference_snapshot(self, tables: dict, only_listed: bool = False) -> None:
         """Compare with a saved reference instead of building one. An empty dict
-        means there is no reference: every table is "not built on the reference"."""
+        means there is no reference: every table is "not built on the reference".
+        only_listed (expected rows): a table the snapshot doesn't list, such as a
+        seed or a helper model, isn't compared at all."""
         self._ref_snapshot = {key: Table(**t) for key, t in tables.items()}
         self._ref_built = {key: key for key in tables}
+        self._only_listed = only_listed
 
     def _ref_table(self, key, cons) -> Table:
         if self._ref_snapshot is not None:
@@ -874,7 +877,8 @@ class LocalRunnerIO:
 
         out, cons = {}, {}
         try:
-            for key in sorted(set(self._built) | set(self._ref_built)):
+            keys = set(self._ref_built) if getattr(self, "_only_listed", False) else set(self._built) | set(self._ref_built)
+            for key in sorted(keys):
                 if key not in self._built:
                     out[key] = {"equal": False, "difference": "not built on this database", "rule": None}
                     continue

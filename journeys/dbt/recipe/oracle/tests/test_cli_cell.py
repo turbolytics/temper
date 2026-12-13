@@ -131,3 +131,34 @@ def test_every_oracle_command_creates_a_missing_home_first(tmp_path, monkeypatch
     monkeypatch.setenv("HOME", str(home))
     assert oracle.main(["no-such-command"]) == 2
     assert home.is_dir()
+
+
+# -- journeys.expected_answer_key ---------------------------------------------------
+class SnapshotIO(FakeIO):
+    def __init__(self):
+        super().__init__()
+        self.built_reference = False
+        self.snapshot_keys = None
+
+    def build_reference(self, journey):
+        self.built_reference = True
+        return "completed"
+
+    def load_reference_snapshot(self, tables, only_listed=False):
+        self.snapshot_keys = set(tables)
+
+
+def test_cell_with_expected_answer_key_builds_no_reference(tmp_path, monkeypatch):
+    project = tmp_path / "proj"
+    (project / "expected").mkdir(parents=True)
+    (project / "expected" / "datediff.csv").write_text("d\n366\n")
+    (project / "expected" / "types.yml").write_text("datediff: {d: int}\n")
+    monkeypatch.setattr(cli_cell, "project_dir_for", lambda journey: str(project))
+    spec = {**SPEC, "reference_bindings": [],
+            "implementation": {**SPEC["implementation"], "answer_key": "expected", "project": "features/macros"}}
+    spec_path = tmp_path / "cell.json"
+    spec_path.write_text(json.dumps(spec))
+    io = SnapshotIO()
+    assert cli_cell.main(["--spec", str(spec_path), "--out", str(tmp_path / "out")], io=io) == 0
+    assert io.built_reference is False and io.snapshot_keys == {"public.datediff"}
+    assert read_ledger(os.path.join(tmp_path / "out", "ledger.jsonl")).reference_ending == "expected rows"
