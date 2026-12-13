@@ -11,6 +11,15 @@ WORKDIR /src
 RUN curl -fsSL -o /tmp/snowflake-jdbc.jar https://repo1.maven.org/maven2/net/snowflake/snowflake-jdbc/4.4.2/snowflake-jdbc-4.4.2.jar \
     && echo "8dcc192a7d5452f29c49a21d2f4e347ec3591fb138345ce9a00f15cafb67d2f8  /tmp/snowflake-jdbc.jar" | sha256sum -c - \
     && mkdir -p /out && mv /tmp/snowflake-jdbc.jar /out/snowflake-jdbc.jar
+# snowflake-jdbc 5.0.0, the Universal Core line, ships as snowflake-jdbc-native-all: one jar holding the
+# native core for every platform. Pinned the same way. The one Client.class runs on both jars. The driver
+# unpacks its native core into java.io.tmpdir and loads it from there, which fails on a noexec /tmp (the
+# platform's tmpfs), so this build's own platform's core is unpacked here and named by jdbc.library.path.
+RUN curl -fsSL -o /tmp/snowflake-jdbc.jar https://repo1.maven.org/maven2/net/snowflake/snowflake-jdbc-native-all/5.0.0/snowflake-jdbc-native-all-5.0.0.jar \
+    && echo "708668eae2aa01c0a4a5b57a193cdeafef591a3e007536a826b9052bfc864160  /tmp/snowflake-jdbc.jar" | sha256sum -c - \
+    && mkdir -p /out/jdbc5 && mv /tmp/snowflake-jdbc.jar /out/jdbc5/snowflake-jdbc.jar \
+    && lib="net/snowflake/client/internal/unicore/native/linux-$(uname -m)-gnu/libjdbc_bridge.so" \
+    && cd /tmp && jar xf /out/jdbc5/snowflake-jdbc.jar "$lib" && mv "/tmp/$lib" /out/jdbc5/libjdbc_bridge.so
 COPY recipe/clients/jdbc/Client.java .
 RUN javac -d /out -cp /out/snowflake-jdbc.jar Client.java
 
@@ -148,6 +157,20 @@ RUN apt-get update && apt-get install -y --no-install-recommends unixodbc libstd
     && echo "$sum  /tmp/snowflake-odbc.deb" | sha256sum -c - \
     && apt-get install -y --no-install-recommends /tmp/snowflake-odbc.deb \
     && rm -f /tmp/snowflake-odbc.deb && rm -rf /var/lib/apt/lists/*
+# The Snowflake ODBC driver 4.5.0, built on the Universal Core, beside 3.22.0. Its .deb replaces 3.x, so
+# this is its tarball (it unpacks to /usr/lib64/snowflake/odbc, apart from 3.x's /usr/lib/snowflake/odbc),
+# registered under its own name. Pinned like 3.22.0, by the hashes first downloaded on 2026-12-12.
+RUN arch="$(dpkg --print-architecture)" \
+    && case "$arch" in \
+         arm64) f=linuxaarch64/4.5.0/snowflake-odbc-4.5.0.aarch64.tar.gz; sum=2c66a4cb07e0977b249c3b276358f88ad5ae5db390fb55bb3b443ec3cb1bf7f0;; \
+         amd64) f=linux/4.5.0/snowflake-odbc-4.5.0.x86_64.tar.gz; sum=9c92597d967c007e3b6f7c499c1f825fc4eb35cb886bd4a1583b3828e1b4089a;; \
+         *) echo "no Snowflake ODBC driver 4 for $arch"; exit 1;; \
+       esac \
+    && curl -fsSL -o /tmp/snowflake-odbc4.tar.gz "https://sfc-repo.snowflakecomputing.com/odbc/$f" \
+    && echo "$sum  /tmp/snowflake-odbc4.tar.gz" | sha256sum -c - \
+    && tar xzf /tmp/snowflake-odbc4.tar.gz -C / && rm -f /tmp/snowflake-odbc4.tar.gz \
+    && printf '[Snowflake ODBC 4]\nDescription=Snowflake ODBC 4.5.0\nDriver=/usr/lib64/snowflake/odbc/lib/libsfodbc.so\n' > /tmp/odbc4.ini \
+    && odbcinst -i -d -f /tmp/odbc4.ini && rm -f /tmp/odbc4.ini
 RUN pip install --no-cache-dir "snowflake-connector-python==5.4.0" "adbc-driver-snowflake[dbapi]==1.11.0" "pyodbc==5.5.0" && python -c "import pyarrow; print('pyarrow', pyarrow.__version__)"
 COPY recipe/clients/python /clients/python
 COPY --from=client-go /out/client /clients/go/client
@@ -161,12 +184,17 @@ RUN mkdir -p /clients/bin \
     && printf '#!/bin/sh\nexec node /clients/nodejs/client.js "$@"\n' > /clients/bin/nodejs \
     && printf '#!/bin/sh\nexec /clients/go/client "$@"\n' > /clients/bin/go \
     && printf '#!/bin/sh\nexec java --add-opens=java.base/java.nio=ALL-UNNAMED -cp /clients/jdbc/snowflake-jdbc.jar:/clients/jdbc Client "$@"\n' > /clients/bin/jdbc \
+    && printf '#!/bin/sh\nexec java --add-opens=java.base/java.nio=ALL-UNNAMED -Djdbc.library.path=/clients/jdbc/jdbc5/libjdbc_bridge.so -cp /clients/jdbc/jdbc5/snowflake-jdbc.jar:/clients/jdbc Client "$@"\n' > /clients/bin/jdbc5 \
+    && printf '#!/bin/sh\nSNOWFLAKE_ODBC_DRIVER="Snowflake ODBC 4" SNOWFLAKE_ODBC_VERSION=4.5.0 exec python /clients/python/client.py --driver odbc "$@"\n' > /clients/bin/odbc4 \
     && printf '#!/bin/sh\nexec dotnet /clients/dotnet/Client.dll "$@"\n' > /clients/bin/dotnet \
     && chmod +x /clients/bin/* \
     && check() { got="$(/clients/bin/$1 --version 2>/dev/null)"; [ "$got" = "$2" ] || { echo "$1 reports '$got', expected '$2'"; exit 1; }; } \
     && check python-connector "snowflake-connector-python 5.4.0" && check adbc "adbc-driver-snowflake 1.11.0" \
     && check odbc "snowflake-odbc 3.22.0" && check nodejs "snowflake-sdk 3.5.0" && check go "gosnowflake 2.4.1" \
-    && check jdbc "snowflake-jdbc 4.4.2" && check dotnet "Snowflake.Data 6.6.0"
+    && check jdbc "snowflake-jdbc 4.4.2" && check dotnet "Snowflake.Data 6.6.0" \
+    && check jdbc5 "snowflake-jdbc 5.0.0" && check odbc4 "snowflake-odbc 4.5.0" \
+    && odbcinst -q -d | grep -qx '\[Snowflake ODBC 4\]' && odbcinst -q -d | grep -qx '\[SnowflakeDSIIDriver\]' \
+    && python -c "import ctypes; ctypes.CDLL('/usr/lib64/snowflake/odbc/lib/libsfodbc.so')"
 
 # The oracle and the method (journeys, subjects, reports) it loads with --root.
 COPY recipe/oracle /oracle
