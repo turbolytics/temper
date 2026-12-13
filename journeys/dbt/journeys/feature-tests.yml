@@ -1,0 +1,20 @@
+id: feature-tests
+name: Tests and unit tests
+why: >
+  dbt's tests are how a project proves its data is right. This check runs dbt's four
+  generic tests and a singular test on good data and on planted bad data, and two unit
+  tests, one with a wrong expectation, and compares each test's result with the result
+  it should have. Its parts are in recipe/features/tests/PARTS.md.
+source: https://docs.getdbt.com/docs/build/data-tests
+commit: in-repo
+project: features/tests
+answer_key: expected
+phases:
+  - id: build
+    steps:
+      - cmd: [dbt, build]
+        keep_going: true
+        does: Loads the data, builds the models and runs every test. Failing tests are expected on the bad data.
+        quote: "dbt build"
+        source: https://docs.getdbt.com/reference/commands/build
+        read: 2026-12-13

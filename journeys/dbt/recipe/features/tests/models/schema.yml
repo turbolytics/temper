@@ -1,0 +1,41 @@
+version: 2
+models:
+  - name: orders_good
+    columns:
+      - name: id
+        data_tests:
+          - unique: {name: good_id_unique}
+          - not_null: {name: good_id_not_null}
+      - name: status
+        data_tests:
+          - accepted_values: {name: good_status_accepted, arguments: {values: [placed, shipped]}}
+      - name: customer_id
+        data_tests:
+          - relationships: {name: good_customer_exists, arguments: {to: "ref('customers')", field: id}}
+  - name: orders_bad
+    columns:
+      - name: id
+        data_tests:
+          - unique: {name: bad_id_unique}
+          - not_null: {name: bad_id_not_null}
+      - name: status
+        data_tests:
+          - accepted_values: {name: bad_status_accepted, arguments: {values: [placed, shipped]}}
+      - name: customer_id
+        data_tests:
+          - relationships: {name: bad_customer_exists, arguments: {to: "ref('customers')", field: id}}
+unit_tests:
+  - name: doubles_amount
+    model: order_value
+    given:
+      - input: ref('orders_good')
+        rows: [{id: 1, amount: 10}, {id: 2, amount: 0}]
+    expect:
+      rows: [{id: 1, doubled: 20}, {id: 2, doubled: 0}]
+  - name: catches_a_wrong_expectation
+    model: order_value_checked  # its own model: a failing unit test can make dbt skip another on the same model
+    given:
+      - input: ref('orders_good')
+        rows: [{id: 1, amount: 10}]
+    expect:
+      rows: [{id: 1, doubled: 21}]

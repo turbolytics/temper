@@ -138,6 +138,9 @@ COPY recipe/overlays/incremental /tmp/overlay-incremental
 COPY recipe/overlays/snapshots /tmp/overlay-snapshots
 RUN cp -r jaffle-shop-classic jaffle-incremental && cp -r /tmp/overlay-incremental/. jaffle-incremental/ \
     && cp -r jaffle-shop-classic jaffle-snapshots && cp -r /tmp/overlay-snapshots/. jaffle-snapshots/
+# The warehouse matrix's feature checks (journeys/feature-*.yml): one small dbt project each,
+# with the rows each model should produce committed in its expected/ folder.
+COPY recipe/features /projects/features
 
 # The Snowflake driver parity clients (client.snowflake_drivers): one per column, all speaking the
 # client protocol, each reached through /clients/bin/<column>. The build fails unless every client

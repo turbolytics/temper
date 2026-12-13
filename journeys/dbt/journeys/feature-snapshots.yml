@@ -1,0 +1,52 @@
+id: feature-snapshots
+name: Snapshot strategies
+why: >
+  Snapshots keep the history of a table that changes in place. This check takes three
+  snapshots of a source, by timestamp, by checked columns, and with hard deletes
+  invalidated, then changes one row and deletes another, snapshots again, and compares
+  which rows each snapshot holds open or closed. Its parts are in
+  recipe/features/snapshots/PARTS.md.
+source: https://docs.getdbt.com/docs/build/snapshots
+commit: in-repo
+project: features/snapshots
+answer_key: expected
+phases:
+  - id: load
+    steps:
+      - cmd: [dbt, seed]
+        does: Loads the source rows for both batches. The source view shows one batch at a time.
+        quote: "dbt seed"
+        source: https://docs.getdbt.com/reference/commands/seed
+        read: 2026-12-13
+      - cmd: [dbt, run, --select, src, --vars, '{batch: 1}']
+        does: Builds the source view on batch 1.
+        quote: "dbt run"
+        source: https://docs.getdbt.com/reference/commands/run
+        read: 2026-12-13
+  - id: first
+    steps:
+      - cmd: [dbt, snapshot, --vars, '{batch: 1}']
+        keep_going: true
+        does: First snapshot. Every source row is recorded as current.
+        quote: "dbt snapshot"
+        source: https://docs.getdbt.com/docs/build/snapshots#how-snapshots-work
+        read: 2026-12-13
+  - id: second
+    steps:
+      - cmd: [dbt, run, --select, src, --vars, '{batch: 2}']
+        does: The source changes. id 2 has a new name and updated_at, and id 3 is gone.
+        quote: "dbt run"
+        source: https://docs.getdbt.com/reference/commands/run
+        read: 2026-12-13
+      - cmd: [dbt, snapshot, --vars, '{batch: 2}']
+        keep_going: true
+        does: Second snapshot. Each strategy records id 2's change, and the hard-delete one closes id 3.
+        quote: "dbt snapshot"
+        source: https://docs.getdbt.com/docs/build/snapshots#how-snapshots-work
+        read: 2026-12-13
+      - cmd: [dbt, run, --exclude, src]
+        keep_going: true
+        does: Builds a view of each snapshot's rows, each current or closed.
+        quote: "dbt run"
+        source: https://docs.getdbt.com/reference/commands/run
+        read: 2026-12-13

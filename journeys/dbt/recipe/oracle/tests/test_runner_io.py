@@ -832,3 +832,29 @@ def test_an_expected_answer_key_compares_only_the_tables_it_lists(tmp_path):
     out = io.compare_outputs(s)
     assert set(out) == {"public.datediff"}
     assert out["public.datediff"]["equal"] is False
+
+
+def test_trino_text_timestamps_in_utc_read_as_offsets():
+    from journeys.runner_io import trino_value
+
+    assert trino_value("2024-03-10 07:30:00.000000 UTC", "timestamptz") == "2024-03-10 07:30:00.000000+00:00"
+    assert trino_value("2024-03-10 07:30:00.000000", "timestamp") == "2024-03-10 07:30:00.000000"
+    assert trino_value(None, "timestamptz") == "None"
+
+
+def test_an_empty_clickhouse_table_keeps_its_columns():
+    from journeys.runner_io import ch_columns
+
+    class Res:
+        column_names, column_types, result_rows = (), (), []
+
+    described = [("compared", "String"), ("actual", "Nullable(String)")]
+    assert ch_columns(Res(), lambda: described) == (["compared", "actual"], {"compared": "text", "actual": "text"})
+
+
+def test_node_results_read_unit_tests_as_tests():
+    from journeys.runner_io import node_results
+
+    rr = {"results": [{"unique_id": "unit_test.p.order_value.doubles_amount", "status": "pass", "message": None}]}
+    assert node_results(rr, {"nodes": {}, "unit_tests": {}}, "j_1") == {
+        "test:doubles_amount": {"status": "pass", "message": None}}

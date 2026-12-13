@@ -1,0 +1,4 @@
+name: feature_snapshots
+version: "1.0"
+config-version: 2
+profile: features

@@ -277,6 +277,16 @@ _CH_TYPES = [
 ]
 
 
+def ch_columns(res, describe):
+    """A ClickHouse result's column names and comparison types. An empty result carries
+    no columns, so describe() (DESCRIBE TABLE's name and type rows) supplies them."""
+    if res.column_names:
+        columns = list(res.column_names)
+        return columns, {col: ch_type(t.name) for col, t in zip(columns, res.column_types)}
+    described = [(row[0], row[1]) for row in describe()]
+    return [n for n, _ in described], {n: ch_type(t) for n, t in described}
+
+
 def ch_type(t) -> str:
     """A ClickHouse column type, as the comparison names it. Nullable and
     LowCardinality wrap a type without changing its values, so they're removed."""
@@ -357,6 +367,15 @@ def spark_type(t) -> str:
     return _SPARK_TYPES.get(t, t)
 
 
+def trino_value(v, comparison_type: str) -> str:
+    """A value read from Trino as text (legacy_primitive_types). A timestamp with a time
+    zone prints as "... UTC"; the offset form is what the comparison parses."""
+    s = str(v)
+    if comparison_type == "timestamptz" and s.endswith(" UTC"):
+        return s[:-4] + "+00:00"
+    return s
+
+
 def _trino_cp(subj):
     c = subj.connect
     return {"host": c.get("host") or c.get("service", subj.id), "port": int(c.get("port", 8080)),
@@ -366,7 +385,11 @@ def _trino_cp(subj):
 def _trino_conn(cp):
     import trino
 
-    return trino.dbapi.connect(host=cp["host"], port=cp["port"], user=cp["user"], catalog=cp["catalog"])
+    # legacy_primitive_types: temporal and decimal values arrive as Trino prints them, so a
+    # value Python can't hold (year 10000, which Trino's default timestamp(3) can round to)
+    # is still read and shown, not lost as "could not read".
+    return trino.dbapi.connect(host=cp["host"], port=cp["port"], user=cp["user"], catalog=cp["catalog"],
+                               legacy_primitive_types=True)
 
 
 def _spark_cp(subj):
@@ -419,6 +442,9 @@ def node_results(run_results: dict, manifest: dict, target_schema: str, fold_cas
         if uid.startswith("test."):
             name = nodes.get(uid, {}).get("name") or uid.split(".")[2]
             out["test:" + name] = entry
+            continue
+        if uid.startswith("unit_test."):  # unit_test.<project>.<model>.<name>
+            out["test:" + uid.split(".")[-1]] = entry
             continue
         if not uid.startswith(_BUILT_KINDS):
             continue
@@ -767,9 +793,10 @@ class LocalRunnerIO:
     def _table(self, subj, run, rel, cons=None) -> Table:
         loc = self._loc(subj, run)
         if loc["kind"] == "ch":
-            res = _ch_client(loc["cp"]).query("SELECT * FROM " + ".".join(f"`{p}`" for p in rel.split(".")))
-            columns = list(res.column_names)
-            types = {col: ch_type(t.name) for col, t in zip(columns, res.column_types)}
+            client = _ch_client(loc["cp"])
+            name = ".".join(f"`{p}`" for p in rel.split("."))
+            res = client.query("SELECT * FROM " + name)
+            columns, types = ch_columns(res, lambda: client.query("DESCRIBE TABLE " + name).result_rows)
             rows = [{col: str(v) for col, v in zip(columns, r)} for r in res.result_rows]
             return Table(columns=columns, types=types, rows=rows)
         if loc["kind"] == "sf":
@@ -780,7 +807,7 @@ class LocalRunnerIO:
             rows_raw = cur.fetchall()
             columns = [d[0] for d in cur.description]
             types = {d[0]: trino_type(d[1]) for d in cur.description}
-            rows = [{col: str(v) for col, v in zip(columns, r)} for r in rows_raw]
+            rows = [{col: trino_value(v, types[col]) for col, v in zip(columns, r)} for r in rows_raw]
             return Table(columns=columns, types=types, rows=rows)
         if loc["kind"] == "spark":
             cur = _spark_conn(loc["cp"]).cursor()

@@ -1,0 +1,5 @@
+inc_append: {id: bigint, batch: bigint, amount: bigint}
+inc_merge: {id: bigint, batch: bigint, amount: bigint}
+inc_delete_insert: {id: bigint, batch: bigint, amount: bigint}
+inc_insert_overwrite: {id: bigint, batch: bigint, amount: bigint, part: text}
+inc_microbatch: {id: bigint, batch: bigint, amount: bigint, event_date: date}

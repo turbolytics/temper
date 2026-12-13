@@ -39,12 +39,12 @@ services:
   # gives MERGE, UPDATE and DELETE, which the incremental and snapshot checks need.
   # Trino's Delta Lake connector refuses writes to a local disk, and Iceberg has no
   # file metastore, so this is the smallest setup that writes (checked 2026-12-13).
-  # Both are configured by their start commands, never a mounted file, so a platform
-  # cell starts them the same way.
+  # Both are configured by their start commands, and Trino keeps its tables under /tmp,
+  # which its user can write: no mounted file or volume, so a platform cell starts
+  # them the same way (the catalog database as Trino's companion container).
   trino_local:
     image: trinodb/trino:484@sha256:0d22d9d4333a49dbb3194118d9a14e6726ed90f7eb76afdfe883df90a8b6ece1
     depends_on: {trino_catalog: {condition: service_healthy}}
-    tmpfs: ["/data:uid=1000"]
     command:
       - bash
       - -c
@@ -53,7 +53,7 @@ services:
         iceberg.jdbc-catalog.driver-class=org.postgresql.Driver
         iceberg.jdbc-catalog.connection-url=jdbc:postgresql://trino_catalog:5432/iceberg
         iceberg.jdbc-catalog.connection-user=postgres iceberg.jdbc-catalog.connection-password=postgres
-        iceberg.jdbc-catalog.default-warehouse-dir=local:///data/warehouse
+        iceberg.jdbc-catalog.default-warehouse-dir=local:///tmp/lake
         fs.native-local.enabled=true local.location=/
         > /etc/trino/catalog/lake.properties && exec /usr/lib/trino/bin/launcher run --etc-dir /etc/trino
     healthcheck: {test: [CMD, trino, --execute, "SELECT 1"], interval: 2s, retries: 90}
@@ -76,7 +76,7 @@ services:
   # Lake, built from recipe/spark (the jars baked in, checked by SHA-256).
   spark_local:
     build: {context: ./recipe/spark}
-    image: temper-spark-delta:3.5.10-3.3.2
+    image: temper-spark-delta:3.5.3-3.3.2
     healthcheck: {test: [CMD, /opt/spark/bin/beeline, -u, "jdbc:hive2://localhost:10000", -e, "SELECT 1"], interval: 3s, retries: 90}
 
   yugabyte:

@@ -135,3 +135,14 @@ def test_a_journey_names_its_answer_key(tmp_path):
     (tmp_path / "b.yml").write_text("id: j\nsource: s\ncommit: c\nphases: []\n")
     assert load_journey(str(tmp_path / "a.yml")).answer_key == "expected"
     assert load_journey(str(tmp_path / "b.yml")).answer_key == "reference"
+
+
+def test_load_reads_needs_and_rejects_it_without_part():
+    import pytest
+
+    from journeys.load import _step
+
+    base = {"cmd": ["dbt", "run-operation", "v"], "quote": "q", "source": "s", "read": "r"}
+    assert _step("p", {**base, "part": "u", "expect": "fails", "needs": "build"}).needs == "build"
+    with pytest.raises(ValueError, match="needs"):
+        _step("p", {**base, "needs": "build"})

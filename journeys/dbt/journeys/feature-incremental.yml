@@ -1,0 +1,36 @@
+id: feature-incremental
+name: Incremental strategies
+why: >
+  Incremental models keep a large table fresh without rebuilding it, and dbt offers
+  five strategies for how new rows land. This check builds one model per strategy,
+  runs it again after the source changes one row and adds another, and compares the
+  table with what the strategy is defined to produce. Its parts are in
+  recipe/features/incremental/PARTS.md.
+source: https://docs.getdbt.com/docs/build/incremental-strategy
+commit: in-repo
+project: features/incremental
+answer_key: expected
+phases:
+  - id: load
+    steps:
+      - cmd: [dbt, seed]
+        does: Loads the source rows, both batches. The source view shows only the batches run so far.
+        quote: "dbt seed"
+        source: https://docs.getdbt.com/reference/commands/seed
+        read: 2026-12-13
+  - id: first
+    steps:
+      - cmd: [dbt, run, --vars, '{batch: 1}', --event-time-start, '2024-01-01', --event-time-end, '2024-01-03']
+        keep_going: true
+        does: First run on batch 1. Each incremental model has no table yet, so dbt builds it in full.
+        quote: "dbt run --event-time-start \"2024-01-01\" --event-time-end \"2024-01-03\""
+        source: https://docs.getdbt.com/docs/build/incremental-microbatch#backfills
+        read: 2026-12-13
+  - id: second
+    steps:
+      - cmd: [dbt, run, --vars, '{batch: 2}', --event-time-start, '2024-01-01', --event-time-end, '2024-01-03']
+        keep_going: true
+        does: Second run after the source changes id 2 and adds id 4. Each model applies its strategy.
+        quote: "dbt run --event-time-start \"2024-01-01\" --event-time-end \"2024-01-03\""
+        source: https://docs.getdbt.com/docs/build/incremental-strategy
+        read: 2026-12-13

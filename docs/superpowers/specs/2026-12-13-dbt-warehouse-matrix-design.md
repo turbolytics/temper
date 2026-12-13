@@ -152,7 +152,7 @@ voice: no Temper terms, each term defined before use, vendor claims sourced.
    companion containers (plan Task 15). Both are configured by their start
    commands, never a mounted file.
 4. **The Spark image (decided 2026-12-13).** Built in temper (`recipe/spark`) from
-   `apache/spark:3.5.10-java17`, with Delta 3.3.2's jars baked in and checked by
+   `apache/spark:3.5.3-java17`, with Delta 3.3.2's jars baked in and checked by
    SHA-256. Delta's own image downloads its jars at start, which an internal
    network can't do. The image is local to the worker, used by its image ID.
 5. **Which `dbt-tests-adapter` cases each part ports,** and how the page shows

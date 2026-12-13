@@ -1,0 +1,20 @@
+id: feature-types
+name: Types at their edges
+why: >
+  Every value a dbt model stores passes through the warehouse's types. This check
+  builds one table per common type, at its edges and with NULLs, using dbt's
+  portable type macros where they exist, and compares each value with the value
+  written in the check. Its parts are in recipe/features/types/PARTS.md.
+source: https://docs.getdbt.com/reference/dbt-jinja-functions/cross-database-macros#data-type-functions
+commit: in-repo
+project: features/types
+answer_key: expected
+phases:
+  - id: build
+    steps:
+      - cmd: [dbt, build]
+        keep_going: true
+        does: Builds one table per type. A table that fails to build is reported on its own, and the rest still compare.
+        quote: "dbt build"
+        source: https://docs.getdbt.com/reference/commands/build
+        read: 2026-12-13

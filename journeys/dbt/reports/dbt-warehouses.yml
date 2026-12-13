@@ -16,4 +16,10 @@ journeys:
   - incremental
   - snapshots
   - observability
+  - feature-types
+  - feature-macros
+  - feature-incremental
+  - feature-snapshots
+  - feature-constraints
+  - feature-tests
 subject_noun: warehouse

@@ -1,0 +1,14 @@
+# Each test's expected final status: tests on the good data pass, the same tests on the
+# planted bad data fail, and a unit test with a wrong expectation fails.
+good_id_unique: pass
+good_id_not_null: pass
+good_status_accepted: pass
+good_customer_exists: pass
+good_amount_positive: pass
+bad_id_unique: fail
+bad_id_not_null: fail
+bad_status_accepted: fail
+bad_customer_exists: fail
+bad_amount_positive: fail
+doubles_amount: pass
+catches_a_wrong_expectation: fail
