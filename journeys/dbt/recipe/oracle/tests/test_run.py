@@ -378,3 +378,39 @@ def test_nested_generic_dbt_error_lines_are_skipped():
     msg = "Runtime Error\n  Database Error\n    org.apache.hive.service.cli.HiveSQLException: Error running query: boom"
     assert _error_line(msg) == "org.apache.hive.service.cli.HiveSQLException: Error running query: boom"
     assert _error_line("ERROR") == "ERROR"
+
+
+def test_a_part_steps_own_nodes_are_not_extra_parts():
+    io = FakeIO([StepExec(exit_code=1, nodes={"public.bad_contract": {"status": "error", "message": "contract"}})])
+    io.expected_statuses = {}
+    st = part_step(["dbt", "run", "--select", "bad_contract"], "a mismatched contract is refused", "fails")
+    cell = run_cell(journey([st]), subject(), REF, k=1, io=io)
+    assert set(cell.runs[0].outputs) == {"part:a mismatched contract is refused"}
+
+
+def test_with_expected_rows_a_node_error_only_replaces_a_compared_table():
+    io = FakeIO([StepExec(exit_code=1, nodes={"public.helper": {"status": "error", "message": "x"},
+                                              "public.listed": {"status": "error", "message": "y"}})])
+    io.expected_statuses = {}
+    io.outputs = {"public.listed": {"equal": False, "difference": "not built on this database"}}
+    cell = run_cell(journey([keep_going(["dbt", "build"])]), subject(), REF, k=1, io=io)
+    assert set(cell.runs[0].outputs) == {"public.listed"}
+    assert cell.runs[0].outputs["public.listed"]["difference"] == "dbt error: y"
+
+
+def test_a_part_whose_prerequisite_failed_is_not_run():
+    io = FakeIO([StepExec(exit_code=1), StepExec(exit_code=1)])
+    build = part_step(["dbt", "run"], "contracts build", "succeeds")
+    insert = part_step(["dbt", "run-operation", "insert_violation"], "unique enforced", "fails")
+    insert.needs = "contracts build"
+    cell = run_cell(journey([build, insert]), subject(), REF, k=1, io=io)
+    assert cell.runs[0].outputs["part:unique enforced"] == {
+        "equal": False, "difference": "not run: contracts build didn't hold", "rule": None}
+
+
+def test_a_part_that_should_succeed_shows_dbts_error_when_it_fails():
+    io = FakeIO([StepExec(exit_code=1, nodes={"public.parent": {"status": "error", "message":
+                 "Runtime Error\n  Cannot change nullable column to non-nullable: id"}})])
+    cell = run_cell(journey([part_step(["dbt", "run"], "contracts build", "succeeds")]), subject(), REF, k=1, io=io)
+    assert cell.runs[0].outputs["part:contracts build"]["difference"] == (
+        "expected the command to succeed, and it failed: Cannot change nullable column to non-nullable: id")

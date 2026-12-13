@@ -34,6 +34,10 @@ class Step:
     keep_going: bool = False
     part: Optional[str] = None
     expect: Optional[str] = None
+    # needs: another part this one only means something after; when that part didn't
+    # hold, this one is recorded as not run instead of running (an insert into a table
+    # that was never built fails for the wrong reason).
+    needs: Optional[str] = None
 
 
 def applies(step: "Step", subject) -> bool:
@@ -73,6 +77,8 @@ def _step(phase_id: str, raw: dict) -> Step:
     answer_key = raw.get("answer_key")
     if raw.get("expect") is not None and not raw.get("part"):
         raise ValueError(f"phase {phase_id!r}: step {raw.get('cmd')!r} has expect but no part")
+    if raw.get("needs") and not raw.get("part"):
+        raise ValueError(f"phase {phase_id!r}: step {raw.get('cmd')!r} has needs but no part")
     if raw.get("part") and raw.get("expect") not in ("succeeds", "fails"):
         raise ValueError(f"phase {phase_id!r}: step {raw.get('cmd')!r}: expect must be succeeds or fails")
     return Step(
@@ -86,6 +92,7 @@ def _step(phase_id: str, raw: dict) -> Step:
         keep_going=bool(raw.get("keep_going", False)),
         part=raw.get("part") or None,
         expect=raw.get("expect"),
+        needs=raw.get("needs") or None,
     )
 
 

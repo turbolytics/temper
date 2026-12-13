@@ -94,6 +94,11 @@ def _one_run(journey, subject, reference, io) -> RunResult:
             if not applies(st, subject):
                 outcomes.append(SKIPPED)
                 continue
+            if st.part and st.needs and not parts.get("part:" + st.needs, {}).get("equal"):
+                parts["part:" + st.part] = {"equal": False, "difference": f"not run: {st.needs} didn't hold",
+                                            "rule": None}
+                outcomes.append(PASSED)
+                continue
             try:
                 ex = io.exec_step(subject, st, idx)
             except Exception as e:
@@ -101,7 +106,7 @@ def _one_run(journey, subject, reference, io) -> RunResult:
             crash_count += ex.crash_count
             if ex.evidence:
                 evidence[idx] = ex.evidence
-            for key, node in (ex.nodes or {}).items():
+            for key, node in ({} if st.part else (ex.nodes or {})).items():  # a part step is its own result
                 if key.startswith("test:"):
                     test_status[key] = node.get("status")
                 if node.get("status") == "error":
@@ -111,7 +116,8 @@ def _one_run(journey, subject, reference, io) -> RunResult:
                 else:
                     node_errors.pop(key, None)
             if st.part:
-                parts["part:" + st.part] = _part_result(ex.exit_code, st.expect)
+                errors = [_error_line(n.get("message")) for n in (ex.nodes or {}).values() if n.get("status") == "error"]
+                parts["part:" + st.part] = _part_result(ex.exit_code, st.expect, errors[0] if errors else None)
                 outcomes.append(PASSED)
                 continue
             if ex.exit_code != 0 and st.keep_going and ex.nodes is not None:
@@ -145,7 +151,10 @@ def _one_run(journey, subject, reference, io) -> RunResult:
 
             for key, want in (getattr(io, "expected_statuses", None) or {}).items():
                 outputs[key] = status_result(want, test_status.get(key))
+            expected_rows = getattr(io, "expected_statuses", None) is not None
             for key, message in node_errors.items():
+                if expected_rows and key not in outputs:
+                    continue  # only a table the expected rows list is a part
                 if not key.startswith("test:"):
                     why = f"dbt error: {message}" if message is not None else \
                         "dbt skipped it: something it depends on failed"
@@ -180,14 +189,15 @@ def _error_line(message) -> str:
     return (lines or [""])[0][:300]
 
 
-def _part_result(exit_code: int, expect: str) -> dict:
+def _part_result(exit_code: int, expect: str, error: Optional[str] = None) -> dict:
     """A part step's result: it holds when the command's exit matches what was expected."""
     succeeded = exit_code == 0
     if succeeded == (expect == "succeeds"):
         return {"equal": True, "difference": None, "rule": None}
     if expect == "fails":
         return {"equal": False, "difference": "expected the command to fail, and it succeeded", "rule": None}
-    return {"equal": False, "difference": "expected the command to succeed, and it failed", "rule": None}
+    why = "expected the command to succeed, and it failed" + (f": {error}" if error else "")
+    return {"equal": False, "difference": why, "rule": None}
 
 
 def run_cell(journey, subject, reference, k: int, io,

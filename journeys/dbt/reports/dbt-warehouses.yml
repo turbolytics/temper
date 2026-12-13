@@ -20,4 +20,5 @@ journeys:
   - feature-macros
   - feature-incremental
   - feature-snapshots
+  - feature-constraints
 subject_noun: warehouse

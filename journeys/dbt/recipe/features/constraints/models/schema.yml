@@ -1,0 +1,32 @@
+version: 2
+# Each column's contract type in the warehouse's own spelling.
+models:
+  - name: parent
+    config: {contract: {enforced: true}}
+    columns:
+      - name: id
+        data_type: "{{ {'clickhouse': 'Int32', 'spark': 'int', 'trino': 'integer'}.get(target.type, 'integer') }}"
+        constraints: [{type: not_null}, {type: primary_key}]
+  - name: contracted
+    config: {contract: {enforced: true}}
+    columns:
+      - name: id
+        data_type: "{{ {'clickhouse': 'Int32', 'spark': 'int', 'trino': 'integer'}.get(target.type, 'integer') }}"
+        constraints: [{type: not_null}, {type: primary_key}]
+      - name: code
+        data_type: "{{ {'clickhouse': 'String', 'spark': 'string', 'trino': 'varchar'}.get(target.type, 'text') }}"
+        constraints: [{type: unique}]
+      - name: parent_id
+        data_type: "{{ {'clickhouse': 'Int32', 'spark': 'int', 'trino': 'integer'}.get(target.type, 'integer') }}"
+        constraints: [{type: foreign_key, to: "ref('parent')", to_columns: [id]}]
+      - name: qty
+        data_type: "{{ {'clickhouse': 'Int32', 'spark': 'int', 'trino': 'integer'}.get(target.type, 'integer') }}"
+        constraints: [{type: check, expression: "qty > 0"}]
+      - name: name
+        data_type: "{{ {'clickhouse': 'String', 'spark': 'string', 'trino': 'varchar'}.get(target.type, 'text') }}"
+        constraints: [{type: not_null}]
+  - name: bad_contract
+    config: {contract: {enforced: true}}
+    columns:
+      - name: id
+        data_type: "{{ {'clickhouse': 'Int32', 'spark': 'int', 'trino': 'integer'}.get(target.type, 'integer') }}"

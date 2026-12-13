@@ -1,0 +1,69 @@
+id: feature-constraints
+name: Contracts and constraints
+why: >
+  A model contract declares each column's type and constraints, and dbt promises to
+  build the model only if its SQL matches. Constraints are enforced by the warehouse,
+  and each warehouse enforces a different set. This check builds contracted models,
+  tries a model that breaks its contract, and inserts one row that breaks each
+  constraint. Its parts are in recipe/features/constraints/PARTS.md.
+source: https://docs.getdbt.com/reference/resource-properties/constraints
+commit: in-repo
+project: features/constraints
+answer_key: expected
+phases:
+  - id: build
+    steps:
+      - cmd: [dbt, run, --select, parent, contracted]
+        part: contracts build
+        expect: succeeds
+        does: Builds two models whose contracts declare every column's type and constraints.
+        quote: "dbt run"
+        source: https://docs.getdbt.com/reference/resource-configs/contract
+        read: 2026-12-13
+      - cmd: [dbt, run, --select, bad_contract]
+        part: a mismatched contract is refused
+        expect: fails
+        does: Builds a model whose SQL returns text where its contract says integer. dbt should refuse it.
+        quote: "dbt run"
+        source: https://docs.getdbt.com/reference/resource-configs/contract
+        read: 2026-12-13
+      - cmd: [dbt, run-operation, insert_violation, --args, '{constraint: not_null}']
+        part: not_null enforced
+        needs: contracts build
+        expect: fails
+        does: Inserts a row with a NULL name. An enforced not_null constraint refuses it.
+        quote: "dbt run-operation insert_violation"
+        source: https://docs.getdbt.com/reference/resource-properties/constraints
+        read: 2026-12-13
+      - cmd: [dbt, run-operation, insert_violation, --args, '{constraint: unique}']
+        part: unique enforced
+        needs: contracts build
+        expect: fails
+        does: Inserts a row with a duplicate code. An enforced unique constraint refuses it.
+        quote: "dbt run-operation insert_violation"
+        source: https://docs.getdbt.com/reference/resource-properties/constraints
+        read: 2026-12-13
+      - cmd: [dbt, run-operation, insert_violation, --args, '{constraint: primary_key}']
+        part: primary_key enforced
+        needs: contracts build
+        expect: fails
+        does: Inserts a row with a duplicate id. An enforced primary_key constraint refuses it.
+        quote: "dbt run-operation insert_violation"
+        source: https://docs.getdbt.com/reference/resource-properties/constraints
+        read: 2026-12-13
+      - cmd: [dbt, run-operation, insert_violation, --args, '{constraint: foreign_key}']
+        part: foreign_key enforced
+        needs: contracts build
+        expect: fails
+        does: Inserts a row with a parent_id with no parent. An enforced foreign_key constraint refuses it.
+        quote: "dbt run-operation insert_violation"
+        source: https://docs.getdbt.com/reference/resource-properties/constraints
+        read: 2026-12-13
+      - cmd: [dbt, run-operation, insert_violation, --args, '{constraint: check}']
+        part: check enforced
+        needs: contracts build
+        expect: fails
+        does: Inserts a row with a negative qty. An enforced check constraint refuses it.
+        quote: "dbt run-operation insert_violation"
+        source: https://docs.getdbt.com/reference/resource-properties/constraints
+        read: 2026-12-13
