@@ -1,0 +1,7 @@
+name: feature_types
+version: "1.0"
+config-version: 2
+profile: features
+models:
+  feature_types:
+    +materialized: table

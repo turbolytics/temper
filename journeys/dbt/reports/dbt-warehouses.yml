@@ -16,4 +16,5 @@ journeys:
   - incremental
   - snapshots
   - observability
+  - feature-types
 subject_noun: warehouse

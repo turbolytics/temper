@@ -832,3 +832,11 @@ def test_an_expected_answer_key_compares_only_the_tables_it_lists(tmp_path):
     out = io.compare_outputs(s)
     assert set(out) == {"public.datediff"}
     assert out["public.datediff"]["equal"] is False
+
+
+def test_trino_text_timestamps_in_utc_read_as_offsets():
+    from journeys.runner_io import trino_value
+
+    assert trino_value("2024-03-10 07:30:00.000000 UTC", "timestamptz") == "2024-03-10 07:30:00.000000+00:00"
+    assert trino_value("2024-03-10 07:30:00.000000", "timestamp") == "2024-03-10 07:30:00.000000"
+    assert trino_value(None, "timestamptz") == "None"

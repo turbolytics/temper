@@ -354,3 +354,13 @@ def test_test_nodes_compare_with_expected_statuses():
     assert out["test:not_null_orders_id"] == {"equal": True, "difference": None, "rule": None}
     assert out["test:relationships_x"] == {"equal": False, "difference": "expected pass, the test didn't run",
                                            "rule": None}
+
+
+def test_a_dbt_error_shows_the_line_that_says_what_went_wrong():
+    msg = ("Database Error in model t_nulls (models/t_nulls.sql)\n"
+           "  Received ClickHouse exception, code: 70, server response: Code: 70. DB::Exception: Cannot convert NULL")
+    io = FakeIO([StepExec(exit_code=1, nodes={"public.t_nulls": {"status": "error", "message": msg}})])
+    cell = run_cell(journey([keep_going(["dbt", "build"])]), subject(), REF, k=1, io=io)
+    assert cell.runs[0].outputs["public.t_nulls"]["difference"] == (
+        "dbt error: Received ClickHouse exception, code: 70, server response: Code: 70. "
+        "DB::Exception: Cannot convert NULL")

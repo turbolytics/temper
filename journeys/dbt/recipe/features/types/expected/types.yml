@@ -1,0 +1,17 @@
+# The comparison's type names. Values compare by these: numbers numerically (floats
+# to 12 significant digits), timestamps as UTC instants. A warehouse that stores a
+# different type is flagged, never failed for it.
+t_smallint: {id: int, v: smallint}
+t_int: {id: int, v: int}
+t_bigint: {id: int, v: bigint}
+t_decimal_38_0: {id: int, v: numeric}
+t_decimal_38_37: {id: int, v: numeric}
+t_float: {id: int, v: double precision}
+t_float_special: {id: int, v: double precision}
+t_string: {id: int, v: text}
+t_boolean: {id: int, v: boolean}
+t_date: {id: int, v: date}
+t_timestamp: {id: int, v: timestamp}
+t_timestamptz: {id: int, v: timestamptz}
+t_nulls: {c_smallint: smallint, c_int: int, c_bigint: bigint, c_decimal: numeric, c_float: double precision,
+          c_string: text, c_boolean: boolean, c_date: date, c_timestamp: timestamp}

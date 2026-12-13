@@ -357,6 +357,15 @@ def spark_type(t) -> str:
     return _SPARK_TYPES.get(t, t)
 
 
+def trino_value(v, comparison_type: str) -> str:
+    """A value read from Trino as text (legacy_primitive_types). A timestamp with a time
+    zone prints as "... UTC"; the offset form is what the comparison parses."""
+    s = str(v)
+    if comparison_type == "timestamptz" and s.endswith(" UTC"):
+        return s[:-4] + "+00:00"
+    return s
+
+
 def _trino_cp(subj):
     c = subj.connect
     return {"host": c.get("host") or c.get("service", subj.id), "port": int(c.get("port", 8080)),
@@ -366,7 +375,11 @@ def _trino_cp(subj):
 def _trino_conn(cp):
     import trino
 
-    return trino.dbapi.connect(host=cp["host"], port=cp["port"], user=cp["user"], catalog=cp["catalog"])
+    # legacy_primitive_types: temporal and decimal values arrive as Trino prints them, so a
+    # value Python can't hold (year 10000, which Trino's default timestamp(3) can round to)
+    # is still read and shown, not lost as "could not read".
+    return trino.dbapi.connect(host=cp["host"], port=cp["port"], user=cp["user"], catalog=cp["catalog"],
+                               legacy_primitive_types=True)
 
 
 def _spark_cp(subj):
@@ -780,7 +793,7 @@ class LocalRunnerIO:
             rows_raw = cur.fetchall()
             columns = [d[0] for d in cur.description]
             types = {d[0]: trino_type(d[1]) for d in cur.description}
-            rows = [{col: str(v) for col, v in zip(columns, r)} for r in rows_raw]
+            rows = [{col: trino_value(v, types[col]) for col, v in zip(columns, r)} for r in rows_raw]
             return Table(columns=columns, types=types, rows=rows)
         if loc["kind"] == "spark":
             cur = _spark_conn(loc["cp"]).cursor()

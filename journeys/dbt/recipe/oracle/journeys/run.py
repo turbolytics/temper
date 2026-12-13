@@ -105,7 +105,7 @@ def _one_run(journey, subject, reference, io) -> RunResult:
                 if key.startswith("test:"):
                     test_status[key] = node.get("status")
                 if node.get("status") == "error":
-                    node_errors[key] = (str(node.get("message") or "").splitlines() or [""])[0]
+                    node_errors[key] = _error_line(node.get("message"))
                 else:
                     node_errors.pop(key, None)
             if st.part:
@@ -157,6 +157,18 @@ def _one_run(journey, subject, reference, io) -> RunResult:
                 io.end_run(subject)
             except Exception:
                 pass  # cleanup must never cost the run's result
+
+
+_GENERIC = ("Database Error in", "Runtime Error in", "Compilation Error in", "Parsing Error in")
+
+
+def _error_line(message) -> str:
+    """The line of a dbt error that says what went wrong: dbt's first line only names
+    the kind of error and the model, so the next non-empty line is used when there is one."""
+    lines = [ln.strip() for ln in str(message or "").splitlines() if ln.strip()]
+    if len(lines) > 1 and lines[0].startswith(_GENERIC):
+        return lines[1][:300]
+    return (lines or [""])[0][:300]
 
 
 def _part_result(exit_code: int, expect: str) -> dict:
