@@ -850,3 +850,11 @@ def test_an_empty_clickhouse_table_keeps_its_columns():
 
     described = [("compared", "String"), ("actual", "Nullable(String)")]
     assert ch_columns(Res(), lambda: described) == (["compared", "actual"], {"compared": "text", "actual": "text"})
+
+
+def test_node_results_read_unit_tests_as_tests():
+    from journeys.runner_io import node_results
+
+    rr = {"results": [{"unique_id": "unit_test.p.order_value.doubles_amount", "status": "pass", "message": None}]}
+    assert node_results(rr, {"nodes": {}, "unit_tests": {}}, "j_1") == {
+        "test:doubles_amount": {"status": "pass", "message": None}}

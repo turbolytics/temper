@@ -443,6 +443,9 @@ def node_results(run_results: dict, manifest: dict, target_schema: str, fold_cas
             name = nodes.get(uid, {}).get("name") or uid.split(".")[2]
             out["test:" + name] = entry
             continue
+        if uid.startswith("unit_test."):  # unit_test.<project>.<model>.<name>
+            out["test:" + uid.split(".")[-1]] = entry
+            continue
         if not uid.startswith(_BUILT_KINDS):
             continue
         parts = [p.strip('"`') for p in (r.get("relation_name") or "").split(".")]
