@@ -106,6 +106,8 @@ def _one_run(journey, subject, reference, io) -> RunResult:
                     test_status[key] = node.get("status")
                 if node.get("status") == "error":
                     node_errors[key] = _error_line(node.get("message"))
+                elif node.get("status") == "skipped" and not key.startswith("test:"):
+                    node_errors[key] = None  # dbt skipped it: an input failed
                 else:
                     node_errors.pop(key, None)
             if st.part:
@@ -145,7 +147,9 @@ def _one_run(journey, subject, reference, io) -> RunResult:
                 outputs[key] = status_result(want, test_status.get(key))
             for key, message in node_errors.items():
                 if not key.startswith("test:"):
-                    outputs[key] = {"equal": False, "difference": f"dbt error: {message}", "rule": None}
+                    why = f"dbt error: {message}" if message is not None else \
+                        "dbt skipped it: something it depends on failed"
+                    outputs[key] = {"equal": False, "difference": why, "rule": None}
             outputs.update(parts)
         return RunResult(
             step_outcomes=jr.steps, ending=jr.ending, crash_count=crash_count, evidence=evidence,

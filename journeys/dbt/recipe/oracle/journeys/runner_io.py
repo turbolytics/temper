@@ -277,6 +277,16 @@ _CH_TYPES = [
 ]
 
 
+def ch_columns(res, describe):
+    """A ClickHouse result's column names and comparison types. An empty result carries
+    no columns, so describe() (DESCRIBE TABLE's name and type rows) supplies them."""
+    if res.column_names:
+        columns = list(res.column_names)
+        return columns, {col: ch_type(t.name) for col, t in zip(columns, res.column_types)}
+    described = [(row[0], row[1]) for row in describe()]
+    return [n for n, _ in described], {n: ch_type(t) for n, t in described}
+
+
 def ch_type(t) -> str:
     """A ClickHouse column type, as the comparison names it. Nullable and
     LowCardinality wrap a type without changing its values, so they're removed."""
@@ -780,9 +790,10 @@ class LocalRunnerIO:
     def _table(self, subj, run, rel, cons=None) -> Table:
         loc = self._loc(subj, run)
         if loc["kind"] == "ch":
-            res = _ch_client(loc["cp"]).query("SELECT * FROM " + ".".join(f"`{p}`" for p in rel.split(".")))
-            columns = list(res.column_names)
-            types = {col: ch_type(t.name) for col, t in zip(columns, res.column_types)}
+            client = _ch_client(loc["cp"])
+            name = ".".join(f"`{p}`" for p in rel.split("."))
+            res = client.query("SELECT * FROM " + name)
+            columns, types = ch_columns(res, lambda: client.query("DESCRIBE TABLE " + name).result_rows)
             rows = [{col: str(v) for col, v in zip(columns, r)} for r in res.result_rows]
             return Table(columns=columns, types=types, rows=rows)
         if loc["kind"] == "sf":

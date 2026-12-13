@@ -17,4 +17,5 @@ journeys:
   - snapshots
   - observability
   - feature-types
+  - feature-macros
 subject_noun: warehouse

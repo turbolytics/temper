@@ -364,3 +364,9 @@ def test_a_dbt_error_shows_the_line_that_says_what_went_wrong():
     assert cell.runs[0].outputs["public.t_nulls"]["difference"] == (
         "dbt error: Received ClickHouse exception, code: 70, server response: Code: 70. "
         "DB::Exception: Cannot convert NULL")
+
+
+def test_a_model_dbt_skipped_because_its_input_failed_says_so():
+    io = FakeIO([StepExec(exit_code=1, nodes={"public.hash": {"status": "skipped", "message": None}})])
+    cell = run_cell(journey([keep_going(["dbt", "build"])]), subject(), REF, k=1, io=io)
+    assert cell.runs[0].outputs["public.hash"]["difference"] == "dbt skipped it: something it depends on failed"

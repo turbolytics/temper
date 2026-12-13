@@ -1,0 +1,7 @@
+name: feature_macros
+version: "1.0"
+config-version: 2
+profile: features
+models:
+  feature_macros:
+    +materialized: table

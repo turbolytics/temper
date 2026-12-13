@@ -840,3 +840,13 @@ def test_trino_text_timestamps_in_utc_read_as_offsets():
     assert trino_value("2024-03-10 07:30:00.000000 UTC", "timestamptz") == "2024-03-10 07:30:00.000000+00:00"
     assert trino_value("2024-03-10 07:30:00.000000", "timestamp") == "2024-03-10 07:30:00.000000"
     assert trino_value(None, "timestamptz") == "None"
+
+
+def test_an_empty_clickhouse_table_keeps_its_columns():
+    from journeys.runner_io import ch_columns
+
+    class Res:
+        column_names, column_types, result_rows = (), (), []
+
+    described = [("compared", "String"), ("actual", "Nullable(String)")]
+    assert ch_columns(Res(), lambda: described) == (["compared", "actual"], {"compared": "text", "actual": "text"})
