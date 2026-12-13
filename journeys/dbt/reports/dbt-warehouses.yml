@@ -18,4 +18,5 @@ journeys:
   - observability
   - feature-types
   - feature-macros
+  - feature-incremental
 subject_noun: warehouse

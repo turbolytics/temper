@@ -163,15 +163,20 @@ def _one_run(journey, subject, reference, io) -> RunResult:
                 pass  # cleanup must never cost the run's result
 
 
-_GENERIC = ("Database Error in", "Runtime Error in", "Compilation Error in", "Parsing Error in")
+_GENERIC = ("Database Error", "Runtime Error", "Compilation Error", "Parsing Error")
+
+
+def _generic(line: str) -> bool:
+    return any(line == g or line.startswith(g + " in ") for g in _GENERIC)
 
 
 def _error_line(message) -> str:
-    """The line of a dbt error that says what went wrong: dbt's first line only names
-    the kind of error and the model, so the next non-empty line is used when there is one."""
+    """The line of a dbt error that says what went wrong. dbt's first lines only name the
+    kind of error ("Runtime Error", "Database Error in model x"), nested, so those are
+    skipped when a line follows them."""
     lines = [ln.strip() for ln in str(message or "").splitlines() if ln.strip()]
-    if len(lines) > 1 and lines[0].startswith(_GENERIC):
-        return lines[1][:300]
+    while len(lines) > 1 and _generic(lines[0]):
+        lines = lines[1:]
     return (lines or [""])[0][:300]
 
 

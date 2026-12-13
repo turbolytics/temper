@@ -63,7 +63,7 @@ features:
     description: Trino 484 in Docker through dbt v1 (dbt-core 1.12.8 + dbt-trino 1.12.0), on Iceberg with tables on Trino's own disk and Iceberg's JDBC catalog in a small PostgreSQL. Each run gets its own schema in the lake catalog, j_<id> and j_<id>_*, dropped after the run. Tables are read with the trino client and their types mapped to the comparison's.
     requires: []
   - id: subject.spark_local
-    description: Apache Spark 3.5.10's Thrift Server with Delta Lake 3.3.2 in Docker through dbt v1 (dbt-core 1.12.8 + dbt-spark 1.11.1, method thrift). Each run gets its own schema, j_<id> and j_<id>_*, dropped after the run. Tables are read with PyHive and their types mapped to the comparison's (Spark's session-local timestamp is a timestamptz).
+    description: Apache Spark 3.5.3's Thrift Server with Delta Lake 3.3.2 in Docker through dbt v1 (dbt-core 1.12.8 + dbt-spark 1.11.1, method thrift). Each run gets its own schema, j_<id> and j_<id>_*, dropped after the run. Tables are read with PyHive and their types mapped to the comparison's (Spark's session-local timestamp is a timestamptz).
     requires: []
   - id: subject.snowflake
     description: "Snowflake through dbt v1 (dbt-core 1.12.8 + dbt-snowflake 1.12.6), dbt 2.0.19 and dbt 2.1.0b1, for the dbt-on-Snowflake matrix. The account identifier is read from the component's host_env and a programmatic access token from its secret_env, both by name, and never written to a profile, log or ledger. Each run and each reference build creates its own database and drops it after the run and the cell. Tables are read with snowflake-connector-python, identifiers matched without regard to case, and Snowflake's column types mapped to the comparison's."

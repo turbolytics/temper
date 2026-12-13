@@ -76,7 +76,7 @@ services:
   # Lake, built from recipe/spark (the jars baked in, checked by SHA-256).
   spark_local:
     build: {context: ./recipe/spark}
-    image: temper-spark-delta:3.5.10-3.3.2
+    image: temper-spark-delta:3.5.3-3.3.2
     healthcheck: {test: [CMD, /opt/spark/bin/beeline, -u, "jdbc:hive2://localhost:10000", -e, "SELECT 1"], interval: 3s, retries: 90}
 
   yugabyte:

@@ -370,3 +370,11 @@ def test_a_model_dbt_skipped_because_its_input_failed_says_so():
     io = FakeIO([StepExec(exit_code=1, nodes={"public.hash": {"status": "skipped", "message": None}})])
     cell = run_cell(journey([keep_going(["dbt", "build"])]), subject(), REF, k=1, io=io)
     assert cell.runs[0].outputs["public.hash"]["difference"] == "dbt skipped it: something it depends on failed"
+
+
+def test_nested_generic_dbt_error_lines_are_skipped():
+    from journeys.run import _error_line
+
+    msg = "Runtime Error\n  Database Error\n    org.apache.hive.service.cli.HiveSQLException: Error running query: boom"
+    assert _error_line(msg) == "org.apache.hive.service.cli.HiveSQLException: Error running query: boom"
+    assert _error_line("ERROR") == "ERROR"

@@ -1,9 +1,9 @@
 id: spark.local
 label: Apache Spark 3.5 · dbt v1 (1.12.8)
-# Apache Spark 3.5.10's Thrift Server with Delta Lake 3.3.2 (built from
+# Apache Spark 3.5.3's Thrift Server with Delta Lake 3.3.2 (built from
 # recipe/spark) through dbt-core 1.12.8 + dbt-spark 1.11.1, method thrift.
 # Each run builds into its own schema, j_<id>, dropped after the run.
 adapter: dbt-spark
-image: temper-spark-delta:3.5.10-3.3.2
+image: temper-spark-delta:3.5.3-3.3.2
 connect: {via: compose, service: spark_local, port: 10000}
 fresh: {new_schema: true}
