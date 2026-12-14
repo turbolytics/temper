@@ -95,7 +95,8 @@ services:
       - .:/journeys:ro
 
   runner:
-    build: {context: ., dockerfile: recipe/runner/Dockerfile}
+    # The second context holds the Supabase partner projects (journeys/supabase/projects).
+    build: {context: ., dockerfile: recipe/runner/Dockerfile, additional_contexts: {supabase: ../supabase}}
     # dbt-core 1.12.8 + dbt-postgres 1.11.0 + the oracle, on the network. The
     # oracle reaches each subject by service name and drives dbt locally.
     environment:

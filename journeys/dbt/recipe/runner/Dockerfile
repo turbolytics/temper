@@ -33,6 +33,22 @@ WORKDIR /out
 COPY recipe/clients/nodejs/package.json recipe/clients/nodejs/package-lock.json recipe/clients/nodejs/client.js ./
 RUN npm ci --omit=dev --no-audit --no-fund --loglevel=error
 
+# The Supabase partner projects (runner.app), from journeys/supabase/projects, which the build reaches
+# as its second context, "supabase". The Next.js quickstart is Vercel's with-supabase example at a
+# pinned vercel/next.js commit, as `npx create-next-app -e with-supabase` copies it, with our lock
+# file and files on top. Each project's dependencies are installed here: a cell has no internet.
+FROM node:22-slim AS supabase-apps
+RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates && rm -rf /var/lib/apt/lists/*
+WORKDIR /apps
+RUN git init -q /tmp/next && cd /tmp/next && git remote add origin https://github.com/vercel/next.js.git \
+    && git sparse-checkout set --no-cone /examples/with-supabase \
+    && git fetch -q --depth 1 --filter=blob:none origin 182cefc601a78d812dc4f3dcaf43f1883c7fbdf4 \
+    && git checkout -q FETCH_HEAD && mv examples/with-supabase /apps/nextjs-quickstart && rm -rf /tmp/next
+COPY --from=supabase projects/ /apps/
+RUN for d in nextjs-quickstart prisma third-party-auth; do \
+      (cd $d && npm ci --no-audit --no-fund --loglevel=error) || exit 1; \
+    done
+
 # The runner: dbt-core 1.x + the postgres adapter + the journeys oracle, on one
 # image. The oracle runs here, inside the Compose network, so it reaches each
 # subject by its service name and drives dbt as a local subprocess. dbt 2
@@ -148,6 +164,10 @@ COPY recipe/features /projects/features
 COPY --from=eclipse-temurin:21-jre /opt/java/openjdk /opt/java/openjdk
 COPY --from=mcr.microsoft.com/dotnet/runtime:8.0 /usr/share/dotnet /usr/share/dotnet
 COPY --from=node:22-slim /usr/local/bin/node /usr/local/bin/node
+# npm and npx, for the Supabase projects' steps (`npm run build`, `npx prisma ...`).
+COPY --from=node:22-slim /usr/local/lib/node_modules /usr/local/lib/node_modules
+RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
+    && ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx
 ENV JAVA_HOME=/opt/java/openjdk DOTNET_ROOT=/usr/share/dotnet DOTNET_CLI_TELEMETRY_OPTOUT=1 \
     PATH=/opt/java/openjdk/bin:/usr/share/dotnet:$PATH
 # The Snowflake ODBC driver 3.22.0 (the stable line; 4.x is the Universal Core) under unixODBC, pinned
@@ -184,6 +204,7 @@ COPY --from=client-go /out/client /clients/go/client
 COPY --from=client-jdbc /out /clients/jdbc
 COPY --from=client-dotnet /out /clients/dotnet
 COPY --from=client-nodejs /out /clients/nodejs
+COPY --from=supabase-apps /apps /projects/supabase
 # One wrapper per column. JDBC runs with the flag Snowflake's docs give for Java 16 and later.
 RUN mkdir -p /clients/bin \
     && for d in connector adbc odbc; do n=$d; [ $d = connector ] && n=python-connector; \

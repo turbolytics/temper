@@ -73,3 +73,13 @@ def test_dollar_signs_are_escaped_for_compose_and_come_back_unchanged():
     kong = services()["supabase_kong_sb3_6_0"]
     assert "$$(ulimit -Hn)" in kong["command"][1]
     assert compose.unescape(kong["command"]) == raw
+
+
+def test_each_release_gets_a_subject_naming_its_hosts_and_keys():
+    rec = load("cli-3.6.0.json")
+    s = compose.subject_for(rec)
+    assert (s["id"], s["component"]) == ("supabase-3.6.0", "supabase-3-6-0")
+    assert s["connect"]["service"] == "supabase_kong_sb3_6_0"
+    assert s["connect"]["hosts"] == {"db": "supabase_db_sb3_6_0", "pooler": "supabase_pooler_sb3_6_0",
+                                     "kong": "supabase_kong_sb3_6_0"}
+    assert s["connect"]["keys"] == rec["keys"] and s["connect"]["pooler_tenant"] == "pooler-dev"

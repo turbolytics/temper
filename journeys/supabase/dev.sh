@@ -25,7 +25,7 @@ check)
     dc exec -T -e PGPASSWORD=postgres "$(svc db)" psql -h "$(svc pooler)" -p "$port" -U postgres.pooler-dev -d postgres -Atc 'select 1'
   done ;;
 down)
-  dc down --remove-orphans ;;
+  dc down -v --remove-orphans ;;
 *)
   echo "usage: $0 up|check|down <cli version>" >&2; exit 2 ;;
 esac
