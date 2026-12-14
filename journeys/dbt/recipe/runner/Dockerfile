@@ -45,7 +45,7 @@ RUN git init -q /tmp/next && cd /tmp/next && git remote add origin https://githu
     && git fetch -q --depth 1 --filter=blob:none origin 182cefc601a78d812dc4f3dcaf43f1883c7fbdf4 \
     && git checkout -q FETCH_HEAD && mv examples/with-supabase /apps/nextjs-quickstart && rm -rf /tmp/next
 COPY --from=supabase projects/ /apps/
-RUN for d in nextjs-quickstart prisma third-party-auth; do \
+RUN for d in nextjs-quickstart prisma third-party-auth tools; do \
       (cd $d && npm ci --no-audit --no-fund --loglevel=error) || exit 1; \
     done
 

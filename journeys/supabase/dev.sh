@@ -3,6 +3,7 @@
 #
 #   ./dev.sh up 3.6.0      # starts every service of that release, healthy
 #   ./dev.sh check 3.6.0   # the API answers, and each pooler mode runs a query
+#   ./dev.sh run 3.6.0 nextjs-quickstart   # one run of a scenario, as a platform cell runs it
 #   ./dev.sh down 3.6.0
 #
 # The services are the ones the platform starts in a cell, on a network of their own.
@@ -24,6 +25,16 @@ check)
     printf 'pooler %s: ' "$port"
     dc exec -T -e PGPASSWORD=postgres "$(svc db)" psql -h "$(svc pooler)" -p "$port" -U postgres.pooler-dev -d postgres -Atc 'select 1'
   done ;;
+run)  # the runner image (RUNNER, default dbt-runner) with this worktree's oracle, like a platform app cell
+  out=${OUT:-/tmp/supabase-run}/$p-$3; mkdir -p "$out"
+  img=${RUNNER:-dbt-runner}
+  docker run --rm -v "$PWD:/supabase:ro" --entrypoint python "$img" /supabase/record/cell_spec.py \
+    "/supabase/scenarios/$3.yml" "/supabase/subjects/supabase-$2.yml" > "$out/spec.json"
+  dc down -v --remove-orphans >/dev/null 2>&1; "$0" up "$2" >/dev/null  # fresh services, as each platform execution gets
+  docker run --rm --network "supabase-${p}_default" --tmpfs /tmp:rw,size=2g --tmpfs /runner:rw,size=16m \
+    --cap-drop ALL --security-opt no-new-privileges -e HOME=/tmp/home \
+    -v "$PWD/../dbt/recipe/oracle:/oracle:ro" -v "$out:/results:rw" "$img" cell --spec /results/spec.json --out /results
+  python3 -c "import json,sys; r=json.loads(open(sys.argv[1]).readline()); print(r['ending']); [print(' ', k, v.get('equal'), v.get('difference') or '') for k,v in r.get('outputs',{}).items()]; [print('  step', k, v) for k,v in r.get('evidence',{}).items()]" "$out/ledger.jsonl" ;;
 down)
   dc down -v --remove-orphans ;;
 *)

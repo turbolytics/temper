@@ -1,8 +1,8 @@
 """Run one app scenario (runner.app): its commands in a Node project, against a Supabase release.
 
-The project comes from the runner image (/projects/supabase/<project>), read-only. The run
-copies it into a writable folder and links node_modules back to the image copy, so native
-modules load from the image. Each step is an argument list. It gets the release's settings
+The project comes from the runner image (/projects/supabase/<project>), and runs in place:
+Turbopack, next dev's bundler, refuses a node_modules that lives outside the project, so the
+cell's container keeps a writable layer and each execution starts from the image's copy. Each step is an argument list. It gets the release's settings
 (journeys.app.env) and TEMPER_OBSERVED, a folder where a check writes <part>.json.
 
 A part step holds when its exit matches `expect` (succeeds by default, or fails with an error
@@ -80,17 +80,6 @@ class Servers:
             os.killpg(proc.pid, signal.SIGKILL)
 
 
-def _workdir(projects_root: str, project: str) -> str:
-    src = os.path.join(projects_root, project)
-    work = tempfile.mkdtemp(prefix="app-")
-    dst = os.path.join(work, project)
-    shutil.copytree(src, dst, ignore=shutil.ignore_patterns("node_modules"), symlinks=True)
-    if os.path.isdir(os.path.join(src, "node_modules")):
-        os.symlink(os.path.join(src, "node_modules"), os.path.join(dst, "node_modules"))
-    os.makedirs(os.path.join(work, "observed"))
-    return dst
-
-
 def _step_env(base: Dict[str, str], extra: Optional[dict]) -> Dict[str, str]:
     env = dict(base)
     for k, v in (extra or {}).items():
@@ -125,8 +114,8 @@ def app_cell(spec: dict, out: str, exec_step: Callable = None, projects_root: st
     cell = CellResult(journey=spec["scenario"], subject=_subject_id(binding), reference="expected",
                       reference_ending=REFERENCE_ENDING)
     project_dir = os.path.join(projects_root, impl["project"])
-    cwd = _workdir(projects_root, impl["project"])
-    observed_dir = os.path.join(os.path.dirname(cwd), "observed")
+    cwd = project_dir
+    observed_dir = tempfile.mkdtemp(prefix="observed-")
     base = {**os.environ, **app_env(binding["connect"]["connect"]), "TEMPER_OBSERVED": observed_dir}
     outcomes: List[Optional[str]] = []
     evidence: Dict = {}
@@ -173,7 +162,7 @@ def app_cell(spec: dict, out: str, exec_step: Callable = None, projects_root: st
     finally:
         for proc in running:
             servers.stop(proc)
-        shutil.rmtree(os.path.dirname(cwd), ignore_errors=True)
+        shutil.rmtree(observed_dir, ignore_errors=True)
     jr = journey_outcome(outcomes)
     outputs = parts if jr.ending.startswith("completed") else {}  # as a dbt run: parts of a completed run
     cell.runs.append(RunResult(step_outcomes=jr.steps, ending=jr.ending, evidence=evidence, outputs=outputs))

@@ -48,8 +48,6 @@ class FakeExec:
 
     def __call__(self, cmd, cwd, env, timeout):
         self.calls.append((cmd, cwd, env))
-        link = os.path.join(cwd, "node_modules")
-        self.linked = (os.path.islink(link), os.path.realpath(link))
         code, out, observed = self.script.get(" ".join(cmd), (0, "", {}))
         for part, value in observed.items():
             with open(os.path.join(env["TEMPER_OBSERVED"], f"{part}.json"), "w") as fh:
@@ -121,12 +119,11 @@ def test_steps_get_the_release_settings_and_may_build_their_own(tmp_path):
                                   "?pgbouncer=true"
 
 
-def test_the_project_runs_in_a_writable_copy_with_the_image_dependencies_linked(tmp_path):
+def test_the_project_runs_in_place_and_observations_go_outside_it(tmp_path):
     _, fake = run(tmp_path, [step(["node", "a.mjs"], part="a")], {}, {})
-    cwd = fake.calls[0][1]
-    assert cwd != str(tmp_path / "projects" / "demo")
-    assert fake.linked == (True, os.path.realpath(tmp_path / "projects" / "demo" / "node_modules"))
-    assert not os.path.exists(cwd)  # the copy is removed when the run ends
+    cmd, cwd, env = fake.calls[0]
+    assert cwd == str(tmp_path / "projects" / "demo")
+    assert not env["TEMPER_OBSERVED"].startswith(cwd) and not os.path.exists(env["TEMPER_OBSERVED"])
 
 
 def test_a_server_runs_until_the_run_ends_even_when_a_later_step_fails(tmp_path):
