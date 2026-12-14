@@ -101,6 +101,9 @@ features:
   - id: runner.client
     description: "A platform cell whose implementation's runner is client runs a scenario's actions through one client program per driver, all speaking one JSON protocol, compares each action's status, values and error code with the reference driver's, and writes the same ledger and reference snapshot as a dbt cell. Elapsed times, session IDs and driver type names are kept as evidence, not compared."
     requires: []
+  - id: runner.app
+    description: "A platform cell whose implementation's runner is app runs a scenario's commands in a Node project from the runner image, copied to a writable folder, against a Supabase release's containers. Each step gets the release's API URL, keys and connection strings, and may set its own variables from them. A part step holds when its exit matches what it expects and, where the project commits expected/<part>.json, when what the step observed matches it. A step that fails stops only its own part; a failing step outside any part stops the run. A serve step starts a server and keeps it running until the run ends. The release's keys never reach the ledger."
+    requires: []
   - id: client.snowflake_drivers
     description: "The runner image holds clients for snowflake-connector-python 5.4.0, snowflake-jdbc 4.4.2 and 5.0.0 (the Universal Core), gosnowflake 2.4.1, snowflake-sdk 3.5.0, Snowflake.Data 6.6.0, the Snowflake ODBC driver 3.22.0 and 4.5.0 (the Universal Core) side by side through pyodbc, and adbc-driver-snowflake 1.11.0; the driver component's bin maps each version to its client. Credentials reach a client by environment variable only."
     requires: []

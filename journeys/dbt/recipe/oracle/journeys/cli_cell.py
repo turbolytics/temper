@@ -74,6 +74,10 @@ def main(argv, io=None) -> int:
     args = ap.parse_args(argv)
     with open(args.spec) as fh:
         spec = json.load(fh)
+    if spec["implementation"].get("runner") == "app":  # runner.app: commands in a Node project, against Supabase
+        from journeys.app import run as app_run
+
+        return app_run.main_cell(spec, args.out, None)
     if spec["implementation"].get("runner") == "client":  # runner.client: a scenario through a driver's client
         from journeys.client.run import main_cell
 
