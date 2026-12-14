@@ -1,5 +1,5 @@
 -- dbt's escape_single_quotes fixture (dbt-tests-adapter @ f312a33): rows that differ
-select 'actual' as compared, cast(actual as {{ dbt.type_string() }}) as actual, cast(expected as {{ dbt.type_string() }}) as expected
+select 'actual' as compared, cast(actual as {{ dbt.type_string() }}) as got, cast(expected as {{ dbt.type_string() }}) as want
 from (
 {% if target.type == 'spark' %}
 select
@@ -33,7 +33,7 @@ select
 ) as fixture
 where not ({{ equals('actual', 'expected') }})
 union all
-select 'actual_length' as compared, cast(actual_length as {{ dbt.type_string() }}) as actual, cast(expected_length as {{ dbt.type_string() }}) as expected
+select 'actual_length' as compared, cast(actual_length as {{ dbt.type_string() }}) as got, cast(expected_length as {{ dbt.type_string() }}) as want
 from (
 {% if target.type == 'spark' %}
 select

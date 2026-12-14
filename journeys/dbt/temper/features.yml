@@ -20,6 +20,24 @@ features:
   - id: journeys.expected_answer_key
     description: "A journey whose answer_key is expected compares every subject, PostgreSQL included, with rows committed in its project: expected/<model>.csv with each column's type in expected/types.yml, keyed like a built table (public.<model>). An unquoted empty field is NULL and a quoted one (\"\") an empty string. No reference build runs, and the cell records its reference as \"expected rows\". Tests listed in expected/statuses.yml compare by their final status (pass, fail or error)."
     requires: []
+  - id: journeys.feature_types
+    description: "The types feature check (journeys/feature-types.yml, recipe/features/types): one table per common type at its edges and with NULLs, compared with values written in the check. Its parts and their sources are in its PARTS.md."
+    requires: []
+  - id: journeys.feature_macros
+    description: "The cross-database macros feature check (journeys/feature-macros.yml, recipe/features/macros): dbt's own adapter test cases for 20 cross-database macros and 4 utility macros, copied unchanged by port_fixtures.py. Its parts and their sources are in its PARTS.md."
+    requires: []
+  - id: journeys.feature_incremental
+    description: "The incremental strategies feature check (journeys/feature-incremental.yml, recipe/features/incremental): one model per strategy, run twice, compared with what each strategy is defined to produce. Its parts and their sources are in its PARTS.md."
+    requires: []
+  - id: journeys.feature_snapshots
+    description: "The snapshot strategies feature check (journeys/feature-snapshots.yml, recipe/features/snapshots): three snapshots taken twice, compared by which rows are current or closed. Its parts and their sources are in its PARTS.md."
+    requires: []
+  - id: journeys.feature_constraints
+    description: "The contracts and constraints feature check (journeys/feature-constraints.yml, recipe/features/constraints): contracted models and one insert per constraint, each expected to fail with an error matching its pattern. Its parts and their sources are in its PARTS.md."
+    requires: []
+  - id: journeys.feature_tests
+    description: "The tests and unit tests feature check (journeys/feature-tests.yml, recipe/features/tests): generic, singular and unit tests on good and bad data, compared by each test's final status. Its parts and their sources are in its PARTS.md."
+    requires: []
   - id: subject.postgres_local
     description: PostgreSQL 17.12 (postgres:17.12), the baseline and the Postgres-compatible report's row-level answer key.
     requires: []

@@ -858,3 +858,10 @@ def test_node_results_read_unit_tests_as_tests():
     rr = {"results": [{"unique_id": "unit_test.p.order_value.doubles_amount", "status": "pass", "message": None}]}
     assert node_results(rr, {"nodes": {}, "unit_tests": {}}, "j_1") == {
         "test:doubles_amount": {"status": "pass", "message": None}}
+
+
+def test_a_failing_steps_last_lines_are_kept():
+    from journeys.runner_io import output_tail
+
+    out = "\n".join(f"line {i}" for i in range(60)) + "\n\n"
+    assert output_tail(out) == [f"line {i}" for i in range(20, 60)]

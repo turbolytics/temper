@@ -18,17 +18,3 @@ test on the same model, depending on thread order, which made one run differ fro
 next.
 
 All parts are ours, on dbt's docs.
-
-## What each warehouse did (run of 2026-12-13, checked by hand)
-
-- **PostgreSQL 17.12, DuckDB and Trino 484:** all 12 held.
-- **ClickHouse 26.11:** 11 of 12. `bad_id_not_null` passes. ClickHouse seed columns
-  aren't nullable, so the empty id loads as 0 and the NULL the test should catch never
-  reaches the table. This is the same NULL-to-default behavior as in the macros and
-  constraints checks.
-- **Spark 3.5.3:** 10 of 12. Both unit tests stop with "An error occurred during
-  execution of unit test ... 'NoneType' object is not iterable" (in `run_query`, called
-  by dbt's unit-test materialization). The same happens without Delta. dbt-spark's
-  own suite runs unit tests on Thrift
-  (dbt-spark/tests/functional/adapter/unit_testing/test_unit_testing.py), so the cause
-  is still open. The generic and singular tests all hold.

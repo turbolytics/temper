@@ -1,5 +1,5 @@
 -- dbt's date_spine fixture (dbt-tests-adapter @ f312a33): rows that differ
-select 'date_day' as compared, cast(date_day as {{ dbt.type_string() }}) as actual, cast(expected as {{ dbt.type_string() }}) as expected
+select 'date_day' as compared, cast(date_day as {{ dbt.type_string() }}) as got, cast(expected as {{ dbt.type_string() }}) as want
 from (
 with generated_dates as (
     {% if target.type == 'postgres' %}

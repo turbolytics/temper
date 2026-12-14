@@ -38,6 +38,9 @@ class Step:
     # hold, this one is recorded as not run instead of running (an insert into a table
     # that was never built fails for the wrong reason).
     needs: Optional[str] = None
+    # expect_error: a pattern (a Python regex) the failure must match for a part that expects
+    # to fail, such as a constraint violation, so a lost connection never counts as enforced.
+    expect_error: Optional[str] = None
 
 
 def applies(step: "Step", subject) -> bool:
@@ -77,6 +80,8 @@ def _step(phase_id: str, raw: dict) -> Step:
     answer_key = raw.get("answer_key")
     if raw.get("expect") is not None and not raw.get("part"):
         raise ValueError(f"phase {phase_id!r}: step {raw.get('cmd')!r} has expect but no part")
+    if raw.get("expect_error") and raw.get("expect") != "fails":
+        raise ValueError(f"phase {phase_id!r}: step {raw.get('cmd')!r}: expect_error needs expect: fails")
     if raw.get("needs") and not raw.get("part"):
         raise ValueError(f"phase {phase_id!r}: step {raw.get('cmd')!r} has needs but no part")
     if raw.get("part") and raw.get("expect") not in ("succeeds", "fails"):
@@ -93,6 +98,7 @@ def _step(phase_id: str, raw: dict) -> Step:
         part=raw.get("part") or None,
         expect=raw.get("expect"),
         needs=raw.get("needs") or None,
+        expect_error=raw.get("expect_error") or None,
     )
 
 

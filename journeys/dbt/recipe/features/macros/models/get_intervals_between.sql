@@ -1,5 +1,5 @@
 -- dbt's get_intervals_between fixture (dbt-tests-adapter @ f312a33): rows that differ
-select 'intervals' as compared, cast(intervals as {{ dbt.type_string() }}) as actual, cast(expected as {{ dbt.type_string() }}) as expected
+select 'intervals' as compared, cast(intervals as {{ dbt.type_string() }}) as got, cast(expected as {{ dbt.type_string() }}) as want
 from (
 SELECT
   {% if target.type == 'postgres' %}

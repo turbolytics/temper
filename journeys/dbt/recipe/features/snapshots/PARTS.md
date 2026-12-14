@@ -14,12 +14,3 @@ check snapshot and a hard-delete snapshot take them from the clock.
 
 Spark gets `file_format: delta`, which dbt-spark's snapshots need. Other adapters
 ignore it.
-
-## What each warehouse did (run of 2026-12-13, checked by hand)
-
-- **PostgreSQL, DuckDB, Spark and Trino:** every part held.
-- **ClickHouse 26.11 (dbt-clickhouse 1.10.4): `hard_deletes: invalidate` is ignored.**
-  The deleted id 3 stays current, and dbt prints no warning. dbt-core 1.12 passes the
-  setting as `strategy.hard_deletes`, while dbt-clickhouse's snapshot macro
-  (`macros/materializations/snapshot.sql`) checks only the older
-  `strategy.invalidate_hard_deletes`. Checked by hand in the runner's installed packages.

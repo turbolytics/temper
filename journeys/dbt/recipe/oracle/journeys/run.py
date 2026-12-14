@@ -117,7 +117,9 @@ def _one_run(journey, subject, reference, io) -> RunResult:
                     node_errors.pop(key, None)
             if st.part:
                 errors = [_error_line(n.get("message")) for n in (ex.nodes or {}).values() if n.get("status") == "error"]
-                parts["part:" + st.part] = _part_result(ex.exit_code, st.expect, errors[0] if errors else None)
+                tail = list((ex.evidence or {}).get("tail") or [])
+                parts["part:" + st.part] = _part_result(ex.exit_code, st.expect, errors[0] if errors else None,
+                                                        st.expect_error, tail)
                 outcomes.append(PASSED)
                 continue
             if ex.exit_code != 0 and st.keep_going and ex.nodes is not None:
@@ -189,9 +191,19 @@ def _error_line(message) -> str:
     return (lines or [""])[0][:300]
 
 
-def _part_result(exit_code: int, expect: str, error: Optional[str] = None) -> dict:
-    """A part step's result: it holds when the command's exit matches what was expected."""
+def _part_result(exit_code: int, expect: str, error: Optional[str] = None, expect_error: Optional[str] = None,
+                 tail: Optional[List[str]] = None) -> dict:
+    """A part step's result: it holds when the command's exit matches what was expected and, for a
+    part that names the error it expects, when the failure's output matches that pattern."""
     succeeded = exit_code == 0
+    if not succeeded and expect == "fails" and expect_error:
+        lines = list(tail or []) + ([error] if error else [])
+        match = next((ln for ln in lines if re.search(expect_error, ln)), None)
+        if match is None:
+            last = next((ln for ln in reversed(lines) if not _generic(ln)), "no output")
+            return {"equal": False, "rule": None,
+                    "difference": f"expected it to fail with an error matching {expect_error}, and it failed with: {last}"}
+        return {"equal": True, "difference": None, "rule": None, "error": match[:300]}
     if succeeded == (expect == "succeeds"):
         return {"equal": True, "difference": None, "rule": None}
     if expect == "fails":

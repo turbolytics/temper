@@ -146,3 +146,14 @@ def test_load_reads_needs_and_rejects_it_without_part():
     assert _step("p", {**base, "part": "u", "expect": "fails", "needs": "build"}).needs == "build"
     with pytest.raises(ValueError, match="needs"):
         _step("p", {**base, "needs": "build"})
+
+
+def test_expect_error_needs_a_part_that_expects_to_fail():
+    import pytest
+
+    from journeys.load import _step
+
+    base = {"cmd": ["dbt", "run-operation", "v"], "quote": "q", "source": "s", "read": "r"}
+    assert _step("p", {**base, "part": "u", "expect": "fails", "expect_error": "(?i)violat"}).expect_error == "(?i)violat"
+    with pytest.raises(ValueError, match="expect_error"):
+        _step("p", {**base, "part": "u", "expect": "succeeds", "expect_error": "x"})

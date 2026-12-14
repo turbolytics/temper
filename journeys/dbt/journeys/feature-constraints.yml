@@ -31,6 +31,7 @@ phases:
         part: not_null enforced
         needs: contracts build
         expect: fails
+        expect_error: '(?i)null'
         does: Inserts a row with a NULL name. An enforced not_null constraint refuses it.
         quote: "dbt run-operation insert_violation"
         source: https://docs.getdbt.com/reference/resource-properties/constraints
@@ -39,6 +40,7 @@ phases:
         part: unique enforced
         needs: contracts build
         expect: fails
+        expect_error: '(?i)unique|duplicate'
         does: Inserts a row with a duplicate code. An enforced unique constraint refuses it.
         quote: "dbt run-operation insert_violation"
         source: https://docs.getdbt.com/reference/resource-properties/constraints
@@ -47,6 +49,7 @@ phases:
         part: primary_key enforced
         needs: contracts build
         expect: fails
+        expect_error: '(?i)primary|unique|duplicate'
         does: Inserts a row with a duplicate id. An enforced primary_key constraint refuses it.
         quote: "dbt run-operation insert_violation"
         source: https://docs.getdbt.com/reference/resource-properties/constraints
@@ -55,6 +58,7 @@ phases:
         part: foreign_key enforced
         needs: contracts build
         expect: fails
+        expect_error: '(?i)foreign'
         does: Inserts a row with a parent_id with no parent. An enforced foreign_key constraint refuses it.
         quote: "dbt run-operation insert_violation"
         source: https://docs.getdbt.com/reference/resource-properties/constraints
@@ -63,6 +67,7 @@ phases:
         part: check enforced
         needs: contracts build
         expect: fails
+        expect_error: '(?i)check|qty_positive'
         does: Inserts a row with a negative qty. An enforced check constraint refuses it.
         quote: "dbt run-operation insert_violation"
         source: https://docs.getdbt.com/reference/resource-properties/constraints
