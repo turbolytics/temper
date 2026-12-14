@@ -1,0 +1,14 @@
+{
+ "create": {
+  "email": "direct@example.com",
+  "name": "Ada"
+ },
+ "read": {
+  "email": "direct@example.com",
+  "name": "Ada"
+ },
+ "update": {
+  "name": "Grace"
+ },
+ "after_delete": 0
+}

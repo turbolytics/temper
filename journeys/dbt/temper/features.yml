@@ -107,6 +107,9 @@ features:
   - id: supabase.nextjs_quickstart
     description: "The Supabase matrix's Next.js row follows Supabase's Next.js quickstart on Vercel's with-supabase template (pinned): the quickstart's SQL, its proxy.ts edit and instruments page, npm run dev, the page's rows, the template's sign-up and sign-in calls, and an anonymous insert the quickstart's grants refuse. Each part compares with the project's committed expected result."
     requires: [runner.app]
+  - id: supabase.prisma
+    description: "The Supabase matrix's Prisma row follows Supabase's Prisma guide with the packages its install commands resolve: the guide's prisma user, migrate dev through the session pooler, prisma generate, the guide's test script, and create, read, update and delete through the client over the session pooler, the direct connection, and the transaction pooler with and without pgbouncer=true. Its expected results come from the same steps on plain PostgreSQL 17.12."
+    requires: [runner.app]
   - id: client.snowflake_drivers
     description: "The runner image holds clients for snowflake-connector-python 5.4.0, snowflake-jdbc 4.4.2 and 5.0.0 (the Universal Core), gosnowflake 2.4.1, snowflake-sdk 3.5.0, Snowflake.Data 6.6.0, the Snowflake ODBC driver 3.22.0 and 4.5.0 (the Universal Core) side by side through pyodbc, and adbc-driver-snowflake 1.11.0; the driver component's bin maps each version to its client. Credentials reach a client by environment variable only."
     requires: []
