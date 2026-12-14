@@ -9,6 +9,10 @@ models:
         constraints: [{type: not_null}, {type: primary_key}]
   - name: contracted
     config: {contract: {enforced: true}}
+    # The check is declared on the model, with a name: dbt-clickhouse renders a named model-level
+    # check and drops column-level constraints.
+    constraints:
+      - {type: check, name: qty_positive, expression: "qty > 0", columns: [qty]}
     columns:
       - name: id
         data_type: "{{ {'clickhouse': 'Int32', 'spark': 'int', 'trino': 'integer'}.get(target.type, 'integer') }}"
@@ -21,7 +25,6 @@ models:
         constraints: [{type: foreign_key, to: "ref('parent')", to_columns: [id]}]
       - name: qty
         data_type: "{{ {'clickhouse': 'Int32', 'spark': 'int', 'trino': 'integer'}.get(target.type, 'integer') }}"
-        constraints: [{type: check, expression: "qty > 0"}]
       - name: name
         data_type: "{{ {'clickhouse': 'String', 'spark': 'string', 'trino': 'varchar'}.get(target.type, 'text') }}"
         constraints: [{type: not_null}]

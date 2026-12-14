@@ -23,22 +23,3 @@ Configuration a user of each adapter adds, from dbt's docs:
   `partition_by` or use it as an ordinary partition.
 - **Microbatch window:** each run passes `--event-time-start` and `--event-time-end`,
   so the batches don't depend on the day the check runs.
-
-## What each warehouse did (run of 2026-12-13, checked by hand)
-
-Every strategy that ran produced its expected table on every warehouse. The
-differences are which strategies each adapter supports:
-
-- **PostgreSQL 17.12:** 4 of 5. insert_overwrite: "not valid for this adapter".
-  dbt-postgres documents append, merge, delete+insert and microbatch.
-- **DuckDB:** 3 of 5.
-  - insert_overwrite: "not valid for this adapter".
-  - microbatch refuses `unique_key`: "microbatch incremental strategy does not
-    support 'unique_key'... Remove 'unique_key'". dbt's docs list `unique_key` as
-    required for dbt-postgres, so one microbatch model can't run on both PostgreSQL
-    and DuckDB.
-- **ClickHouse 26.11:** 4 of 5. merge: "not valid for ClickHouse". dbt-clickhouse
-  documents append, delete+insert, insert_overwrite and microbatch.
-- **Trino 484:** 4 of 5. insert_overwrite: "not valid for this adapter".
-- **Spark 3.5.3:** 4 of 5. delete+insert: "Invalid incremental strategy provided".
-  dbt-spark documents append, insert_overwrite, merge and microbatch.

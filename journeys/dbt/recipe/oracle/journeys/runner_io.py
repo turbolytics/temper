@@ -122,6 +122,12 @@ def stop_errors(log_text: str) -> List[str]:
     return out
 
 
+def output_tail(out: str, n: int = 40) -> List[str]:
+    """A failing step's last non-empty lines, each cut to 300 characters: what a part that expects a
+    particular error is matched against."""
+    return [ln.strip()[:300] for ln in out.splitlines() if ln.strip()][-n:]
+
+
 def run_with_timeout(cmd: List[str], timeout: float, cwd: str = None, env=None):
     """(exit code, output, timed out). A step that hangs is killed, never waited on
     forever, and its partial output is kept as evidence."""
@@ -753,6 +759,8 @@ class LocalRunnerIO:
         with open(log, "w") as fh:
             fh.write(out)
         evidence = {"log": os.path.basename(log)}
+        if code != 0:
+            evidence["tail"] = output_tail(_ANSI.sub("", out))
         if timed_out:
             evidence["timeout"] = f"killed after {self.step_timeout}s"
         crashes = count_crashes(out)

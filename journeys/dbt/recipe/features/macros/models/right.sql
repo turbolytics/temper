@@ -1,5 +1,5 @@
 -- dbt's right fixture (dbt-tests-adapter @ f312a33): rows that differ
-select 'actual' as compared, cast(actual as {{ dbt.type_string() }}) as actual, cast(expected as {{ dbt.type_string() }}) as expected
+select 'actual' as compared, cast(actual as {{ dbt.type_string() }}) as got, cast(expected as {{ dbt.type_string() }}) as want
 from (
 with data as (
 

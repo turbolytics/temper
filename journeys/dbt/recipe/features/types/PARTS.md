@@ -24,26 +24,5 @@ lattice uses at most 6 fraction digits for that reason.
 | `t_timestamptz` | a time with an offset (2024-03-10 02:30:00-05:00) in the warehouse's own type (`macros/lattice.sql`) | ours |
 | `t_nulls` | NULL cast to every type above | ours |
 
-Literal syntax (an apostrophe in a string) is the macros check's job
-(`escape_single_quotes`, `string_literal`), not this one's: Spark joins `'it''s'` into
-`its` because its string literals escape with a backslash.
-
-## What each warehouse did (run of 2026-12-13, checked by hand)
-
-- **PostgreSQL 17.12:** every part held.
-- **`dbt.type_float()` is 4 bytes on DuckDB, Spark and ClickHouse.** dbt's default
-  macro returns each adapter's `float`. That is a double on PostgreSQL and Trino, and a
-  4-byte float on the other three. So the largest double becomes Infinity, the
-  smallest normal double becomes 0, and 0.1 keeps 7 digits.
-- **Trino: `dbt.type_timestamp()` is `timestamp`, which Trino makes `timestamp(3)`.**
-  Casting to it rounds to milliseconds, so 9999-12-31 23:59:59.999999 becomes
-  +10000-01-01 00:00:00.000 and 1969-12-31 23:59:59.999999 becomes 1970-01-01.
-  Checked by hand: `typeof(cast('...' as timestamp))` is `timestamp(3)`.
-- **ClickHouse: dates and times before 1970 become 1970-01-01.** `date` is ClickHouse's
-  `Date` (1970 to 2149) and `dbt.type_timestamp()` is `DateTime` (seconds, from 1970).
-  ClickHouse documents both ranges: https://clickhouse.com/docs/sql-reference/data-types/date
-  and https://clickhouse.com/docs/sql-reference/data-types/datetime
-- **ClickHouse: a NULL cast to any of these types fails the model.** "Cannot convert
-  NULL to a non-nullable type": ClickHouse types aren't nullable unless declared
-  `Nullable(...)`, and dbt's type macros don't declare it.
-  https://clickhouse.com/docs/sql-reference/data-types/nullable
+No string in the lattice has an apostrophe: literal syntax is the macros check's job
+(`escape_single_quotes`, `string_literal`).

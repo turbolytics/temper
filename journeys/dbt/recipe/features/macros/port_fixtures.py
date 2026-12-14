@@ -5,7 +5,9 @@
 Each fixture whose test is dbt's `assert_equal` becomes one part: its seeds, copied
 unchanged, and a model named after the macro that runs the fixture's model, unchanged,
 as a subquery and keeps only the rows where a compared column differs from its
-expected column, using the fixture's own null-safe `equals`. One node per part, so a
+expected column, using the fixture's own null-safe `equals`, as `got` and `want`: names that
+differ from the fixture's own columns, because some warehouses (ClickHouse) resolve a WHERE
+clause's names to the SELECT's aliases first. One node per part, so a
 fixture that fails shows its own error (an ephemeral model's failure makes dbt skip
 models that don't use it). That model's expected rows are none, so a
 wrong value shows as the row itself, with both values.
@@ -66,15 +68,18 @@ def main(src):
         else:
             (body,) = sql.values()
         selects = [
-            f"select '{a}' as compared, cast({a} as {{{{ dbt.type_string() }}}}) as actual, "
-            f"cast({e} as {{{{ dbt.type_string() }}}}) as expected\nfrom (\n{body.strip()}\n) as fixture\n"
+            f"select '{a}' as compared, cast({a} as {{{{ dbt.type_string() }}}}) as got, "
+            f"cast({e} as {{{{ dbt.type_string() }}}}) as want\nfrom (\n{body.strip()}\n) as fixture\n"
             f"where not ({{{{ equals('{a}', '{e}') }}}})"
             for a, e in pairs]
         write(f"models/{macro}.sql", f"-- dbt's {macro} fixture (dbt-tests-adapter @ {COMMIT[:7]}): rows that differ\n"
               + "\nunion all\n".join(selects))
-        write(f"expected/{macro}.csv", "compared,actual,expected")
+        write(f"expected/{macro}.csv", "compared,got,want")
         parts.append(macro)
-    write("expected/types.yml", "\n".join(f"{p}: {{compared: text, actual: text, expected: text}}" for p in parts))
+    write("expected/types.yml", "\n".join(f"{p}: {{compared: text, got: text, want: text}}" for p in parts))
+    # The one class-level setting among these cases: BaseDateAdd.project_config_update types the seed.
+    write("seeds/data_dateadd.yml", "version: 2\nseeds:\n  - name: data_dateadd\n    config:\n"
+          "      column_types: {from_time: timestamp, result: timestamp}  # BaseDateAdd.project_config_update")
     print(" ".join(parts))
 
 

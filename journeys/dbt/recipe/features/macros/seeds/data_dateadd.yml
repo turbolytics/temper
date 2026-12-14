@@ -1,0 +1,5 @@
+version: 2
+seeds:
+  - name: data_dateadd
+    config:
+      column_types: {from_time: timestamp, result: timestamp}  # BaseDateAdd.project_config_update

@@ -414,3 +414,26 @@ def test_a_part_that_should_succeed_shows_dbts_error_when_it_fails():
     cell = run_cell(journey([part_step(["dbt", "run"], "contracts build", "succeeds")]), subject(), REF, k=1, io=io)
     assert cell.runs[0].outputs["part:contracts build"]["difference"] == (
         "expected the command to succeed, and it failed: Cannot change nullable column to non-nullable: id")
+
+
+# -- a part expected to fail must fail for its reason -----------------------------
+def violation_step(pattern):
+    st = part_step(["dbt", "run-operation", "insert_violation"], "unique enforced", "fails")
+    st.expect_error = pattern
+    return st
+
+
+def test_a_part_that_fails_for_another_reason_doesnt_hold():
+    io = FakeIO([StepExec(exit_code=1, evidence={"tail": ["Database Error", "connection refused"]})])
+    cell = run_cell(journey([violation_step("(?i)duplicate|violat")]), subject(), REF, k=1, io=io)
+    assert cell.runs[0].outputs["part:unique enforced"] == {
+        "equal": False, "rule": None,
+        "difference": "expected it to fail with an error matching (?i)duplicate|violat, and it failed with: connection refused"}
+
+
+def test_a_part_that_fails_for_its_reason_holds_and_records_the_error():
+    io = FakeIO([StepExec(exit_code=1, evidence={"tail": ["Database Error",
+                                                          "duplicate key value violates unique constraint"]})])
+    cell = run_cell(journey([violation_step("(?i)duplicate|violat")]), subject(), REF, k=1, io=io)
+    assert cell.runs[0].outputs["part:unique enforced"] == {
+        "equal": True, "difference": None, "rule": None, "error": "duplicate key value violates unique constraint"}
