@@ -961,3 +961,6 @@ services:
     - supabase_auth_sb3_6_0
     - supabase_rest_sb3_6_0
     - supabase_pooler_sb3_6_0
+networks:
+  default:
+    internal: true

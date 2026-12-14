@@ -83,3 +83,9 @@ def test_each_release_gets_a_subject_naming_its_hosts_and_keys():
     assert s["connect"]["hosts"] == {"db": "supabase_db_sb3_6_0", "pooler": "supabase_pooler_sb3_6_0",
                                      "kong": "supabase_kong_sb3_6_0"}
     assert s["connect"]["keys"] == rec["keys"] and s["connect"]["pooler_tenant"] == "pooler-dev"
+
+
+def test_the_network_is_internal_as_a_platform_cells_is():
+    doc = compose.compose_document(services())
+    assert doc["networks"] == {"default": {"internal": True}}
+    assert sorted(doc["services"]) == sorted(services())

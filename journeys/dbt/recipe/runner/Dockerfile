@@ -48,6 +48,11 @@ COPY --from=supabase projects/ /apps/
 RUN for d in nextjs-quickstart prisma third-party-auth tools; do \
       (cd $d && npm ci --no-audit --no-fund --loglevel=error) || exit 1; \
     done
+# Prisma's CLI copies its query engine into node_modules/prisma on first use, from a cache in the
+# building user's home, or from the internet. A cell has neither, so generate once here, then remove
+# what it generated: every run generates its own client.
+RUN cd prisma && DATABASE_URL=postgres://build:build@localhost:5432/build CHECKPOINT_DISABLE=1 npx prisma generate >/dev/null \
+    && rm -rf generated && ls node_modules/prisma/libquery_engine-*.so.node
 
 # The runner: dbt-core 1.x + the postgres adapter + the journeys oracle, on one
 # image. The oracle runs here, inside the Compose network, so it reaches each

@@ -115,6 +115,12 @@ def subject_for(rec: dict) -> dict:
     }
 
 
+def compose_document(services: Dict[str, dict]) -> dict:
+    """compose.yml: the services, on an internal network with no route out, as a platform cell's is.
+    A local run that needed the internet would otherwise pass here and fail on the platform."""
+    return {"services": services, "networks": {"default": {"internal": True}}}
+
+
 def main() -> int:
     with open(TEST_JWKS) as fh:
         jwks = json.load(fh)
@@ -135,7 +141,7 @@ def main() -> int:
               "# The keys here are the Supabase CLI's published local defaults, and our test key's public half.\n")
     with open(os.path.join(ROOT, "compose.yml"), "w") as fh:
         fh.write(header)
-        yaml.safe_dump({"services": services}, fh, sort_keys=False, width=120)
+        yaml.safe_dump(compose_document(services), fh, sort_keys=False, width=120)
     return 0
 
 
