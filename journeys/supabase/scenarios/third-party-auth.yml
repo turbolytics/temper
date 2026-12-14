@@ -1,0 +1,73 @@
+id: third-party-auth
+name: Third-party auth
+why: >
+  Tokens shaped like Clerk's, Firebase Auth's and Amazon Cognito's, signed offline with our test key, reach
+  Supabase's API and its row-level security policies. Each part follows that provider's Supabase guide: its
+  policies, its role claim, and the client's accessToken setting. No provider's service is involved.
+source: https://supabase.com/docs/guides/auth/third-party/overview
+commit: 95cf9a78a7052d84ba09e6a2fe53a37b6fdbd3b8
+project: third-party-auth
+answer_key: expected
+steps:
+  - phase: setup
+    part: setup
+    cmd: [node, /projects/supabase/tools/sql.mjs, supabase/setup.sql]
+    quote: "create policy \"Users can read their own rows\" ... create policy \"Only organization admins can insert in table\" ..."
+    source: https://supabase.com/docs/guides/auth/third-party/clerk#using-rls-policies
+    read: '2026-12-14'
+  - phase: clerk
+    part: clerk-select-own-organization
+    needs: setup
+    cmd: [node, checks/part.mjs, clerk-select-own-organization]
+    quote: "create policy \"Users can select from their own organization\" ... using (organization_id = (select coalesce(auth.jwt()->>'org_id', auth.jwt()->'o'->>'id')))"
+    source: https://supabase.com/docs/guides/auth/third-party/clerk#example-check-user-organization-role
+    read: '2026-12-14'
+  - phase: clerk
+    part: clerk-admin-insert
+    needs: setup
+    cmd: [node, checks/part.mjs, clerk-admin-insert]
+    quote: "create policy \"Only organization admins can insert in table\" ... with check ((... (select auth.jwt()->'o'->>'rol') = 'admin') and (organization_id = ...))"
+    source: https://supabase.com/docs/guides/auth/third-party/clerk#example-check-user-organization-role
+    read: '2026-12-14'
+  - phase: clerk
+    part: clerk-member-insert-refused
+    needs: setup
+    cmd: [node, checks/part.mjs, clerk-member-insert-refused]
+    quote: "This way only organization admins can add rows to the table, for organizations they're a member of."
+    source: https://supabase.com/docs/guides/auth/third-party/clerk#example-check-user-organization-role
+    read: '2026-12-14'
+  - phase: clerk
+    part: clerk-no-second-factor-sees-nothing
+    needs: setup
+    cmd: [node, checks/part.mjs, clerk-no-second-factor-sees-nothing]
+    quote: "This example uses a restrictive RLS policy checks that the second factor verification age element in the fva claim is not '-1'"
+    source: https://supabase.com/docs/guides/auth/third-party/clerk#example-check-user-has-passed-second-factor-verification
+    read: '2026-12-14'
+  - phase: firebase
+    part: firebase-own-rows
+    needs: setup
+    cmd: [node, checks/part.mjs, firebase-own-rows]
+    quote: "To limit rows to the signed-in user, compare a column with auth.jwt()->>'sub' in your RLS policies"
+    source: https://supabase.com/docs/guides/auth/third-party/firebase-auth#write-rls-policies-for-firebase-users
+    read: '2026-12-14'
+  - phase: firebase
+    part: firebase-other-users-rows-hidden
+    needs: setup
+    cmd: [node, checks/part.mjs, firebase-other-users-rows-hidden]
+    quote: "create policy \"Users can read their own rows\" on table_name for select to authenticated using (user_id = (select auth.jwt()->>'sub'));"
+    source: https://supabase.com/docs/guides/auth/third-party/firebase-auth#write-rls-policies-for-firebase-users
+    read: '2026-12-14'
+  - phase: cognito
+    part: cognito-role-claim-is-authenticated
+    needs: setup
+    cmd: [node, checks/part.mjs, cognito-role-claim-is-authenticated]
+    quote: "Your Supabase project inspects the role claim present in all JWTs sent to it, to assign the correct Postgres role"
+    source: https://supabase.com/docs/guides/auth/third-party/aws-cognito#use-a-pre-token-generation-trigger-to-assign-the-authenticated-role
+    read: '2026-12-14'
+  - phase: cognito
+    part: cognito-no-role-claim-is-anon
+    needs: setup
+    cmd: [node, checks/part.mjs, cognito-no-role-claim-is-anon]
+    quote: "If you were to send such a JWT to your Supabase project, the anon role would be assigned"
+    source: https://supabase.com/docs/guides/auth/third-party/aws-cognito#use-a-pre-token-generation-trigger-to-assign-the-authenticated-role
+    read: '2026-12-14'
