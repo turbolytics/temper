@@ -33,6 +33,10 @@ WORKDIR /out
 COPY recipe/clients/nodejs/package.json recipe/clients/nodejs/package-lock.json recipe/clients/nodejs/client.js ./
 RUN npm ci --omit=dev --no-audit --no-fund --loglevel=error
 
+# The stand-ins Supabase's own wrapper CI runs (supabase/wrappers wrappers/.ci/docker-compose-native.yaml),
+# for the Supabase matrix's wrappers row: stripe-mock, pinned by digest.
+FROM stripe/stripe-mock:v0.188.0@sha256:53d0f3a486c949e48d9df08903cb0d6b9a9348e6438d24e4dd8d429ca2a31775 AS stripe-mock
+
 # The Supabase partner projects (runner.app), from journeys/supabase/projects, which the build reaches
 # as its second context, "supabase". The Next.js quickstart is Vercel's with-supabase example at a
 # pinned vercel/next.js commit, as `npx create-next-app -e with-supabase` copies it, with our lock
@@ -45,7 +49,7 @@ RUN git init -q /tmp/next && cd /tmp/next && git remote add origin https://githu
     && git fetch -q --depth 1 --filter=blob:none origin 182cefc601a78d812dc4f3dcaf43f1883c7fbdf4 \
     && git checkout -q FETCH_HEAD && mv examples/with-supabase /apps/nextjs-quickstart && rm -rf /tmp/next
 COPY --from=supabase projects/ /apps/
-RUN for d in nextjs-quickstart prisma third-party-auth tools drizzle; do \
+RUN for d in nextjs-quickstart prisma third-party-auth tools drizzle wrappers; do \
       (cd $d && npm ci --no-audit --no-fund --loglevel=error) || exit 1; \
     done
 # Prisma's CLI copies its query engine into node_modules/prisma on first use, from a cache in the
@@ -53,6 +57,10 @@ RUN for d in nextjs-quickstart prisma third-party-auth tools drizzle; do \
 # what it generated: every run generates its own client.
 RUN cd prisma && DATABASE_URL=postgres://build:build@localhost:5432/build CHECKPOINT_DISABLE=1 npx prisma generate >/dev/null \
     && rm -rf generated && ls node_modules/prisma/libquery_engine-*.so.node
+# firebase-tools downloads its Firestore emulator into $HOME/.cache on first use; download it here, into the
+# home stand-ins/serve.mjs gives it.
+RUN cd wrappers && HOME=/apps/wrappers/.firebase-home npx firebase setup:emulators:firestore >/dev/null \
+    && ls .firebase-home/.cache/firebase/emulators/ | grep -q firestore
 
 # The runner: dbt-core 1.x + the postgres adapter + the journeys oracle, on one
 # image. The oracle runs here, inside the Compose network, so it reaches each
@@ -210,6 +218,7 @@ COPY --from=client-jdbc /out /clients/jdbc
 COPY --from=client-dotnet /out /clients/dotnet
 COPY --from=client-nodejs /out /clients/nodejs
 COPY --from=supabase-apps /apps /projects/supabase
+COPY --from=stripe-mock /bin/stripe-mock /opt/stand-ins/stripe-mock
 # One wrapper per column. JDBC runs with the flag Snowflake's docs give for Java 16 and later.
 RUN mkdir -p /clients/bin \
     && for d in connector adbc odbc; do n=$d; [ $d = connector ] && n=python-connector; \
