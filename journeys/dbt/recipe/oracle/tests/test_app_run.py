@@ -162,3 +162,14 @@ def test_a_ledger_row_reads_back_with_its_parts(tmp_path):
                       projects_root=project(tmp_path, {"a": {"n": 1}}), servers=fake)
     cell = read_ledger(str(out / "ledger.jsonl"))
     assert cell.runs[0].outputs["part:a"]["equal"] is True and cell.subject == "supabase-3.6.0"
+
+
+def test_a_failed_part_names_the_steps_error_line(tmp_path):
+    out = "node:internal/modules/package_json_reader:314\n  throw new ERR_MODULE_NOT_FOUND(...)\n  ^\n" \
+          "Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'dotenv' imported from /projects/x/db.ts\n" \
+          "    at Object.getPackageJSONURL (node:internal/modules/package_json_reader:314:9)\n" \
+          "Node.js v22.24.0\n"
+    cell, _ = run(tmp_path, [step(["node", "db.ts"], part="db-ts")], {"node db.ts": (1, out, {})}, {})
+    assert cell.runs[0].outputs["part:db-ts"]["difference"] == (
+        "expected the command to succeed, and it failed: Error [ERR_MODULE_NOT_FOUND]: Cannot find package "
+        "'dotenv' imported from /projects/x/db.ts")

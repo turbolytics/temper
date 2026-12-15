@@ -13,6 +13,7 @@ server runs until the run ends. The release's keys are redacted from the ledger.
 """
 import json
 import os
+import re
 import shutil
 import signal
 import string
@@ -87,6 +88,15 @@ def _step_env(base: Dict[str, str], extra: Optional[dict]) -> Dict[str, str]:
     return env
 
 
+def error_line(text: str):
+    """The line a failed step's output names its error on: the last line that says Error or error (a stack
+    trace's frames and the runtime's version come after it), or else the last line. None for no output."""
+    lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
+    named = [ln for ln in lines if re.search(r"\b\w*(Error|error|ERROR)\b", ln) and not ln.startswith("at ")]
+    pick = (named or lines or [None])[-1]
+    return pick[:300] if pick else None
+
+
 def _expected(project_dir: str, part: str):
     path = os.path.join(project_dir, "expected", f"{part}.json")
     if not os.path.exists(path):
@@ -146,8 +156,8 @@ def app_cell(spec: dict, out: str, exec_step: Callable = None, projects_root: st
             if code != 0:
                 evidence[idx] = {"exit_code": code, "tail": output_tail(text)}
             if part:
-                result = _part_result(code, st.get("expect", "succeeds"), None, st.get("expect_error"),
-                                      output_tail(text))
+                result = _part_result(code, st.get("expect", "succeeds"), error_line(text) if code else None,
+                                      st.get("expect_error"), output_tail(text))
                 want, has_expected = _expected(project_dir, part)
                 if result["equal"] and has_expected and code == 0:
                     result = compare_observed(_observed(observed_dir, part), want)
