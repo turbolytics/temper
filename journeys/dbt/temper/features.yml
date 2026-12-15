@@ -119,6 +119,9 @@ features:
   - id: supabase.wrappers
     description: "The Supabase matrix's wrappers row creates Supabase's Stripe and Firebase foreign data wrappers as Supabase's wrapper docs show, against the stand-ins Supabase's wrapper CI runs (stripe-mock 0.188.0 and the Firebase emulator from firebase-tools 11.24.1), started in the runner. Each foreign table's rows are compared with what the stand-in returns directly."
     requires: [runner.app]
+  - id: supabase.pgvector
+    description: "The Supabase matrix's pgvector row follows Supabase's vector columns guide: pgvector, the documents table and match_documents as written, embeddings from Transformers.js with Supabase/gte-small (baked into the runner image), storage with supabase-js, and search over rpc() with the guide's threshold and count, compared with the same embeddings ranked in JavaScript."
+    requires: [runner.app]
   - id: client.snowflake_drivers
     description: "The runner image holds clients for snowflake-connector-python 5.4.0, snowflake-jdbc 4.4.2 and 5.0.0 (the Universal Core), gosnowflake 2.4.1, snowflake-sdk 3.5.0, Snowflake.Data 6.6.0, the Snowflake ODBC driver 3.22.0 and 4.5.0 (the Universal Core) side by side through pyodbc, and adbc-driver-snowflake 1.11.0; the driver component's bin maps each version to its client. Credentials reach a client by environment variable only."
     requires: []

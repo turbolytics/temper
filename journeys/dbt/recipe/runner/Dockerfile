@@ -49,7 +49,7 @@ RUN git init -q /tmp/next && cd /tmp/next && git remote add origin https://githu
     && git fetch -q --depth 1 --filter=blob:none origin 182cefc601a78d812dc4f3dcaf43f1883c7fbdf4 \
     && git checkout -q FETCH_HEAD && mv examples/with-supabase /apps/nextjs-quickstart && rm -rf /tmp/next
 COPY --from=supabase projects/ /apps/
-RUN for d in nextjs-quickstart prisma third-party-auth tools drizzle wrappers; do \
+RUN for d in nextjs-quickstart prisma third-party-auth tools drizzle wrappers pgvector; do \
       (cd $d && npm ci --no-audit --no-fund --loglevel=error) || exit 1; \
     done
 # Prisma's CLI copies its query engine into node_modules/prisma on first use, from a cache in the
@@ -57,6 +57,10 @@ RUN for d in nextjs-quickstart prisma third-party-auth tools drizzle wrappers; d
 # what it generated: every run generates its own client.
 RUN cd prisma && DATABASE_URL=postgres://build:build@localhost:5432/build CHECKPOINT_DISABLE=1 npx prisma generate >/dev/null \
     && rm -rf generated && ls node_modules/prisma/libquery_engine-*.so.node
+# Transformers.js downloads a model on first use, into its cache under node_modules: download Supabase/gte-small
+# here, the model Supabase's vector columns guide uses.
+RUN cd pgvector && node -e "import('@huggingface/transformers').then(m => m.pipeline('feature-extraction', 'Supabase/gte-small'))" \
+    && find node_modules/@huggingface/transformers/.cache -name '*.onnx' | grep -q .
 # firebase-tools downloads its Firestore emulator into $HOME/.cache on first use; download it here, into the
 # home stand-ins/serve.mjs gives it.
 RUN cd wrappers && HOME=/apps/wrappers/.firebase-home npx firebase setup:emulators:firestore >/dev/null \
