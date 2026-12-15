@@ -122,6 +122,9 @@ features:
   - id: supabase.pgvector
     description: "The Supabase matrix's pgvector row follows Supabase's vector columns guide: pgvector, the documents table and match_documents as written, embeddings from Transformers.js with Supabase/gte-small (baked into the runner image), storage with supabase-js, and search over rpc() with the guide's threshold and count, compared with the same embeddings ranked in JavaScript."
     requires: [runner.app]
+  - id: supabase.django_sqlalchemy
+    description: "The Supabase matrix's Django and SQLAlchemy row runs Django 6.1 and SQLAlchemy 2.1 on Psycopg 3 from a Python environment in the runner image: migrations over the direct connection as Supabase's connection docs say, then create, read, update and delete, a repeated query and (Django) a server-side cursor over the direct connection, the session pooler, and the transaction pooler with and without the documented settings. Expected results come from the same steps on plain PostgreSQL 17.12."
+    requires: [runner.app]
   - id: client.snowflake_drivers
     description: "The runner image holds clients for snowflake-connector-python 5.4.0, snowflake-jdbc 4.4.2 and 5.0.0 (the Universal Core), gosnowflake 2.4.1, snowflake-sdk 3.5.0, Snowflake.Data 6.6.0, the Snowflake ODBC driver 3.22.0 and 4.5.0 (the Universal Core) side by side through pyodbc, and adbc-driver-snowflake 1.11.0; the driver component's bin maps each version to its client. Credentials reach a client by environment variable only."
     requires: []

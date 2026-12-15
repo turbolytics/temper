@@ -1,0 +1,90 @@
+id: django-sqlalchemy
+name: Django and SQLAlchemy
+why: >
+  Django 6.1 and SQLAlchemy 2.1 on Psycopg 3, through each connection path: the direct connection, the session
+  pooler, and the transaction pooler with and without the settings the docs give for it (Psycopg's
+  prepare_threshold None from Supabase's docs, and Django's DISABLE_SERVER_SIDE_CURSORS). Supabase has no guide
+  for either, so each follows its own documentation and Supabase's connection docs.
+source: https://supabase.com/docs/guides/database/connecting-to-postgres#choose-a-connection-method
+commit: f807985
+project: django-sqlalchemy
+answer_key: expected
+steps:
+  - phase: django
+    part: django-migrate
+    cmd: [python, manage.py, migrate, --noinput]
+    env: {PATH: "/projects/supabase/django-sqlalchemy/.venv/bin:${PATH}", DATABASE_URL: "${DATABASE_URL_DIRECT}"}
+    quote: "Migrations, pg_dump, backup and restore, or replication | Direct connection | These are single sessions and Postgres native commands."
+    source: https://supabase.com/docs/guides/database/connecting-to-postgres#choose-a-connection-method
+    read: '2026-12-14'
+  - phase: django
+    part: django-crud-direct
+    needs: django-migrate
+    cmd: [python, checks/django_crud.py, direct]
+    env: {PATH: "/projects/supabase/django-sqlalchemy/.venv/bin:${PATH}", DATABASE_URL: "${DATABASE_URL_DIRECT}", POOLER_SETTINGS: "on"}
+    quote: "Direct connections and the shared pooler (Supavisor) in session mode support prepared statements."
+    source: https://supabase.com/docs/guides/database/connecting-to-postgres#choose-a-connection-method
+    read: '2026-12-14'
+  - phase: django
+    part: django-crud-session
+    needs: django-migrate
+    cmd: [python, checks/django_crud.py, session]
+    env: {PATH: "/projects/supabase/django-sqlalchemy/.venv/bin:${PATH}", DATABASE_URL: "${DATABASE_URL_SESSION}", POOLER_SETTINGS: "on"}
+    quote: "Direct connections and the shared pooler (Supavisor) in session mode support prepared statements."
+    source: https://supabase.com/docs/guides/database/connecting-to-postgres#choose-a-connection-method
+    read: '2026-12-14'
+  - phase: django
+    part: django-crud-transaction
+    needs: django-migrate
+    cmd: [python, checks/django_crud.py, transaction]
+    env: {PATH: "/projects/supabase/django-sqlalchemy/.venv/bin:${PATH}", DATABASE_URL: "${DATABASE_URL_TRANSACTION}", POOLER_SETTINGS: "on"}
+    quote: "set the prepare_threshold to None. (and Django's DISABLE_SERVER_SIDE_CURSORS)"
+    source: https://supabase.com/docs/guides/troubleshooting/disabling-prepared-statements-qL8lEL
+    read: '2026-12-14'
+  - phase: django
+    part: django-crud-transaction-defaults
+    needs: django-migrate
+    cmd: [python, checks/django_crud.py, transaction-defaults]
+    env: {PATH: "/projects/supabase/django-sqlalchemy/.venv/bin:${PATH}", DATABASE_URL: "${DATABASE_URL_TRANSACTION}"}
+    quote: "Transaction pooling and server-side cursors ... DISABLE_SERVER_SIDE_CURSORS (left at its default here)"
+    source: https://docs.djangoproject.com/en/6.1/ref/databases/#transaction-pooling-server-side-cursors
+    read: '2026-12-14'
+  - phase: sqlalchemy
+    part: sqlalchemy-create
+    cmd: [python, checks/sqlalchemy_crud.py, create, direct]
+    env: {PATH: "/projects/supabase/django-sqlalchemy/.venv/bin:${PATH}", DATABASE_URL: "${DATABASE_URL_DIRECT}"}
+    quote: "Migrations, pg_dump, backup and restore, or replication | Direct connection | These are single sessions and Postgres native commands."
+    source: https://supabase.com/docs/guides/database/connecting-to-postgres#choose-a-connection-method
+    read: '2026-12-14'
+  - phase: sqlalchemy
+    part: sqlalchemy-crud-direct
+    needs: sqlalchemy-create
+    cmd: [python, checks/sqlalchemy_crud.py, crud, direct]
+    env: {PATH: "/projects/supabase/django-sqlalchemy/.venv/bin:${PATH}", DATABASE_URL: "${DATABASE_URL_DIRECT}", POOLER_SETTINGS: "on"}
+    quote: "Direct connections and the shared pooler (Supavisor) in session mode support prepared statements."
+    source: https://supabase.com/docs/guides/database/connecting-to-postgres#choose-a-connection-method
+    read: '2026-12-14'
+  - phase: sqlalchemy
+    part: sqlalchemy-crud-session
+    needs: sqlalchemy-create
+    cmd: [python, checks/sqlalchemy_crud.py, crud, session]
+    env: {PATH: "/projects/supabase/django-sqlalchemy/.venv/bin:${PATH}", DATABASE_URL: "${DATABASE_URL_SESSION}", POOLER_SETTINGS: "on"}
+    quote: "Direct connections and the shared pooler (Supavisor) in session mode support prepared statements."
+    source: https://supabase.com/docs/guides/database/connecting-to-postgres#choose-a-connection-method
+    read: '2026-12-14'
+  - phase: sqlalchemy
+    part: sqlalchemy-crud-transaction
+    needs: sqlalchemy-create
+    cmd: [python, checks/sqlalchemy_crud.py, crud, transaction]
+    env: {PATH: "/projects/supabase/django-sqlalchemy/.venv/bin:${PATH}", DATABASE_URL: "${DATABASE_URL_TRANSACTION}", POOLER_SETTINGS: "on"}
+    quote: "set the prepare_threshold to None."
+    source: https://supabase.com/docs/guides/troubleshooting/disabling-prepared-statements-qL8lEL
+    read: '2026-12-14'
+  - phase: sqlalchemy
+    part: sqlalchemy-crud-transaction-defaults
+    needs: sqlalchemy-create
+    cmd: [python, checks/sqlalchemy_crud.py, crud, transaction-defaults]
+    env: {PATH: "/projects/supabase/django-sqlalchemy/.venv/bin:${PATH}", DATABASE_URL: "${DATABASE_URL_TRANSACTION}"}
+    quote: "The shared pooler in transaction mode doesn't support them. (prepare_threshold left at its default here)"
+    source: https://supabase.com/docs/guides/troubleshooting/disabling-prepared-statements-qL8lEL
+    read: '2026-12-14'

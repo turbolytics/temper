@@ -222,6 +222,11 @@ COPY --from=client-jdbc /out /clients/jdbc
 COPY --from=client-dotnet /out /clients/dotnet
 COPY --from=client-nodejs /out /clients/nodejs
 COPY --from=supabase-apps /apps /projects/supabase
+# The Django and SQLAlchemy project's own environment, beside it, as node_modules is beside each Node project.
+COPY --from=supabase projects/django-sqlalchemy /projects/supabase/django-sqlalchemy
+RUN python -m venv /projects/supabase/django-sqlalchemy/.venv \
+    && /projects/supabase/django-sqlalchemy/.venv/bin/pip install --no-cache-dir -q -r /projects/supabase/django-sqlalchemy/requirements.txt \
+    && /projects/supabase/django-sqlalchemy/.venv/bin/python -c "import django, sqlalchemy, psycopg; print(django.__version__, sqlalchemy.__version__, psycopg.__version__)"
 COPY --from=stripe-mock /bin/stripe-mock /opt/stand-ins/stripe-mock
 # One wrapper per column. JDBC runs with the flag Snowflake's docs give for Java 16 and later.
 RUN mkdir -p /clients/bin \

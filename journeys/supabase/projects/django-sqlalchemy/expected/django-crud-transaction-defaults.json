@@ -1,0 +1,27 @@
+{
+ "create": {
+  "title": "Ada transaction-defaults",
+  "body": "first"
+ },
+ "read": {
+  "title": "Ada transaction-defaults",
+  "body": "first"
+ },
+ "update": {
+  "body": "second"
+ },
+ "repeated": [
+  1,
+  1,
+  1,
+  1,
+  1,
+  1,
+  1,
+  1
+ ],
+ "iterator": [
+  "Ada transaction-defaults"
+ ],
+ "after_delete": 0
+}
