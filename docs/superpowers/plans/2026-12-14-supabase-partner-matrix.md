@@ -328,3 +328,48 @@ def test_running_the_import_twice_changes_nothing(tmp_path): ...
 - [ ] **Step 4:** Write `words.json`: the lead says what ran (three Supabase releases, three rows, nine cells, each run twice), counts that match and differ, and that the auth row uses tokens shaped like each provider's signed with our key. No causes.
 - [ ] **Step 5:** Build the site locally and review it at `http://127.0.0.1:8485/matrices/supabase-partners/`. Expected: the grid, expandable differences, no hosted service named as tested.
 - [ ] **Step 6:** Commit, push, open the platform PR, and give the user the local link.
+
+---
+
+# Part 2: the other five rows
+
+**Spec:** `docs/superpowers/specs/2026-12-14-supabase-partner-matrix-rows-4-8-design.md`. Global Constraints above still hold.
+
+### Task 10: Recorded network aliases reach every service
+
+- temper: `compose.py` writes each service's recorded aliases under `networks.default.aliases`; test `test_each_service_keeps_its_recorded_aliases`.
+- temper-platform (#73's branch): `compose_services.service_definition` carries `aliases`; the executor adds one `--network-alias` per alias after the service's own name. Tests: `test_a_service_gets_every_recorded_alias` (unit), the import test asserts `db` is among the database's aliases.
+- Check: `dev.sh check` still answers; a container on the network resolves `db`.
+
+### Task 11: Drizzle row
+
+- `projects/drizzle`: the guide's `schema.ts` and `db.ts` verbatim, `drizzle.config.ts` from drizzle-kit's docs, lock from the guide's install commands, `checks/crud.ts <path>`.
+- Parts: `drizzle-kit-push` (transaction pooler, the guide's DATABASE_URL), `crud-transaction` (`prepare: false`, the guide's db.ts), `crud-transaction-prepared` (`prepare: true`), `crud-session`, `crud-direct`.
+- `record/expected_from_postgres.sh drizzle` writes expected results from plain Postgres 17.12 (generalize the script to take a project).
+- Feature `supabase.drizzle`. Three local offline runs on one release, stable.
+
+### Task 12: Wrappers row
+
+- Runner image: stripe-mock 0.188.0 binary, the BigQuery emulator binary Supabase's wrapper CI builds, firebase-tools and its emulators (Java is already in the image), each pinned.
+- `projects/wrappers`: a serve step per stand-in (`node stand-ins/<name>.mjs`), seed data through each stand-in's own API, SQL from Supabase's wrapper docs with the CI's emulator options, checks comparing each foreign table's rows with the stand-in's own answer.
+- Parts per wrapper: `<name>-server` (extension, wrapper, server, foreign table) and `<name>-read`. Stripe: customers and products. Firebase: auth users and a Firestore collection. BigQuery: one table.
+- Feature `supabase.wrappers`.
+
+### Task 13: pgvector row
+
+- `projects/pgvector`: Supabase's embeddings guide with the model baked into the image; parts `extension`, `table`, `store-embeddings`, `similarity-order`; expected order committed.
+- Feature `supabase.pgvector`.
+
+### Task 14: Django and SQLAlchemy row
+
+- Runner image: a Python environment with Django, SQLAlchemy and psycopg, pinned. Platform and oracle: `python` joins the app runner's programs (test first).
+- `projects/django-sqlalchemy`: a Django project (migrate, ORM CRUD) and a SQLAlchemy script; parts per connection path, with and without each project's documented pooler settings. Expected from plain Postgres 17.12.
+- Feature `supabase.django_sqlalchemy`.
+
+### Task 15: Windmill row
+
+- Try self-hosted Windmill offline: server, worker, its own database, a PostgreSQL or Bun job writing to Supabase. If any part needs the internet, leave the row out and ledger why.
+
+### Task 16: Run and publish
+
+- Re-import, add the scenarios to the matrix, run k = 2, check every differing part by hand, update words.json and the page PR (#74), and the PRs' descriptions.
