@@ -63,6 +63,8 @@ def compose_services(rec: dict, third_party: Optional[dict], jwks: dict) -> Dict
             svc_def["user"] = s["user"]
         if s["working_dir"]:
             svc_def["working_dir"] = s["working_dir"]
+        if s.get("aliases"):  # the CLI's network gives each service short names too (db, kong, ...)
+            svc_def["networks"] = {"default": {"aliases": list(s["aliases"])}}
         hc = _health(s["healthcheck"])
         if hc:
             svc_def["healthcheck"] = hc

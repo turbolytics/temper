@@ -89,3 +89,9 @@ def test_the_network_is_internal_as_a_platform_cells_is():
     doc = compose.compose_document(services())
     assert doc["networks"] == {"default": {"internal": True}}
     assert sorted(doc["services"]) == sorted(services())
+
+
+def test_each_service_keeps_its_recorded_aliases():
+    svcs = services()
+    assert svcs["supabase_db_sb3_6_0"]["networks"] == {"default": {"aliases": ["db", "db-sb3-6-0", "db.supabase.internal"]}}
+    assert svcs["supabase_kong_sb3_6_0"]["networks"]["default"]["aliases"] == ["api.supabase.internal", "kong"]

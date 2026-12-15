@@ -107,6 +107,11 @@ services:
       ALTER SCHEMA _analytics OWNER TO postgres;\n\nCREATE SCHEMA IF NOT EXISTS _supavisor;\nALTER SCHEMA _supavisor OWNER\
       \ TO postgres;\n\\c postgres\n\nEOF\n\n# supabase [db.settings] configuration\n\nEOF"
     working_dir: /
+    networks:
+      default:
+        aliases:
+        - db
+        - db.supabase.internal
     healthcheck:
       test:
       - CMD-SHELL
@@ -122,6 +127,10 @@ services:
     entrypoint:
     - /mailpit
     working_dir: /
+    networks:
+      default:
+        aliases:
+        - inbucket
     healthcheck:
       test:
       - CMD-SHELL
@@ -212,6 +221,10 @@ services:
     - auth
     user: supabase
     working_dir: /
+    networks:
+      default:
+        aliases:
+        - auth
     healthcheck:
       test:
       - CMD-SHELL
@@ -232,6 +245,10 @@ services:
     command:
     - /bin/postgrest
     user: '1000'
+    networks:
+      default:
+        aliases:
+        - rest
   supabase_pooler_sb3_4_0:
     image: localhost:5000/temper-supabase-pooler@sha256:bbd6a848c9cbab50b0bfb07957f62679cbad9d7b80b6887a8e63334e6d30740d
     environment:
@@ -266,6 +283,10 @@ services:
     - -c
     - /app/bin/migrate && /app/bin/supavisor eval "$$(cat /app/pooler_tenant.exs)" && /app/bin/server
     working_dir: /app
+    networks:
+      default:
+        aliases:
+        - pooler
     healthcheck:
       test:
       - CMD-SHELL
@@ -308,6 +329,11 @@ services:
       \ /email {\n            autoindex on;\n            root /home/kong/templates;\n        }\n    }\n\n    # include default\
       \ Kong Nginx config\n    include 'nginx-kong.conf';\n}\n\nEOF\n"
     user: kong
+    networks:
+      default:
+        aliases:
+        - api.supabase.internal
+        - kong
     healthcheck:
       test:
       - CMD-SHELL
@@ -427,6 +453,11 @@ services:
       ALTER SCHEMA _analytics OWNER TO postgres;\n\nCREATE SCHEMA IF NOT EXISTS _supavisor;\nALTER SCHEMA _supavisor OWNER\
       \ TO postgres;\n\\c postgres\n\nEOF\n\n# supabase [db.settings] configuration\n\nEOF"
     working_dir: /
+    networks:
+      default:
+        aliases:
+        - db
+        - db.supabase.internal
     healthcheck:
       test:
       - CMD-SHELL
@@ -442,6 +473,10 @@ services:
     entrypoint:
     - /mailpit
     working_dir: /
+    networks:
+      default:
+        aliases:
+        - inbucket
     healthcheck:
       test:
       - CMD-SHELL
@@ -532,6 +567,10 @@ services:
     - auth
     user: supabase
     working_dir: /
+    networks:
+      default:
+        aliases:
+        - auth
     healthcheck:
       test:
       - CMD-SHELL
@@ -552,6 +591,10 @@ services:
     command:
     - /bin/postgrest
     user: '1000'
+    networks:
+      default:
+        aliases:
+        - rest
   supabase_pooler_sb3_5_0:
     image: localhost:5000/temper-supabase-pooler@sha256:5a841998c84cb3dbe39100d4accad2164c8a6944303cca4441fbf651d99530a2
     environment:
@@ -586,6 +629,10 @@ services:
     - -c
     - /app/bin/migrate && /app/bin/supavisor eval "$$(cat /app/pooler_tenant.exs)" && /app/bin/server
     working_dir: /app
+    networks:
+      default:
+        aliases:
+        - pooler
     healthcheck:
       test:
       - CMD-SHELL
@@ -628,6 +675,11 @@ services:
       \ /email {\n            autoindex on;\n            root /home/kong/templates;\n        }\n    }\n\n    # include default\
       \ Kong Nginx config\n    include 'nginx-kong.conf';\n}\n\nEOF\n"
     user: kong
+    networks:
+      default:
+        aliases:
+        - api.supabase.internal
+        - kong
     healthcheck:
       test:
       - CMD-SHELL
@@ -747,6 +799,12 @@ services:
       ALTER SCHEMA _analytics OWNER TO postgres;\n\nCREATE SCHEMA IF NOT EXISTS _supavisor;\nALTER SCHEMA _supavisor OWNER\
       \ TO postgres;\n\\c postgres\n\nEOF\n\n# supabase [db.settings] configuration\n\nEOF"
     working_dir: /
+    networks:
+      default:
+        aliases:
+        - db
+        - db-sb3-6-0
+        - db.supabase.internal
     healthcheck:
       test:
       - CMD-SHELL
@@ -762,6 +820,10 @@ services:
     entrypoint:
     - /mailpit
     working_dir: /
+    networks:
+      default:
+        aliases:
+        - inbucket
     healthcheck:
       test:
       - CMD-SHELL
@@ -852,6 +914,10 @@ services:
     - auth
     user: supabase
     working_dir: /
+    networks:
+      default:
+        aliases:
+        - auth
     healthcheck:
       test:
       - CMD-SHELL
@@ -872,6 +938,10 @@ services:
     command:
     - /bin/postgrest
     user: '1000'
+    networks:
+      default:
+        aliases:
+        - rest
   supabase_pooler_sb3_6_0:
     image: localhost:5000/temper-supabase-pooler@sha256:a409314ea0cda60cf2660f4b351a828dfaa0ea6ec5705651cf84bff026cf6e16
     environment:
@@ -906,6 +976,10 @@ services:
     - -c
     - /app/bin/migrate && /app/bin/supavisor eval "$$(cat /app/pooler_tenant.exs)" && /app/bin/server
     working_dir: /app
+    networks:
+      default:
+        aliases:
+        - pooler
     healthcheck:
       test:
       - CMD-SHELL
@@ -948,6 +1022,11 @@ services:
       \ /email {\n            autoindex on;\n            root /home/kong/templates;\n        }\n    }\n\n    # include default\
       \ Kong Nginx config\n    include 'nginx-kong.conf';\n}\n\nEOF\n"
     user: kong
+    networks:
+      default:
+        aliases:
+        - api.supabase.internal
+        - kong
     healthcheck:
       test:
       - CMD-SHELL
