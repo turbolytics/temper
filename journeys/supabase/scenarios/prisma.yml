@@ -1,0 +1,73 @@
+id: prisma
+name: Prisma
+why: >
+  Supabase's Prisma guide, step by step, with the packages its install commands resolve: a prisma user,
+  migrate dev through the session pooler, prisma generate, the guide's test script, then create, read, update
+  and delete through the client over each connection path the guide names: the session pooler, the direct
+  connection, and the transaction pooler with and without the pgbouncer=true setting it says to add.
+source: https://supabase.com/docs/guides/database/prisma
+commit: 3abaa60e726923d2db9cb21ed668478c34c59e2c
+project: prisma
+answer_key: expected
+steps:
+  - phase: setup
+    part: prisma-user
+    cmd: [node, /projects/supabase/tools/sql.mjs, supabase/prisma-user.sql]
+    quote: "create user \"prisma\" with password 'custom_password' bypassrls createdb; grant \"prisma\" to \"postgres\"; ..."
+    source: https://supabase.com/docs/guides/database/prisma#create-a-custom-user-for-prisma
+    read: '2026-12-14'
+  - phase: migrate
+    part: migrate
+    needs: prisma-user
+    cmd: [npx, prisma, migrate, dev, --name, first_prisma_migration]
+    env: {DATABASE_URL: "postgres://prisma.${SUPABASE_POOLER_TENANT}:custom_password@${SUPABASE_POOLER_HOST}:5432/postgres", CHECKPOINT_DISABLE: "1"}
+    quote: "Find your Session pooler string. It should end with 5432. ... npx prisma migrate dev --name first_prisma_migration"
+    source: https://supabase.com/docs/guides/database/prisma#migrate-and-generate-your-prisma-client
+    read: '2026-12-14'
+  - phase: migrate
+    part: generate
+    cmd: [npx, prisma, generate]
+    env: {DATABASE_URL: "postgres://prisma.${SUPABASE_POOLER_TENANT}:custom_password@${SUPABASE_POOLER_HOST}:5432/postgres", CHECKPOINT_DISABLE: "1"}
+    quote: "npx prisma generate"
+    source: https://supabase.com/docs/guides/database/prisma#migrate-and-generate-your-prisma-client
+    read: '2026-12-14'
+  - phase: query
+    part: test-api
+    needs: generate
+    cmd: [npx, tsx, index.ts]
+    env: {DATABASE_URL: "postgres://prisma.${SUPABASE_POOLER_TENANT}:custom_password@${SUPABASE_POOLER_HOST}:5432/postgres", CHECKPOINT_DISABLE: "1"}
+    quote: "Create a index.ts file and run it to test your connection"
+    source: https://supabase.com/docs/guides/database/prisma#test-your-api
+    read: '2026-12-14'
+  - phase: query
+    part: crud-session
+    needs: generate
+    cmd: [npx, tsx, checks/crud.ts, session]
+    env: {DATABASE_URL: "postgres://prisma.${SUPABASE_POOLER_TENANT}:custom_password@${SUPABASE_POOLER_HOST}:5432/postgres", CHECKPOINT_DISABLE: "1"}
+    quote: "DATABASE_URL=\"postgres://[DB-USER].[PROJECT-REF]:[PRISMA-PASSWORD]@[DB-REGION].pooler.supabase.com:5432/postgres\""
+    source: https://supabase.com/docs/guides/database/prisma#add-your-connection-information-to-your-env-file
+    read: '2026-12-14'
+  - phase: query
+    part: crud-direct
+    needs: generate
+    cmd: [npx, tsx, checks/crud.ts, direct]
+    env: {DATABASE_URL: "postgres://prisma:custom_password@${SUPABASE_DB_HOST}:5432/postgres", CHECKPOINT_DISABLE: "1"}
+    quote: "If you're in an IPv6 environment or have the IPv4 Add-On, you can use the direct connection string instead of the Session pooler."
+    source: https://supabase.com/docs/guides/database/prisma#add-your-connection-information-to-your-env-file
+    read: '2026-12-14'
+  - phase: query
+    part: crud-transaction
+    needs: generate
+    cmd: [npx, tsx, checks/crud.ts, transaction]
+    env: {DATABASE_URL: "postgres://prisma.${SUPABASE_POOLER_TENANT}:custom_password@${SUPABASE_POOLER_HOST}:6543/postgres?pgbouncer=true", CHECKPOINT_DISABLE: "1"}
+    quote: "Assign the Transaction pooler connection string (using port 6543) to the DATABASE_URL variable ... append \"pgbouncer=true\" to the end of the string, which turns off prepared statements."
+    source: https://supabase.com/docs/guides/database/prisma#add-your-connection-information-to-your-env-file
+    read: '2026-12-14'
+  - phase: query
+    part: crud-transaction-no-pgbouncer-flag
+    needs: generate
+    cmd: [npx, tsx, checks/crud.ts, transaction-no-pgbouncer-flag]
+    env: {DATABASE_URL: "postgres://prisma.${SUPABASE_POOLER_TENANT}:custom_password@${SUPABASE_POOLER_HOST}:6543/postgres", CHECKPOINT_DISABLE: "1"}
+    quote: "Make sure to append \"pgbouncer=true\" to the end of the string, which turns off prepared statements."
+    source: https://supabase.com/docs/guides/database/prisma#add-your-connection-information-to-your-env-file
+    read: '2026-12-14'

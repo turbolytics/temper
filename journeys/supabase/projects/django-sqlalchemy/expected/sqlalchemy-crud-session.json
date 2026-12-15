@@ -1,0 +1,24 @@
+{
+ "create": {
+  "title": "Ada session",
+  "body": "first"
+ },
+ "read": {
+  "title": "Ada session",
+  "body": "first"
+ },
+ "update": {
+  "body": "second"
+ },
+ "repeated": [
+  1,
+  1,
+  1,
+  1,
+  1,
+  1,
+  1,
+  1
+ ],
+ "after_delete": 0
+}

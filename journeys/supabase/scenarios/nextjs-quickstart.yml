@@ -1,0 +1,51 @@
+id: nextjs-quickstart
+name: Next.js quickstart
+why: >
+  Supabase's Next.js quickstart, step by step: create the instruments table, start Vercel's with-supabase
+  template with the quickstart's page, and read the rows back. Then sign up and sign in with the template's
+  auth calls, and check the quickstart's grants refuse an anonymous write.
+source: https://supabase.com/docs/guides/getting-started/quickstarts/nextjs
+commit: c5057afe5e62db6cc65caa40c11cd146be97950a
+project: nextjs-quickstart
+answer_key: expected
+steps:
+  - phase: setup
+    part: instruments-table
+    cmd: [node, /projects/supabase/tools/sql.mjs, supabase/quickstart.sql]
+    quote: "create table instruments (...); insert into instruments (name) values ('violin'), ('viola'), ('cello'); grant select on public.instruments to anon; ... create policy \"public can read instruments\""
+    source: https://supabase.com/docs/guides/getting-started/quickstarts/nextjs#set-up-your-database
+    read: '2026-12-14'
+  - phase: run
+    part: dev-server
+    cmd: [npm, run, dev]
+    serve: {url: "http://127.0.0.1:3000/", timeout_s: 180}
+    env: {NEXT_TELEMETRY_DISABLED: "1"}
+    quote: "Run the development server and go to http://localhost:3000/instruments in a browser. npm run dev"
+    source: https://supabase.com/docs/guides/getting-started/quickstarts/nextjs#start-the-app
+    read: '2026-12-14'
+  - phase: run
+    part: instruments-page
+    needs: dev-server
+    cmd: [node, checks/instruments-page.mjs]
+    quote: "The page lists the instruments."
+    source: https://supabase.com/docs/guides/getting-started/quickstarts/nextjs#start-the-app
+    read: '2026-12-14'
+  - phase: auth
+    part: sign-up
+    cmd: [node, checks/sign-up.mjs]
+    quote: "const { error } = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: ... } })"
+    source: https://github.com/vercel/next.js/blob/182cefc601a78d812dc4f3dcaf43f1883c7fbdf4/examples/with-supabase/components/sign-up-form.tsx#L43
+    read: '2026-12-14'
+  - phase: auth
+    part: sign-in
+    needs: sign-up
+    cmd: [node, checks/sign-in.mjs]
+    quote: "const { error } = await supabase.auth.signInWithPassword({ email, password })"
+    source: https://github.com/vercel/next.js/blob/182cefc601a78d812dc4f3dcaf43f1883c7fbdf4/examples/with-supabase/components/login-form.tsx#L36
+    read: '2026-12-14'
+  - phase: auth
+    part: anonymous-write-refused
+    cmd: [node, checks/anonymous-write.mjs]
+    quote: "-- Grant the privileges the role needs, which is read access. grant select on public.instruments to anon;"
+    source: https://supabase.com/docs/guides/getting-started/quickstarts/nextjs#set-up-your-database
+    read: '2026-12-14'

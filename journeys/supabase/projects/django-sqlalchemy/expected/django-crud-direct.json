@@ -1,0 +1,27 @@
+{
+ "create": {
+  "title": "Ada direct",
+  "body": "first"
+ },
+ "read": {
+  "title": "Ada direct",
+  "body": "first"
+ },
+ "update": {
+  "body": "second"
+ },
+ "repeated": [
+  1,
+  1,
+  1,
+  1,
+  1,
+  1,
+  1,
+  1
+ ],
+ "iterator": [
+  "Ada direct"
+ ],
+ "after_delete": 0
+}

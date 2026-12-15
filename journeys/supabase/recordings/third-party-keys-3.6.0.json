@@ -1,0 +1,13 @@
+{
+ "cli": "3.6.0",
+ "provider": "firebase",
+ "settings": [
+  [
+   "rest",
+   "PGRST_JWT_SECRET"
+  ]
+ ],
+ "values": {
+  "rest.PGRST_JWT_SECRET": "{\"keys\":[{\"alg\":\"RS256\",\"kty\":\"RSA\",\"use\":\"sig\",\"n\":\"7E01XMLvsyIHYrbui_oz8ZiCY8QgqQubYgK7TaRwjGYwLYSHGlFt0E_ZW2DPDC8arGkvGwwQcYpKBqXSc2rCAAV8WiFsBtZRkFSLO1LTnSb0JdUXS19F13-sHccHwuHn4ucIi505L4x3OKgOq4oMEjSrBbsDVPYlcCA3ZIxFn0SJowcAlzMJU3JPchL09N0eZkPe_hry_BFhB9COI6oEeTThL1zARH-E0S4MmrmtRll4bpWdOwlOSTmuJiy26fVOoddsuBhWedPnnfFl1lJu6Qu1GrdJ1wunDeenrCQ59tVN3A6sCVZdeabqfz8C2bP_s5lqH0IvsLItVFYNe0tVZw\",\"kid\":\"81805e76fd5fa2fd91c2bb39e4b7ef05469bddce\",\"e\":\"AQAB\"},{\"kty\":\"RSA\",\"use\":\"sig\",\"e\":\"AQAB\",\"alg\":\"RS256\",\"n\":\"22q04PsB_qjo1bTqdpfXmf3UOOP0GFivY8NTX3B8cTM1gVxHL4bpJw20Lrl2a5fJteO1zbKMx3UKShYKQlB5lgIgStDh9QSuLtt5vVCWFFIIdHW1ssm7622F5qRT973-JGxVLLPPkJlOjoqbgawQ7Q0MKJZM8CBwoepwoCv4loMBnlQhrQqG6MHv5L1i1D5_y1neOILobbFPCfoxdO0Xg1vGKqeU0ohdcU7V3IT1OZ45XkznsCEffVCm91WwmjWuRrZh1xJ3Zsy5euHn0EPB68PsUe11SpZsNMszfB1WCb7luDade3i_u8K2azaxfwnEUqm1eS07re9CQQOnKY7wxw\",\"kid\":\"904b0f91be6eb0867dabbaab587dfc2e33f00a24\"},{\"kty\":\"EC\",\"kid\":\"b81269f1-21d8-4f2e-b719-c2240a840d90\",\"use\":\"sig\",\"key_ops\":[\"verify\"],\"alg\":\"ES256\",\"ext\":true,\"crv\":\"P-256\",\"x\":\"M5Sjqn5zwC9Kl1zVfUUGvv9boQjCGd45G8sdopBExB4\",\"y\":\"P6IXMvA2WYXSHSOMTBH2jsw_9rrzGy89FjPf6oOsIxQ\"},{\"kty\":\"oct\",\"k\":\"c3VwZXItc2VjcmV0LWp3dC10b2tlbi13aXRoLWF0LWxlYXN0LTMyLWNoYXJhY3RlcnMtbG9uZw\"}]}"
+ }
+}

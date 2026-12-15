@@ -1,0 +1,37 @@
+id: pgvector
+name: pgvector with Transformers.js
+why: >
+  Supabase's vector columns guide, step by step: enable pgvector, create the documents table and match_documents,
+  generate embeddings with Transformers.js and Supabase/gte-small, store them with supabase-js, and search with
+  match_documents over rpc() with the guide's threshold and count.
+source: https://supabase.com/docs/guides/ai/vector-columns
+commit: ceae23e199696c7d90f9e54cc875c9ca8a72d3dc
+project: pgvector
+answer_key: expected
+steps:
+  - phase: setup
+    part: schema
+    cmd: [node, /projects/supabase/tools/sql.mjs, supabase/setup.sql]
+    quote: "create extension vector with schema extensions; create table documents (...); create or replace function match_documents (...)"
+    source: https://supabase.com/docs/guides/ai/vector-columns
+    read: '2026-12-14'
+  - phase: embed
+    part: embedding
+    cmd: [node, checks/part.mjs, embedding]
+    quote: "const generateEmbedding = await pipeline('feature-extraction', 'Supabase/gte-small') ... { pooling: 'mean', normalize: true }"
+    source: https://supabase.com/docs/guides/ai/vector-columns#storing-a-vector--embedding
+    read: '2026-12-14'
+  - phase: store
+    part: store
+    needs: schema
+    cmd: [node, checks/part.mjs, store]
+    quote: "const { data, error } = await supabase.from('documents').insert({ title, body, embedding })"
+    source: https://supabase.com/docs/guides/ai/vector-columns#storing-a-vector--embedding
+    read: '2026-12-14'
+  - phase: search
+    part: search
+    needs: store
+    cmd: [node, checks/part.mjs, search]
+    quote: "const { data: documents } = await supabaseClient.rpc('match_documents', { query_embedding: embedding, match_threshold: 0.78, match_count: 10 })"
+    source: https://supabase.com/docs/guides/ai/vector-columns#querying-a-vector--embedding
+    read: '2026-12-14'

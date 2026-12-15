@@ -1,0 +1,68 @@
+id: wrappers
+name: Supabase Wrappers
+why: >
+  Supabase's own foreign data wrappers for Stripe and Firebase, created as Supabase's wrapper docs show, against
+  the stand-ins Supabase's wrapper CI runs: stripe-mock and the Firebase emulator. Each foreign table's rows are
+  compared with what the stand-in returns when asked directly.
+source: https://supabase.com/docs/guides/database/extensions/wrappers/overview
+commit: 'supabase/wrappers docs/catalog (read 2026-12-14)'
+project: wrappers
+answer_key: expected
+steps:
+  - phase: stand-ins
+    cmd: [node, stand-ins/serve.mjs, stripe]
+    serve: {url: "http://127.0.0.1:12111/", timeout_s: 60}
+    quote: "stripe: image: stripe/stripe-mock:v0.188.0"
+    source: https://github.com/supabase/wrappers/blob/main/wrappers/.ci/docker-compose-native.yaml
+    read: '2026-12-14'
+  - phase: stand-ins
+    cmd: [node, stand-ins/serve.mjs, firebase]
+    serve: {url: "http://127.0.0.1:8080/", timeout_s: 180}
+    quote: "command: firebase emulators:start --project supa --only auth,firestore"
+    source: https://github.com/supabase/wrappers/blob/main/wrappers/.ci/docker-compose-native.yaml
+    read: '2026-12-14'
+  - phase: stand-ins
+    cmd: [node, stand-ins/seed-firebase.mjs]
+    quote: "Two Auth users and two documents in user-profiles, through the emulator's own REST API."
+    source: https://firebase.google.com/docs/emulator-suite/connect_firestore
+    read: '2026-12-14'
+  - phase: stripe
+    part: stripe-server
+    cmd: [node, checks/setup.mjs, stripe]
+    quote: "create foreign data wrapper stripe_wrapper handler stripe_fdw_handler validator stripe_fdw_validator; create server stripe_server ... import foreign schema stripe limit to (\"customers\", ...) from server stripe_server into stripe;"
+    source: https://supabase.com/docs/guides/database/extensions/wrappers/stripe
+    read: '2026-12-14'
+  - phase: stripe
+    part: stripe-customers
+    needs: stripe-server
+    cmd: [node, checks/read.mjs, stripe-customers]
+    quote: "select * from stripe.customers"
+    source: https://supabase.com/docs/guides/database/extensions/wrappers/stripe
+    read: '2026-12-14'
+  - phase: stripe
+    part: stripe-products
+    needs: stripe-server
+    cmd: [node, checks/read.mjs, stripe-products]
+    quote: "select * from stripe.products"
+    source: https://supabase.com/docs/guides/database/extensions/wrappers/stripe
+    read: '2026-12-14'
+  - phase: firebase
+    part: firebase-server
+    cmd: [node, checks/setup.mjs, firebase]
+    quote: "create foreign data wrapper firebase_wrapper ...; create foreign table firebase.users (...) options (object 'auth/users'); create foreign table firebase.docs (...) options (object 'firestore/user-profiles')"
+    source: https://supabase.com/docs/guides/database/extensions/wrappers/firebase
+    read: '2026-12-14'
+  - phase: firebase
+    part: firebase-users
+    needs: firebase-server
+    cmd: [node, checks/read.mjs, firebase-users]
+    quote: "select * from firebase.users"
+    source: https://supabase.com/docs/guides/database/extensions/wrappers/firebase
+    read: '2026-12-14'
+  - phase: firebase
+    part: firebase-docs
+    needs: firebase-server
+    cmd: [node, checks/read.mjs, firebase-docs]
+    quote: "select * from firebase.docs"
+    source: https://supabase.com/docs/guides/database/extensions/wrappers/firebase
+    read: '2026-12-14'

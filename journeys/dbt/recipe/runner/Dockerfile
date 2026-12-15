@@ -33,6 +33,39 @@ WORKDIR /out
 COPY recipe/clients/nodejs/package.json recipe/clients/nodejs/package-lock.json recipe/clients/nodejs/client.js ./
 RUN npm ci --omit=dev --no-audit --no-fund --loglevel=error
 
+# The stand-ins Supabase's own wrapper CI runs (supabase/wrappers wrappers/.ci/docker-compose-native.yaml),
+# for the Supabase matrix's wrappers row: stripe-mock, pinned by digest.
+FROM stripe/stripe-mock:v0.188.0@sha256:53d0f3a486c949e48d9df08903cb0d6b9a9348e6438d24e4dd8d429ca2a31775 AS stripe-mock
+
+# The Supabase partner projects (runner.app), from journeys/supabase/projects, which the build reaches
+# as its second context, "supabase". The Next.js quickstart is Vercel's with-supabase example at a
+# pinned vercel/next.js commit, as `npx create-next-app -e with-supabase` copies it, with our lock
+# file and files on top. Each project's dependencies are installed here: a cell has no internet.
+FROM node:22-slim AS supabase-apps
+RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates && rm -rf /var/lib/apt/lists/*
+WORKDIR /apps
+RUN git init -q /tmp/next && cd /tmp/next && git remote add origin https://github.com/vercel/next.js.git \
+    && git sparse-checkout set --no-cone /examples/with-supabase \
+    && git fetch -q --depth 1 --filter=blob:none origin 182cefc601a78d812dc4f3dcaf43f1883c7fbdf4 \
+    && git checkout -q FETCH_HEAD && mv examples/with-supabase /apps/nextjs-quickstart && rm -rf /tmp/next
+COPY --from=supabase projects/ /apps/
+RUN for d in nextjs-quickstart prisma third-party-auth tools drizzle wrappers pgvector; do \
+      (cd $d && npm ci --no-audit --no-fund --loglevel=error) || exit 1; \
+    done
+# Prisma's CLI copies its query engine into node_modules/prisma on first use, from a cache in the
+# building user's home, or from the internet. A cell has neither, so generate once here, then remove
+# what it generated: every run generates its own client.
+RUN cd prisma && DATABASE_URL=postgres://build:build@localhost:5432/build CHECKPOINT_DISABLE=1 npx prisma generate >/dev/null \
+    && rm -rf generated && ls node_modules/prisma/libquery_engine-*.so.node
+# Transformers.js downloads a model on first use, into its cache under node_modules: download Supabase/gte-small
+# here, the model Supabase's vector columns guide uses.
+RUN cd pgvector && node -e "import('@huggingface/transformers').then(m => m.pipeline('feature-extraction', 'Supabase/gte-small'))" \
+    && find node_modules/@huggingface/transformers/.cache -name '*.onnx' | grep -q .
+# firebase-tools downloads its Firestore emulator into $HOME/.cache on first use; download it here, into the
+# home stand-ins/serve.mjs gives it.
+RUN cd wrappers && HOME=/apps/wrappers/.firebase-home npx firebase setup:emulators:firestore >/dev/null \
+    && ls .firebase-home/.cache/firebase/emulators/ | grep -q firestore
+
 # The runner: dbt-core 1.x + the postgres adapter + the journeys oracle, on one
 # image. The oracle runs here, inside the Compose network, so it reaches each
 # subject by its service name and drives dbt as a local subprocess. dbt 2
@@ -148,6 +181,10 @@ COPY recipe/features /projects/features
 COPY --from=eclipse-temurin:21-jre /opt/java/openjdk /opt/java/openjdk
 COPY --from=mcr.microsoft.com/dotnet/runtime:8.0 /usr/share/dotnet /usr/share/dotnet
 COPY --from=node:22-slim /usr/local/bin/node /usr/local/bin/node
+# npm and npx, for the Supabase projects' steps (`npm run build`, `npx prisma ...`).
+COPY --from=node:22-slim /usr/local/lib/node_modules /usr/local/lib/node_modules
+RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
+    && ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx
 ENV JAVA_HOME=/opt/java/openjdk DOTNET_ROOT=/usr/share/dotnet DOTNET_CLI_TELEMETRY_OPTOUT=1 \
     PATH=/opt/java/openjdk/bin:/usr/share/dotnet:$PATH
 # The Snowflake ODBC driver 3.22.0 (the stable line; 4.x is the Universal Core) under unixODBC, pinned
@@ -184,6 +221,13 @@ COPY --from=client-go /out/client /clients/go/client
 COPY --from=client-jdbc /out /clients/jdbc
 COPY --from=client-dotnet /out /clients/dotnet
 COPY --from=client-nodejs /out /clients/nodejs
+COPY --from=supabase-apps /apps /projects/supabase
+# The Django and SQLAlchemy project's own environment, beside it, as node_modules is beside each Node project.
+COPY --from=supabase projects/django-sqlalchemy /projects/supabase/django-sqlalchemy
+RUN python -m venv /projects/supabase/django-sqlalchemy/.venv \
+    && /projects/supabase/django-sqlalchemy/.venv/bin/pip install --no-cache-dir -q -r /projects/supabase/django-sqlalchemy/requirements.txt \
+    && /projects/supabase/django-sqlalchemy/.venv/bin/python -c "import django, sqlalchemy, psycopg; print(django.__version__, sqlalchemy.__version__, psycopg.__version__)"
+COPY --from=stripe-mock /bin/stripe-mock /opt/stand-ins/stripe-mock
 # One wrapper per column. JDBC runs with the flag Snowflake's docs give for Java 16 and later.
 RUN mkdir -p /clients/bin \
     && for d in connector adbc odbc; do n=$d; [ $d = connector ] && n=python-connector; \

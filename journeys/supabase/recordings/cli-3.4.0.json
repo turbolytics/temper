@@ -1,0 +1,345 @@
+{
+ "cli": "3.4.0",
+ "keys": {
+  "ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6ImFub24iLCJleHAiOjE5ODM4MTI5OTZ9.CRXP1A7WOeoJeXxjNni43kdQwgnWNReilDMblYTn_I0",
+  "PUBLISHABLE_KEY": "sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH",
+  "SERVICE_ROLE_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImV4cCI6MTk4MzgxMjk5Nn0.EGIM96RAZx35lJzdJsyH-qQwv8Hdp7fsn3W0YpN81IU"
+ },
+ "project": "sb3_4_0",
+ "services": [
+  {
+   "aliases": [
+    "db",
+    "db.supabase.internal"
+   ],
+   "command": [
+    "-c",
+    "\ncat <<'EOF' > /etc/postgresql.schema.sql && \\\ncat <<'EOF' >> /etc/postgresql/postgresql.conf && \\\nexec docker-entrypoint.sh postgres -D /etc/postgresql \n\\set pgpass `echo \"$PGPASSWORD\"`\n\\set jwt_secret `echo \"$JWT_SECRET\"`\n\\set jwt_exp `echo \"$JWT_EXP\"`\n\nALTER DATABASE postgres SET \"app.settings.jwt_secret\" TO :'jwt_secret';\nALTER DATABASE postgres SET \"app.settings.jwt_exp\" TO :'jwt_exp';\n\nALTER USER postgres WITH PASSWORD :'pgpass';\nALTER USER authenticator WITH PASSWORD :'pgpass';\nALTER USER pgbouncer WITH PASSWORD :'pgpass';\nALTER USER supabase_auth_admin WITH PASSWORD :'pgpass';\nALTER USER supabase_storage_admin WITH PASSWORD :'pgpass';\nALTER USER supabase_replication_admin WITH PASSWORD :'pgpass';\nALTER USER supabase_read_only_user WITH PASSWORD :'pgpass';\n\ncreate schema if not exists _realtime;\nalter schema _realtime owner to postgres;\n\nBEGIN;\n\n-- Create supabase_functions schema\nCREATE SCHEMA supabase_functions AUTHORIZATION supabase_admin;\n\nGRANT USAGE ON SCHEMA supabase_functions TO postgres, anon, authenticated, service_role;\nALTER DEFAULT PRIVILEGES IN SCHEMA supabase_functions GRANT ALL ON TABLES TO postgres, anon, authenticated, service_role;\nALTER DEFAULT PRIVILEGES IN SCHEMA supabase_functions GRANT ALL ON FUNCTIONS TO postgres, anon, authenticated, service_role;\nALTER DEFAULT PRIVILEGES IN SCHEMA supabase_functions GRANT ALL ON SEQUENCES TO postgres, anon, authenticated, service_role;\n\n-- supabase_functions.migrations definition\nCREATE TABLE supabase_functions.migrations (\n  version text PRIMARY KEY,\n  inserted_at timestamptz NOT NULL DEFAULT NOW()\n);\n\n-- Initial supabase_functions migration\nINSERT INTO supabase_functions.migrations (version) VALUES ('initial');\n\n-- supabase_functions.hooks definition\nCREATE TABLE supabase_functions.hooks (\n  id bigserial PRIMARY KEY,\n  hook_table_id integer NOT NULL,\n  hook_name text NOT NULL,\n  created_at timestamptz NOT NULL DEFAULT NOW(),\n  request_id bigint\n);\nCREATE INDEX supabase_functions_hooks_request_id_idx ON supabase_functions.hooks USING btree (request_id);\nCREATE INDEX supabase_functions_hooks_h_table_id_h_name_idx ON supabase_functions.hooks USING btree (hook_table_id, hook_name);\nCOMMENT ON TABLE supabase_functions.hooks IS 'Supabase Functions Hooks: Audit trail for triggered hooks.';\n\nCREATE FUNCTION supabase_functions.http_request()\n  RETURNS trigger\n  LANGUAGE plpgsql\n  AS $function$\n  DECLARE\n    request_id bigint;\n    payload jsonb;\n    url text := TG_ARGV[0]::text;\n    method text := TG_ARGV[1]::text;\n    headers jsonb DEFAULT '{}'::jsonb;\n    params jsonb DEFAULT '{}'::jsonb;\n    timeout_ms integer DEFAULT 1000;\n  BEGIN\n    IF url IS NULL OR url = 'null' THEN\n      RAISE EXCEPTION 'url argument is missing';\n    END IF;\n\n    IF method IS NULL OR method = 'null' THEN\n      RAISE EXCEPTION 'method argument is missing';\n    END IF;\n\n    IF TG_ARGV[2] IS NULL OR TG_ARGV[2] = 'null' THEN\n      headers = '{\"Content-Type\": \"application/json\"}'::jsonb;\n    ELSE\n      headers = TG_ARGV[2]::jsonb;\n    END IF;\n\n    IF TG_ARGV[3] IS NULL OR TG_ARGV[3] = 'null' THEN\n      params = '{}'::jsonb;\n    ELSE\n      params = TG_ARGV[3]::jsonb;\n    END IF;\n\n    IF TG_ARGV[4] IS NULL OR TG_ARGV[4] = 'null' THEN\n      timeout_ms = 1000;\n    ELSE\n      timeout_ms = TG_ARGV[4]::integer;\n    END IF;\n\n    CASE\n      WHEN method = 'GET' THEN\n        SELECT http_get INTO request_id FROM net.http_get(\n          url,\n          params,\n          headers,\n          timeout_ms\n        );\n      WHEN method = 'POST' THEN\n        payload = jsonb_build_object(\n          'old_record', OLD,\n          'record', NEW,\n          'type', TG_OP,\n          'table', TG_TABLE_NAME,\n          'schema', TG_TABLE_SCHEMA\n        );\n\n        SELECT http_post INTO request_id FROM net.http_post(\n          url,\n          payload,\n          params,\n          headers,\n          timeout_ms\n        );\n      ELSE\n        RAISE EXCEPTION 'method argument % is invalid', method;\n    END CASE;\n\n    INSERT INTO supabase_functions.hooks\n      (hook_table_id, hook_name, request_id)\n    VALUES\n      (TG_RELID, TG_NAME, request_id);\n\n    RETURN NEW;\n  END\n$function$;\n\n-- Supabase super admin\nDO\n$$\nBEGIN\n  IF NOT EXISTS (\n    SELECT 1\n    FROM pg_roles\n    WHERE rolname = 'supabase_functions_admin'\n  )\n  THEN\n    CREATE USER supabase_functions_admin NOINHERIT CREATEROLE LOGIN NOREPLICATION;\n  END IF;\nEND\n$$;\n\nGRANT ALL PRIVILEGES ON SCHEMA supabase_functions TO supabase_functions_admin;\nGRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA supabase_functions TO supabase_functions_admin;\nGRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA supabase_functions TO supabase_functions_admin;\nALTER USER supabase_functions_admin SET search_path = \"supabase_functions\";\nALTER table \"supabase_functions\".migrations OWNER TO supabase_functions_admin;\nALTER table \"supabase_functions\".hooks OWNER TO supabase_functions_admin;\nALTER function \"supabase_functions\".http_request() OWNER TO supabase_functions_admin;\nGRANT supabase_functions_admin TO postgres;\n\n-- Remove unused supabase_pg_net_admin role\nDO\n$$\nBEGIN\n  IF EXISTS (\n    SELECT 1\n    FROM pg_roles\n    WHERE rolname = 'supabase_pg_net_admin'\n  )\n  THEN\n    REASSIGN OWNED BY supabase_pg_net_admin TO supabase_admin;\n    DROP OWNED BY supabase_pg_net_admin;\n    DROP ROLE supabase_pg_net_admin;\n  END IF;\nEND\n$$;\n\n-- pg_net grants when extension is already enabled\nDO\n$$\nBEGIN\n  IF EXISTS (\n    SELECT 1\n    FROM pg_extension\n    WHERE extname = 'pg_net'\n  )\n  THEN\n    GRANT USAGE ON SCHEMA net TO supabase_functions_admin, postgres, anon, authenticated, service_role;\n\n    ALTER function net.http_get(url text, params jsonb, headers jsonb, timeout_milliseconds integer) SECURITY DEFINER;\n    ALTER function net.http_post(url text, body jsonb, params jsonb, headers jsonb, timeout_milliseconds integer) SECURITY DEFINER;\n\n    ALTER function net.http_get(url text, params jsonb, headers jsonb, timeout_milliseconds integer) SET search_path = net;\n    ALTER function net.http_post(url text, body jsonb, params jsonb, headers jsonb, timeout_milliseconds integer) SET search_path = net;\n\n    REVOKE ALL ON FUNCTION net.http_get(url text, params jsonb, headers jsonb, timeout_milliseconds integer) FROM PUBLIC;\n    REVOKE ALL ON FUNCTION net.http_post(url text, body jsonb, params jsonb, headers jsonb, timeout_milliseconds integer) FROM PUBLIC;\n\n    GRANT EXECUTE ON FUNCTION net.http_get(url text, params jsonb, headers jsonb, timeout_milliseconds integer) TO supabase_functions_admin, postgres, anon, authenticated, service_role;\n    GRANT EXECUTE ON FUNCTION net.http_post(url text, body jsonb, params jsonb, headers jsonb, timeout_milliseconds integer) TO supabase_functions_admin, postgres, anon, authenticated, service_role;\n  END IF;\nEND\n$$;\n\n-- Event trigger for pg_net\nCREATE OR REPLACE FUNCTION extensions.grant_pg_net_access()\nRETURNS event_trigger\nLANGUAGE plpgsql\nAS $$\nBEGIN\n  IF EXISTS (\n    SELECT 1\n    FROM pg_event_trigger_ddl_commands() AS ev\n    JOIN pg_extension AS ext\n    ON ev.objid = ext.oid\n    WHERE ext.extname = 'pg_net'\n  )\n  THEN\n    GRANT USAGE ON SCHEMA net TO supabase_functions_admin, postgres, anon, authenticated, service_role;\n\n    ALTER function net.http_get(url text, params jsonb, headers jsonb, timeout_milliseconds integer) SECURITY DEFINER;\n    ALTER function net.http_post(url text, body jsonb, params jsonb, headers jsonb, timeout_milliseconds integer) SECURITY DEFINER;\n\n    ALTER function net.http_get(url text, params jsonb, headers jsonb, timeout_milliseconds integer) SET search_path = net;\n    ALTER function net.http_post(url text, body jsonb, params jsonb, headers jsonb, timeout_milliseconds integer) SET search_path = net;\n\n    REVOKE ALL ON FUNCTION net.http_get(url text, params jsonb, headers jsonb, timeout_milliseconds integer) FROM PUBLIC;\n    REVOKE ALL ON FUNCTION net.http_post(url text, body jsonb, params jsonb, headers jsonb, timeout_milliseconds integer) FROM PUBLIC;\n\n    GRANT EXECUTE ON FUNCTION net.http_get(url text, params jsonb, headers jsonb, timeout_milliseconds integer) TO supabase_functions_admin, postgres, anon, authenticated, service_role;\n    GRANT EXECUTE ON FUNCTION net.http_post(url text, body jsonb, params jsonb, headers jsonb, timeout_milliseconds integer) TO supabase_functions_admin, postgres, anon, authenticated, service_role;\n  END IF;\nEND;\n$$;\nCOMMENT ON FUNCTION extensions.grant_pg_net_access IS 'Grants access to pg_net';\n\nDO\n$$\nBEGIN\n  IF NOT EXISTS (\n    SELECT 1\n    FROM pg_event_trigger\n    WHERE evtname = 'issue_pg_net_access'\n  ) THEN\n    CREATE EVENT TRIGGER issue_pg_net_access ON ddl_command_end WHEN TAG IN ('CREATE EXTENSION')\n    EXECUTE PROCEDURE extensions.grant_pg_net_access();\n  END IF;\nEND\n$$;\n\nINSERT INTO supabase_functions.migrations (version) VALUES ('20210809183423_update_grants');\n\nALTER function supabase_functions.http_request() SECURITY DEFINER;\nALTER function supabase_functions.http_request() SET search_path = supabase_functions;\nREVOKE ALL ON FUNCTION supabase_functions.http_request() FROM PUBLIC;\nGRANT EXECUTE ON FUNCTION supabase_functions.http_request() TO postgres, anon, authenticated, service_role;\n\nCOMMIT;\n\nCREATE DATABASE _supabase WITH OWNER postgres;\n\n-- Switch to the newly created _supabase database\n\\c _supabase\n-- Create schemas in _supabase database for\n-- internals tools and reports to not overload user database\n-- with non-user activity\nCREATE SCHEMA IF NOT EXISTS _analytics;\nALTER SCHEMA _analytics OWNER TO postgres;\n\nCREATE SCHEMA IF NOT EXISTS _supavisor;\nALTER SCHEMA _supavisor OWNER TO postgres;\n\\c postgres\n\nEOF\n\n# supabase [db.settings] configuration\n\nEOF"
+   ],
+   "container": "supabase_db_sb3_4_0",
+   "copied": [
+    {
+     "path": "/etc/postgresql-custom/pgsodium_root.key",
+     "sha256": "4bb72687b307acae07be6ac5d5bea9b76c5da1adfc05db5b399d6544b87f84b8"
+    }
+   ],
+   "derived_image": "localhost:5000/temper-supabase-db@sha256:f5ead234ed627dcdc57d764a8a754798692b16adaa19a32361300acef8db75b5",
+   "entrypoint": [
+    "sh"
+   ],
+   "env": {
+    "GRN_PLUGINS_DIR": "/usr/lib/groonga/plugins",
+    "JWT_EXP": "3600",
+    "JWT_SECRET": "super-secret-jwt-token-with-at-least-32-characters-long",
+    "LANG": "en_US.UTF-8",
+    "LANGUAGE": "en_US:en",
+    "LC_ALL": "en_US.UTF-8",
+    "LOCALE_ARCHIVE": "/nix/var/nix/profiles/default/lib/locale/locale-archive",
+    "PATH": "/nix/var/nix/profiles/default/bin:/usr/lib/postgresql/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+    "PGDATA": "/var/lib/postgresql/data",
+    "POSTGRES_DB": "postgres",
+    "POSTGRES_HOST": "/var/run/postgresql",
+    "POSTGRES_INITDB_ARGS": "--allow-group-access --locale-provider=icu --encoding=UTF-8 --icu-locale=en_US.UTF-8",
+    "POSTGRES_PASSWORD": "postgres",
+    "POSTGRES_USER": "supabase_admin"
+   },
+   "healthcheck": {
+    "interval": 10000000000,
+    "retries": 3,
+    "test": [
+     "CMD-SHELL",
+     "pg_isready -U postgres -h 127.0.0.1 -p 5432"
+    ],
+    "timeout": 2000000000
+   },
+   "image": "public.ecr.aws/supabase/postgres@sha256:0b64586fb84124b9070525a6528616594a1aa84a75d84cd4c3d43acc8de3ba92",
+   "name": "db",
+   "state": "/var/lib/postgresql/data",
+   "user": "",
+   "working_dir": "/"
+  },
+  {
+   "aliases": [
+    "inbucket"
+   ],
+   "command": [],
+   "container": "supabase_inbucket_sb3_4_0",
+   "copied": [],
+   "derived_image": null,
+   "entrypoint": [
+    "/mailpit"
+   ],
+   "env": {
+    "MP_SMTP_DISABLE_RDNS": "true",
+    "PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+   },
+   "healthcheck": {
+    "interval": 10000000000,
+    "retries": 3,
+    "test": [
+     "CMD-SHELL",
+     "/mailpit readyz"
+    ],
+    "timeout": 2000000000
+   },
+   "image": "public.ecr.aws/supabase/mailpit@sha256:ed9b00c609e77e99c79b93f1178255ebc271868920f2c69a8d166bd5634ed10d",
+   "name": "inbucket",
+   "state": null,
+   "user": "",
+   "working_dir": "/"
+  },
+  {
+   "aliases": [
+    "auth"
+   ],
+   "command": [
+    "auth"
+   ],
+   "container": "supabase_auth_sb3_4_0",
+   "copied": [],
+   "derived_image": null,
+   "entrypoint": [],
+   "env": {
+    "API_EXTERNAL_URL": "http://127.0.0.1:54321/auth/v1",
+    "GOTRUE_API_HOST": "0.0.0.0",
+    "GOTRUE_API_PORT": "9999",
+    "GOTRUE_DB_DATABASE_URL": "postgresql://supabase_auth_admin:postgres@supabase_db_sb3_4_0:5432/postgres",
+    "GOTRUE_DB_DRIVER": "postgres",
+    "GOTRUE_DB_MAX_IDLE_POOL_SIZE": "10",
+    "GOTRUE_DB_MAX_POOL_SIZE": "10",
+    "GOTRUE_DB_MIGRATIONS_PATH": "/usr/local/etc/auth/migrations",
+    "GOTRUE_DISABLE_SIGNUP": "false",
+    "GOTRUE_EXTERNAL_ANONYMOUS_USERS_ENABLED": "false",
+    "GOTRUE_EXTERNAL_APPLE_CLIENT_ID": "",
+    "GOTRUE_EXTERNAL_APPLE_EMAIL_OPTIONAL": "false",
+    "GOTRUE_EXTERNAL_APPLE_ENABLED": "false",
+    "GOTRUE_EXTERNAL_APPLE_REDIRECT_URI": "http://127.0.0.1:54321/auth/v1/callback",
+    "GOTRUE_EXTERNAL_APPLE_SECRET": "env(SUPABASE_AUTH_EXTERNAL_APPLE_SECRET)",
+    "GOTRUE_EXTERNAL_APPLE_SKIP_NONCE_CHECK": "false",
+    "GOTRUE_EXTERNAL_EMAIL_ENABLED": "true",
+    "GOTRUE_EXTERNAL_PHONE_ENABLED": "false",
+    "GOTRUE_EXTERNAL_WEB3_ETHEREUM_ENABLED": "false",
+    "GOTRUE_EXTERNAL_WEB3_SOLANA_ENABLED": "false",
+    "GOTRUE_JWT_ADMIN_ROLES": "service_role",
+    "GOTRUE_JWT_AUD": "authenticated",
+    "GOTRUE_JWT_DEFAULT_GROUP_NAME": "authenticated",
+    "GOTRUE_JWT_EXP": "3600",
+    "GOTRUE_JWT_ISSUER": "http://127.0.0.1:54321/auth/v1",
+    "GOTRUE_JWT_KEYS": "[{\"kty\":\"EC\",\"kid\":\"b81269f1-21d8-4f2e-b719-c2240a840d90\",\"use\":\"sig\",\"key_ops\":[\"sign\",\"verify\"],\"alg\":\"ES256\",\"ext\":true,\"d\":\"dIhR8wywJlqlua4y_yMq2SLhlFXDZJBCvFrY1DCHyVU\",\"crv\":\"P-256\",\"x\":\"M5Sjqn5zwC9Kl1zVfUUGvv9boQjCGd45G8sdopBExB4\",\"y\":\"P6IXMvA2WYXSHSOMTBH2jsw_9rrzGy89FjPf6oOsIxQ\"}]",
+    "GOTRUE_JWT_SECRET": "super-secret-jwt-token-with-at-least-32-characters-long",
+    "GOTRUE_JWT_VALIDMETHODS": "HS256,RS256,ES256",
+    "GOTRUE_JWT_VALID_METHODS": "HS256,RS256,ES256",
+    "GOTRUE_MAILER_AUTOCONFIRM": "true",
+    "GOTRUE_MAILER_OTP_EXP": "3600",
+    "GOTRUE_MAILER_OTP_LENGTH": "6",
+    "GOTRUE_MAILER_SECURE_EMAIL_CHANGE_ENABLED": "true",
+    "GOTRUE_MAILER_TEMPLATE_RELOADING_ENABLED": "true",
+    "GOTRUE_MAILER_URLPATHS_CONFIRMATION": "http://127.0.0.1:54321/auth/v1/verify",
+    "GOTRUE_MAILER_URLPATHS_EMAIL_CHANGE": "http://127.0.0.1:54321/auth/v1/verify",
+    "GOTRUE_MAILER_URLPATHS_INVITE": "http://127.0.0.1:54321/auth/v1/verify",
+    "GOTRUE_MAILER_URLPATHS_RECOVERY": "http://127.0.0.1:54321/auth/v1/verify",
+    "GOTRUE_MFA_MAX_ENROLLED_FACTORS": "10",
+    "GOTRUE_MFA_PHONE_ENROLL_ENABLED": "false",
+    "GOTRUE_MFA_PHONE_VERIFY_ENABLED": "false",
+    "GOTRUE_MFA_TOTP_ENROLL_ENABLED": "false",
+    "GOTRUE_MFA_TOTP_VERIFY_ENABLED": "false",
+    "GOTRUE_MFA_WEB_AUTHN_ENROLL_ENABLED": "false",
+    "GOTRUE_MFA_WEB_AUTHN_VERIFY_ENABLED": "false",
+    "GOTRUE_PASSWORD_MIN_LENGTH": "6",
+    "GOTRUE_PASSWORD_REQUIRED_CHARACTERS": "",
+    "GOTRUE_RATE_LIMIT_ANONYMOUS_USERS": "30",
+    "GOTRUE_RATE_LIMIT_EMAIL_SENT": "360000",
+    "GOTRUE_RATE_LIMIT_OTP": "30",
+    "GOTRUE_RATE_LIMIT_SMS_SENT": "30",
+    "GOTRUE_RATE_LIMIT_TOKEN_REFRESH": "150",
+    "GOTRUE_RATE_LIMIT_VERIFY": "30",
+    "GOTRUE_RATE_LIMIT_WEB3": "30",
+    "GOTRUE_SECURITY_CAPTCHA_ENABLED": "false",
+    "GOTRUE_SECURITY_CAPTCHA_PROVIDER": "",
+    "GOTRUE_SECURITY_CAPTCHA_SECRET": "",
+    "GOTRUE_SECURITY_MANUAL_LINKING_ENABLED": "false",
+    "GOTRUE_SECURITY_REFRESH_TOKEN_REUSE_INTERVAL": "10",
+    "GOTRUE_SECURITY_REFRESH_TOKEN_ROTATION_ENABLED": "true",
+    "GOTRUE_SECURITY_UPDATE_PASSWORD_REQUIRE_CURRENT_PASSWORD": "false",
+    "GOTRUE_SECURITY_UPDATE_PASSWORD_REQUIRE_REAUTHENTICATION": "false",
+    "GOTRUE_SITE_URL": "http://127.0.0.1:3000",
+    "GOTRUE_SMS_AUTOCONFIRM": "true",
+    "GOTRUE_SMS_MAX_FREQUENCY": "5s",
+    "GOTRUE_SMS_OTP_EXP": "6000",
+    "GOTRUE_SMS_OTP_LENGTH": "6",
+    "GOTRUE_SMS_TEMPLATE": "Your code is {{ .Code }}",
+    "GOTRUE_SMS_TEST_OTP": "",
+    "GOTRUE_SMTP_ADMIN_EMAIL": "admin@email.com",
+    "GOTRUE_SMTP_HOST": "supabase_inbucket_sb3_4_0",
+    "GOTRUE_SMTP_MAX_FREQUENCY": "1s",
+    "GOTRUE_SMTP_PORT": "1025",
+    "GOTRUE_SMTP_SENDER_NAME": "Admin",
+    "GOTRUE_URI_ALLOW_LIST": "https://127.0.0.1:3000",
+    "PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+   },
+   "healthcheck": {
+    "interval": 10000000000,
+    "retries": 3,
+    "test": [
+     "CMD-SHELL",
+     "wget --no-verbose --tries=1 --spider http://127.0.0.1:9999/health"
+    ],
+    "timeout": 2000000000
+   },
+   "image": "public.ecr.aws/supabase/gotrue@sha256:ba8c0c82c574756c835c696df2a2c698020cc408a42034013d3712e34de7964d",
+   "name": "auth",
+   "state": null,
+   "user": "supabase",
+   "working_dir": "/"
+  },
+  {
+   "aliases": [
+    "rest"
+   ],
+   "command": [
+    "/bin/postgrest"
+   ],
+   "container": "supabase_rest_sb3_4_0",
+   "copied": [],
+   "derived_image": null,
+   "entrypoint": [],
+   "env": {
+    "PGRST_ADMIN_SERVER_PORT": "3001",
+    "PGRST_DB_ANON_ROLE": "anon",
+    "PGRST_DB_EXTRA_SEARCH_PATH": "public,extensions",
+    "PGRST_DB_MAX_ROWS": "1000",
+    "PGRST_DB_SCHEMAS": "public,graphql_public",
+    "PGRST_DB_URI": "postgresql://authenticator:postgres@supabase_db_sb3_4_0:5432/postgres",
+    "PGRST_JWT_SECRET": "{\"keys\":[{\"kty\":\"EC\",\"kid\":\"b81269f1-21d8-4f2e-b719-c2240a840d90\",\"use\":\"sig\",\"key_ops\":[\"verify\"],\"alg\":\"ES256\",\"ext\":true,\"crv\":\"P-256\",\"x\":\"M5Sjqn5zwC9Kl1zVfUUGvv9boQjCGd45G8sdopBExB4\",\"y\":\"P6IXMvA2WYXSHSOMTBH2jsw_9rrzGy89FjPf6oOsIxQ\"},{\"kty\":\"oct\",\"k\":\"c3VwZXItc2VjcmV0LWp3dC10b2tlbi13aXRoLWF0LWxlYXN0LTMyLWNoYXJhY3RlcnMtbG9uZw\"}]}"
+   },
+   "healthcheck": null,
+   "image": "ghcr.io/supabase/postgrest@sha256:5ce030c153500fe90ba157da4da8ba99ab51d3bc7b95e071bd0b544b67a632f7",
+   "name": "rest",
+   "state": null,
+   "user": "1000",
+   "working_dir": ""
+  },
+  {
+   "aliases": [
+    "pooler"
+   ],
+   "command": [
+    "/bin/sh",
+    "-c",
+    "/app/bin/migrate && /app/bin/supavisor eval \"$(cat /app/pooler_tenant.exs)\" && /app/bin/server"
+   ],
+   "container": "supabase_pooler_sb3_4_0",
+   "copied": [
+    {
+     "path": "/app/pooler_tenant.exs",
+     "sha256": "f9bce6a0b449a9c7efdc5e072abd36ed3f407f8ee0b392517d94f56d6e8963eb"
+    }
+   ],
+   "derived_image": "localhost:5000/temper-supabase-pooler@sha256:bbd6a848c9cbab50b0bfb07957f62679cbad9d7b80b6887a8e63334e6d30740d",
+   "entrypoint": [
+    "/usr/bin/tini",
+    "-s",
+    "-g",
+    "--",
+    "/app/limits.sh"
+   ],
+   "env": {
+    "API_JWT_SECRET": "super-secret-jwt-token-with-at-least-32-characters-long",
+    "CLUSTER_POSTGRES": "true",
+    "DATABASE_URL": "ecto://postgres:postgres@supabase_db_sb3_4_0:5432/_supabase",
+    "ECTO_IPV6": "true",
+    "ERL_AFLAGS": "-proto_dist inet_tcp",
+    "ERL_MAX_PORTS": "65536",
+    "LANG": "en_US.UTF-8",
+    "LANGUAGE": "en_US:en",
+    "LC_ALL": "en_US.UTF-8",
+    "METRICS_JWT_SECRET": "super-secret-jwt-token-with-at-least-32-characters-long",
+    "MIX_ENV": "prod",
+    "PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+    "PORT": "4000",
+    "PROXY_PORT_SESSION": "5432",
+    "PROXY_PORT_TRANSACTION": "6543",
+    "REGION": "local",
+    "RLIMIT_NOFILE": "",
+    "RUN_JANITOR": "true",
+    "SECRET_KEY_BASE": "EAx3IQ/wRG1v47ZD4NE4/9RzBI8Jmil3x0yhcW4V2NHBP6c2iPIzwjofi2Ep4HIG",
+    "VAULT_ENC_KEY": "12345678901234567890123456789032"
+   },
+   "healthcheck": {
+    "interval": 10000000000,
+    "retries": 3,
+    "test": [
+     "CMD-SHELL",
+     "curl -sSfL --head -o /dev/null http://127.0.0.1:4000/api/health"
+    ],
+    "timeout": 2000000000
+   },
+   "image": "public.ecr.aws/supabase/supavisor@sha256:b3bc49a23daa3556084a03bda62cb211cd5f62250f70f0295be12930a65073b6",
+   "name": "pooler",
+   "state": null,
+   "user": "",
+   "working_dir": "/app"
+  },
+  {
+   "aliases": [
+    "api.supabase.internal",
+    "kong"
+   ],
+   "command": [
+    "-c",
+    "n=$(ulimit -Hn); [ \"$n\" = unlimited ] || [ \"$n\" -gt 16384 ] && n=16384\nexport KONG_NGINX_MAIN_WORKER_RLIMIT_NOFILE=$n KONG_NGINX_EVENTS_WORKER_CONNECTIONS=$n\ncat <<'EOF' > /home/kong/custom_nginx.template && \\\nexec ./docker-entrypoint.sh kong docker-start --nginx-conf /home/kong/custom_nginx.template\npid pids/nginx.pid;                      # this setting is mandatory\nerror_log logs/error.log ${{LOG_LEVEL}}; # can be set by kong.conf\n\n# injected nginx_main_* directives\n> for _, el in ipairs(nginx_main_directives) do\n$(el.name) $(el.value);\n> end\n\nevents {\n    # injected nginx_events_* directives\n> for _, el in ipairs(nginx_events_directives) do\n    $(el.name) $(el.value);\n> end\n}\n\nhttp {\n    # here, we declare our custom location serving our website\n    # (or API portal) which we can optimize for serving static assets\n    server {\n        server_name email_templates;\n        listen 0.0.0.0:8088 reuseport backlog=16384;\n\n        access_log logs/email_templates_access.log;\n        error_log  logs/error.log notice;\n\n        location /email {\n            autoindex on;\n            root /home/kong/templates;\n        }\n    }\n\n    # include default Kong Nginx config\n    include 'nginx-kong.conf';\n}\n\nEOF\n"
+   ],
+   "container": "supabase_kong_sb3_4_0",
+   "copied": [
+    {
+     "path": "/home/kong/kong.yml",
+     "sha256": "20be5c3144265f25155cbb536cc531f998b26f7e37b4f60c985783d7fec07ec2"
+    },
+    {
+     "path": "/home/kong/localhost.crt",
+     "sha256": "c3510ad93016830fdcffd117d88b59243b600d2ba2483c1d7b911753c3d47aa2"
+    },
+    {
+     "path": "/home/kong/localhost.key",
+     "sha256": "5bd8e6514f9f33f87842113ae7be6e3bea1a487da78b23183a54d45049743bbd"
+    }
+   ],
+   "derived_image": "localhost:5000/temper-supabase-kong@sha256:0ba6863d114c7b52372bf9ff142ef42f69f101b0632e6525afbb5a5220d0cce7",
+   "entrypoint": [
+    "sh"
+   ],
+   "env": {
+    "ASSET": "ce",
+    "KONG_DATABASE": "off",
+    "KONG_DECLARATIVE_CONFIG": "/home/kong/kong.yml",
+    "KONG_DNS_NOT_FOUND_TTL": "1",
+    "KONG_DNS_ORDER": "LAST,A,CNAME",
+    "KONG_DNS_VALID_TTL": "5",
+    "KONG_NGINX_PROXY_PROXY_BUFFERS": "64 160k",
+    "KONG_NGINX_PROXY_PROXY_BUFFER_SIZE": "160k",
+    "KONG_NGINX_USER": "nobody",
+    "KONG_NGINX_WORKER_PROCESSES": "1",
+    "KONG_PLUGINS": "request-transformer,cors",
+    "KONG_PORT_MAPS": "54321:8000",
+    "KONG_SSL_CERT": "/home/kong/localhost.crt",
+    "KONG_SSL_CERT_KEY": "/home/kong/localhost.key",
+    "KONG_VERSION": "2.8.1",
+    "PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+   },
+   "healthcheck": {
+    "interval": 10000000000,
+    "retries": 10,
+    "test": [
+     "CMD-SHELL",
+     "kong health"
+    ],
+    "timeout": 10000000000
+   },
+   "image": "public.ecr.aws/supabase/kong@sha256:1b53405d8680a09d6f44494b7990bf7da2ea43f84a258c59717d4539abf09f6d",
+   "name": "kong",
+   "state": null,
+   "user": "kong",
+   "working_dir": ""
+  }
+ ]
+}

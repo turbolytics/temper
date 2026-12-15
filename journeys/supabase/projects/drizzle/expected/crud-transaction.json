@@ -1,0 +1,19 @@
+{
+ "create": {
+  "full_name": "Ada transaction",
+  "phone": "555-0100"
+ },
+ "read": [
+  {
+   "full_name": "Ada transaction",
+   "phone": "555-0100"
+  }
+ ],
+ "update": {
+  "phone": "555-0199"
+ },
+ "after_delete": [
+  0,
+  0
+ ]
+}

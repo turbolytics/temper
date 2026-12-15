@@ -1,0 +1,12 @@
+{
+ "keys": [
+  {
+   "kty": "RSA",
+   "n": "2lxhcCEDVa5KLWUzRIIbFZ5kAR3Z7Jy6Vh5VY8YXzibt8hbxHeOYxvQWXphGnI03wguxTUYqPJ0IQVpQYf4DPd_aqLQXSdEVgfUwFV_nc-DWZ_BhRAP-dh0mRJ7FzySPOD6clgzJ2F8x7fT3JoUPTWmOPAMIcI4hrtd8xWEUlsCN3EOfNhT1WRFKuxMijcpw9o4s3XJv54f_PLQDp9ugUPIufs88rTbDAiDmGu3GoMse4W_9cgrX0OFvD5pG7gQ50nT1Drj-Yu-XVAl3WEKK_5mOVUyijMVFv4fXQeI90GpXPPi7lc8QkKpkGtASu1x70GxnzEpaXGPDq3XEBPQaow",
+   "e": "AQAB",
+   "kid": "temper-test",
+   "alg": "RS256",
+   "use": "sig"
+  }
+ ]
+}

@@ -1,0 +1,58 @@
+id: drizzle
+name: Drizzle
+why: >
+  Supabase's Drizzle guide, with the packages its install commands resolve: the guide's db.ts as written,
+  drizzle-kit push through the transaction pooler, then create, read, update and delete through Drizzle and
+  Postgres.js over the transaction pooler with and without the prepare: false setting the guide gives, the
+  session pooler and the direct connection.
+source: https://supabase.com/docs/guides/database/drizzle
+commit: ac87f00328503f1d05118bc578064d21bc3fdb6c
+project: drizzle
+answer_key: expected
+steps:
+  - phase: connect
+    part: db-ts
+    cmd: [node, db.ts]
+    env: {DATABASE_URL: "${DATABASE_URL_TRANSACTION}"}
+    quote: "import 'dotenv/config' ... export const client = postgres(connectionString, { prepare: false })"
+    source: https://supabase.com/docs/guides/database/drizzle
+    read: '2026-12-14'
+  - phase: migrate
+    part: drizzle-kit-push
+    cmd: [npx, drizzle-kit, push]
+    env: {DATABASE_URL: "${DATABASE_URL_TRANSACTION}"}
+    quote: "npx drizzle-kit push"
+    source: https://orm.drizzle.team/docs/get-started/postgresql-new
+    read: '2026-12-14'
+  - phase: query
+    part: crud-transaction
+    needs: drizzle-kit-push
+    cmd: [node, checks/crud.ts, transaction]
+    env: {DATABASE_URL: "${DATABASE_URL_TRANSACTION}"}
+    quote: "From the project Connect panel, copy the Transaction pooler URI and save it as the DATABASE_URL environment variable. // Disable prepared statements, which the transaction pooler doesn't support"
+    source: https://supabase.com/docs/guides/database/drizzle
+    read: '2026-12-14'
+  - phase: query
+    part: crud-transaction-prepared
+    needs: drizzle-kit-push
+    cmd: [node, checks/crud.ts, transaction-prepared, prepared]
+    env: {DATABASE_URL: "${DATABASE_URL_TRANSACTION}"}
+    quote: "// Disable prepared statements, which the transaction pooler doesn't support"
+    source: https://supabase.com/docs/guides/database/drizzle
+    read: '2026-12-14'
+  - phase: query
+    part: crud-session
+    needs: drizzle-kit-push
+    cmd: [node, checks/crud.ts, session]
+    env: {DATABASE_URL: "${DATABASE_URL_SESSION}"}
+    quote: "Connect to your database using the connection pooler."
+    source: https://supabase.com/docs/guides/database/drizzle
+    read: '2026-12-14'
+  - phase: query
+    part: crud-direct
+    needs: drizzle-kit-push
+    cmd: [node, checks/crud.ts, direct]
+    env: {DATABASE_URL: "${DATABASE_URL_DIRECT}"}
+    quote: "Connect to your database using the connection pooler."
+    source: https://supabase.com/docs/guides/database/drizzle
+    read: '2026-12-14'
