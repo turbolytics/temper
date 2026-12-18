@@ -72,13 +72,16 @@ services:
         > /docker-entrypoint-initdb.d/iceberg.sql && exec docker-entrypoint.sh postgres
     healthcheck: {test: [CMD-SHELL, "pg_isready -U postgres -d iceberg"], interval: 2s, retries: 60}
 
+  # The two Starburst drivers servers are named with hyphens, not underscores: clients reach them
+  # by service name, and Trino's JDBC driver refuses a host with an underscore (not valid in a URI).
+  #
   # Starburst Enterprise 482-e LTS (subject starburst.local), the Starburst drivers matrix's
   # SEP target: the same Iceberg setup as trino_local (JDBC catalog in trino_catalog, tables
   # on the server's own disk), written to /etc/starburst by the start command. SEP runs
   # without a license file: Iceberg needs none (checked 2026-12-18). It has no PostgreSQL or
   # SQL Server catalog: Starburst documents those connectors as needing a license. Its image
   # has no trino CLI, curl or wget, so the health check reads /v1/info with bash builtins.
-  starburst_local:
+  starburst-local:
     image: starburstdata/starburst-enterprise:482-e.13@sha256:b188d08149db471bcc231da19dfcae751fe04a00d8601962888bd1bb96251982
     depends_on: {trino_catalog: {condition: service_healthy}}
     command:
@@ -100,7 +103,7 @@ services:
   # Trino 484 with federated sources (subject trino.federated), the Starburst drivers
   # matrix's Trino OSS target: trino_local's Iceberg catalog, plus pg (fed_pg) and mssql
   # (fed_mssql), each seeded with one table of awkward types for the federated-types row.
-  trino_federated:
+  trino-federated:
     image: trinodb/trino:484@sha256:0d22d9d4333a49dbb3194118d9a14e6726ed90f7eb76afdfe883df90a8b6ece1
     depends_on:
       trino_catalog: {condition: service_healthy}
@@ -123,7 +126,7 @@ services:
         connection-user=sa 'connection-password=Fed3ration!Sidecar' > /etc/trino/catalog/mssql.properties
         && exec /usr/lib/trino/bin/launcher run --etc-dir /etc/trino
     healthcheck: {test: [CMD, trino, --execute, "SELECT 1"], interval: 2s, retries: 90}
-  # PostgreSQL behind trino_federated's pg catalog, seeded at start by initdb.
+  # PostgreSQL behind trino-federated's pg catalog, seeded at start by initdb.
   fed_pg:
     image: postgres:17.12@sha256:87c8b42f423b45d5247e6aa8fdb2e7762fec164c68a50fe3eb07e7bfcaf4dbcf
     environment: {POSTGRES_PASSWORD: postgres, POSTGRES_USER: postgres, POSTGRES_DB: src}
@@ -138,7 +141,7 @@ services:
         'INSERT INTO fed_types (id) VALUES (3);'
         > /docker-entrypoint-initdb.d/fed.sql && exec docker-entrypoint.sh postgres
     healthcheck: {test: [CMD-SHELL, "pg_isready -U postgres -d src"], interval: 2s, retries: 60}
-  # SQL Server 2022 behind trino_federated's mssql catalog. amd64 only (emulated on Apple
+  # SQL Server 2022 behind trino-federated's mssql catalog. amd64 only (emulated on Apple
   # Silicon). It has no init folder, so the start command seeds in the background once the
   # server answers, then marks /tmp/seeded; the health check waits for the mark, not the port.
   fed_mssql:

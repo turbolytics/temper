@@ -1,7 +1,11 @@
-// A Snowflake client for the driver parity matrix: snowflake-jdbc (Java).
+// A Snowflake or Trino client for the driver parity matrices: snowflake-jdbc or trino-jdbc (Java).
 //
 //   java -cp snowflake-jdbc.jar:. Client <actions.json> <results.json>
 //   java -cp snowflake-jdbc.jar:. Client --version
+//   java -cp trino-jdbc.jar:. Client --driver trino <actions.json> <results.json>
+//
+// With --driver trino it connects with TRINO_HOST, TRINO_PORT, TRINO_USER, TRINO_CATALOG and
+// TRINO_SCHEMA over plain HTTP, as the runner sets them for the Starburst drivers matrix.
 //
 // It does what a user's code does with the driver and nothing more: values are rendered from
 // exactly what ResultSet.getObject returns. The protocol is in
@@ -19,7 +23,17 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public class Client {
+    static boolean trino = false;
+
     static String version() {
+        if (trino) {
+            try {
+                Driver d = (Driver) Class.forName("io.trino.jdbc.TrinoDriver").getDeclaredConstructor().newInstance();
+                return "trino-jdbc " + d.getMajorVersion();
+            } catch (ReflectiveOperationException e) {
+                return "trino-jdbc unknown";
+            }
+        }
         String v = net.snowflake.client.jdbc.SnowflakeDriver.class.getPackage().getImplementationVersion();
         return "snowflake-jdbc " + (v != null ? v : "unknown");
     }
@@ -27,6 +41,12 @@ public class Client {
     static String env(String n) { String v = System.getenv(n); return v == null ? "" : v; }
 
     static Connection connect() throws SQLException {
+        if (trino) {
+            Properties t = new Properties();
+            t.put("user", env("TRINO_USER"));
+            return DriverManager.getConnection("jdbc:trino://" + env("TRINO_HOST") + ":" + env("TRINO_PORT") + "/"
+                    + env("TRINO_CATALOG") + "/" + env("TRINO_SCHEMA"), t);
+        }
         Properties p = new Properties();
         p.put("user", env("SNOWFLAKE_USER"));
         p.put("password", env("SNOWFLAKE_PASSWORD"));
@@ -39,8 +59,48 @@ public class Client {
     // -- rendering ---------------------------------------------------------
     static final char[] HEX = "0123456789abcdef".toCharArray();
 
+    // A Trino ARRAY, MAP or ROW as JSON text: numbers stay numbers, every other leaf renders by the rule.
+    static String json(Object v) {
+        if (v == null) return "null";
+        if (v instanceof Boolean) return v.toString();
+        if (v instanceof Integer || v instanceof Long || v instanceof Short || v instanceof Byte
+                || v instanceof Double || v instanceof Float) return v.toString();
+        if (v instanceof java.sql.Array) {
+            try { return json(((java.sql.Array) v).getArray()); } catch (SQLException e) { return Json.write(String.valueOf(v)); }
+        }
+        if (v instanceof Object[]) return json(Arrays.asList((Object[]) v));
+        if (v instanceof List) {
+            StringBuilder b = new StringBuilder("[");
+            for (Object o : (List<?>) v) { if (b.length() > 1) b.append(", "); b.append(json(o)); }
+            return b.append("]").toString();
+        }
+        if (v instanceof Map) {
+            StringBuilder b = new StringBuilder("{");
+            for (Map.Entry<?, ?> e : ((Map<?, ?>) v).entrySet()) {
+                if (b.length() > 1) b.append(", ");
+                b.append(Json.write(String.valueOf(e.getKey()))).append(": ").append(json(e.getValue()));
+            }
+            return b.append("}").toString();
+        }
+        if ("io.trino.jdbc.Row".equals(v.getClass().getName())) {  // its fields, by name, in order
+            try {
+                Map<String, Object> m = new LinkedHashMap<>();
+                for (Object f : (List<?>) v.getClass().getMethod("getFields").invoke(v)) {
+                    Object name = f.getClass().getMethod("getName").invoke(f);
+                    Object fv = f.getClass().getMethod("getValue").invoke(f);
+                    m.put(name instanceof Optional ? String.valueOf(((Optional<?>) name).orElse(null)) : String.valueOf(name), fv);
+                }
+                return json(m);
+            } catch (ReflectiveOperationException e) { return Json.write(v.toString()); }
+        }
+        return Json.write(render(v, null));
+    }
+
     static String render(Object v, String type) {
         if (v == null) return null;
+        if (v instanceof java.sql.Array || v instanceof Map || v instanceof List || v instanceof Object[]
+                || "io.trino.jdbc.Row".equals(v.getClass().getName())) return json(v);
+        if (v instanceof java.time.temporal.TemporalAccessor) return v.toString();
         if (v instanceof Boolean) return ((Boolean) v) ? "true" : "false";
         if (v instanceof byte[]) {
             byte[] b = (byte[]) v; char[] out = new char[b.length * 2];
@@ -59,6 +119,9 @@ public class Client {
         // package, so by its public toZonedDateTime()); render that zone, not UTC.
         if (v instanceof Timestamp) {
             if (type != null && type.toUpperCase().contains("NTZ")) return ((Timestamp) v).toLocalDateTime().toString();
+            // Trino's timestamp(p) without a zone is a wall-clock time, as Snowflake's NTZ is.
+            if (type != null && type.toLowerCase().startsWith("timestamp") && !type.toLowerCase().contains("time zone"))
+                return ((Timestamp) v).toLocalDateTime().toString();
             try {
                 Object z = v.getClass().getMethod("toZonedDateTime").invoke(v);
                 return ((java.time.ZonedDateTime) z).format(java.time.format.DateTimeFormatter.ISO_OFFSET_DATE_TIME);
@@ -115,7 +178,12 @@ public class Client {
     }
 
     static boolean cancelled(SQLException e) {
-        return e.getErrorCode() == 604 || (e.getMessage() != null && e.getMessage().toLowerCase().contains("cancel"));
+        if (e.getErrorCode() == 604) return true;
+        // Trino's driver wraps the cancel: "Error fetching results", caused by a CancellationException. Read the chain.
+        for (Throwable t = e; t != null; t = t.getCause())
+            if (t instanceof CancellationException
+                    || (t.getMessage() != null && t.getMessage().toLowerCase().contains("cancel"))) return true;
+        return false;
     }
 
     @SuppressWarnings("unchecked")
@@ -129,7 +197,7 @@ public class Client {
             switch (action) {
                 case "connect":
                 case "query":
-                    try (PreparedStatement st = conn.prepareStatement("connect".equals(action) ? "SELECT CURRENT_VERSION()" : sql)) {
+                    try (PreparedStatement st = conn.prepareStatement("connect".equals(action) ? (trino ? "SELECT version()" : "SELECT CURRENT_VERSION()") : sql)) {
                         bind(st, "connect".equals(action) ? null : params);
                         try (ResultSet rs = st.executeQuery()) { fetch(rs, r); }
                     }
@@ -199,7 +267,11 @@ public class Client {
     }
 
     @SuppressWarnings("unchecked")
-    public static void main(String[] args) throws Exception {
+    public static void main(String[] argv) throws Exception {
+        List<String> rest = new ArrayList<>(Arrays.asList(argv));
+        int d = rest.indexOf("--driver");
+        if (d >= 0) { trino = "trino".equals(rest.get(d + 1)); rest.remove(d + 1); rest.remove(d); }
+        String[] args = rest.toArray(new String[0]);
         if (args.length == 1 && "--version".equals(args[0])) { System.out.println(version()); return; }
         if (args.length != 2) { System.err.println("usage: Client <actions.json> <results.json>"); System.exit(2); }
         Map<String, Object> in = (Map<String, Object>) Json.parse(new String(Files.readAllBytes(Paths.get(args[0])), StandardCharsets.UTF_8));

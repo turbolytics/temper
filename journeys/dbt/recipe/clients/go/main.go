@@ -1,7 +1,11 @@
-// A Snowflake client for the driver parity matrix: gosnowflake (Go).
+// A Snowflake or Trino client for the driver parity matrices: gosnowflake or trino-go-client (Go).
 //
 //	client <actions.json> <results.json>
 //	client --version
+//	client --driver trino <actions.json> <results.json>
+//
+// With --driver trino it connects with TRINO_HOST, TRINO_PORT, TRINO_USER, TRINO_CATALOG and
+// TRINO_SCHEMA over plain HTTP, as the runner sets them for the Starburst drivers matrix.
 //
 // It does what a user's code does with the driver and nothing more: values are rendered from
 // exactly what gosnowflake returns through database/sql. The protocol is in
@@ -24,7 +28,11 @@ import (
 	"time"
 
 	sf "github.com/snowflakedb/gosnowflake/v2"
+	"github.com/trinodb/trino-go-client/trino"
 )
+
+// trinoMode: --driver trino, the Starburst drivers matrix.
+var trinoMode bool
 
 type action struct {
 	ID           string   `json:"id"`
@@ -58,15 +66,28 @@ type result struct {
 func version() string {
 	if info, ok := debug.ReadBuildInfo(); ok {
 		for _, d := range info.Deps {
+			if trinoMode {
+				if d.Path == "github.com/trinodb/trino-go-client" {
+					return "trino-go-client " + d.Version
+				}
+				continue
+			}
 			if strings.HasPrefix(d.Path, "github.com/snowflakedb/gosnowflake") {
 				return "gosnowflake " + strings.TrimPrefix(d.Version, "v")
 			}
 		}
 	}
+	if trinoMode {
+		return "trino-go-client unknown"
+	}
 	return "gosnowflake unknown"
 }
 
 func openDB() (*sql.DB, error) {
+	if trinoMode {
+		return sql.Open("trino", fmt.Sprintf("http://%s@%s:%s?catalog=%s&schema=%s", os.Getenv("TRINO_USER"),
+			os.Getenv("TRINO_HOST"), os.Getenv("TRINO_PORT"), os.Getenv("TRINO_CATALOG"), os.Getenv("TRINO_SCHEMA")))
+	}
 	cfg := &sf.Config{
 		Account: os.Getenv("SNOWFLAKE_ACCOUNT"), User: os.Getenv("SNOWFLAKE_USER"),
 		Password: os.Getenv("SNOWFLAKE_PASSWORD"), Role: os.Getenv("SNOWFLAKE_ROLE"),
@@ -82,6 +103,10 @@ func openDB() (*sql.DB, error) {
 var codeRe = regexp.MustCompile(`\b(\d{6})\b`)
 
 func errorOf(err error) *errInfo {
+	var te *trino.ErrTrino
+	if errors.As(err, &te) {
+		return &errInfo{Code: fmt.Sprint(te.ErrorCode), SQLState: te.ErrorName, Message: firstLine(te.Message)}
+	}
 	var se *sf.SnowflakeError
 	if errors.As(err, &se) {
 		return &errInfo{Code: fmt.Sprint(se.Number), SQLState: se.SQLState, Message: firstLine(se.Message)}
@@ -101,21 +126,75 @@ func firstLine(s string) string {
 	return s
 }
 
+// plain: a Trino ARRAY, MAP or ROW as JSON can hold it, every leaf rendered by the protocol's rule.
+func plain(v any) any {
+	switch x := v.(type) {
+	case nil, bool, string, int, int8, int16, int32, int64, float32, float64:
+		return x
+	case []any:
+		out := make([]any, len(x))
+		for i, e := range x {
+			out[i] = plain(e)
+		}
+		return out
+	case map[string]any:
+		out := make(map[string]any, len(x))
+		for k, e := range x {
+			out[k] = plain(e)
+		}
+		return out
+	case trino.Row:
+		if !x.Valid {
+			return nil
+		}
+		out := make(map[string]any, x.Len())
+		for i := 0; i < x.Len(); i++ {
+			out[x.Name(i)] = plain(x.Value(i))
+		}
+		return out
+	default:
+		return *render(x, "")
+	}
+}
+
 func render(v any, dbType string) *string {
 	var s string
+	upper := strings.ToUpper(dbType)
 	switch x := v.(type) {
 	case nil:
 		return nil
+	case trino.Row:
+		if !x.Valid {
+			return nil
+		}
+		b, _ := json.Marshal(plain(x))
+		s = string(b)
+	case []any, map[string]any:
+		b, _ := json.Marshal(plain(x))
+		s = string(b)
 	case bool:
 		s = map[bool]string{true: "true", false: "false"}[x]
 	case []byte:
-		if dbType == "BINARY" {
+		if dbType == "BINARY" || upper == "VARBINARY" {
 			s = hex.EncodeToString(x)
 		} else {
 			s = string(x)
 		}
 	case time.Time:
 		// By the column's SQL type: Go has one time type for DATE, TIME and every TIMESTAMP.
+		switch {
+		case trinoMode && upper == "DATE":
+			s = x.Format("2006-01-02")
+		case trinoMode && strings.HasPrefix(upper, "TIME") && !strings.HasPrefix(upper, "TIMESTAMP") && !strings.Contains(upper, "TIME ZONE"):
+			s = x.Format("15:04:05.999999999")
+		case trinoMode && strings.HasPrefix(upper, "TIMESTAMP") && !strings.Contains(upper, "TIME ZONE"):
+			s = x.Format("2006-01-02T15:04:05.999999999")
+		case trinoMode:
+			s = x.Format(time.RFC3339Nano)
+		}
+		if trinoMode {
+			break
+		}
 		switch dbType {
 		case "DATE":
 			s = x.Format("2006-01-02")
@@ -180,6 +259,9 @@ func run(db *sql.DB, conn *sql.Conn, a action) result {
 		q := a.SQL
 		if a.Action == "connect" {
 			q = "SELECT CURRENT_VERSION()"
+			if trinoMode {
+				q = "SELECT version()"
+			}
 		}
 		rows, err := conn.QueryContext(ctx, q, args(a.Params)...)
 		if err != nil {
@@ -271,6 +353,10 @@ func run(db *sql.DB, conn *sql.Conn, a action) result {
 }
 
 func main() {
+	if len(os.Args) > 2 && os.Args[1] == "--driver" {
+		trinoMode = os.Args[2] == "trino"
+		os.Args = append(os.Args[:1], os.Args[3:]...)
+	}
 	if len(os.Args) > 1 && os.Args[1] == "--version" {
 		fmt.Println(version())
 		return

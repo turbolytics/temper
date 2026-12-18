@@ -5,5 +5,5 @@ label: Trino 484 with federated PostgreSQL and SQL Server
 # seeded with one table of awkward types. The Starburst drivers matrix's Trino OSS target.
 adapter: dbt-trino
 image: trinodb/trino:484@sha256:0d22d9d4333a49dbb3194118d9a14e6726ed90f7eb76afdfe883df90a8b6ece1
-connect: {via: compose, service: trino_federated, port: 8080, user: temper, catalog: lake}
+connect: {via: compose, service: trino-federated, port: 8080, user: temper, catalog: lake}
 fresh: {new_schema: true}

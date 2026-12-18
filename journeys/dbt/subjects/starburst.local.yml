@@ -6,5 +6,5 @@ label: Starburst Enterprise 482-e LTS
 # run gets its own schema in the lake catalog, j_<id>, dropped after the run.
 adapter: dbt-trino
 image: starburstdata/starburst-enterprise:482-e.13@sha256:b188d08149db471bcc231da19dfcae751fe04a00d8601962888bd1bb96251982
-connect: {via: compose, service: starburst_local, port: 8080, user: temper, catalog: lake}
+connect: {via: compose, service: starburst-local, port: 8080, user: temper, catalog: lake}
 fresh: {new_schema: true}
