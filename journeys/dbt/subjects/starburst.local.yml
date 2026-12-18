@@ -1,0 +1,10 @@
+id: starburst.local
+label: Starburst Enterprise 482-e LTS
+# Starburst Enterprise 482-e in Docker, without a license file, on Iceberg: tables on the
+# server's own disk, Iceberg's JDBC catalog in a small PostgreSQL (compose service
+# trino_catalog, started with it). The Starburst drivers matrix's SEP target. Each client
+# run gets its own schema in the lake catalog, j_<id>, dropped after the run.
+adapter: dbt-trino
+image: starburstdata/starburst-enterprise:482-e.13@sha256:b188d08149db471bcc231da19dfcae751fe04a00d8601962888bd1bb96251982
+connect: {via: compose, service: starburst_local, port: 8080, user: temper, catalog: lake}
+fresh: {new_schema: true}
