@@ -234,3 +234,86 @@ def test_oracle_cell_and_reference_dispatch_on_the_runner(tmp_path, snowflake):
                           "--reference-snapshot", str(tmp_path / "ref" / "reference.json.gz")]) == 0
     cell = read_ledger(str(tmp_path / "cell" / "ledger.jsonl"))
     assert cell.runs[0].ending == "completed" and all(v["equal"] for v in cell.runs[0].outputs.values())
+
+
+# -- Trino: each run in its own schema of the lake catalog --------------------------------------------
+TRINO = {"adapter": "dbt-trino",
+         "connect": {"via": "compose", "service": "starburst_local", "port": 8080, "user": "temper",
+                     "catalog": "lake"},
+         "fresh": {"new_schema": True}}
+
+
+def trino_subject(service="starburst_local"):
+    from journeys.subjects import Subject
+    return Subject(id="starburst-enterprise", adapter="dbt-trino", label="SEP",
+                   connect={**TRINO["connect"], "service": service}, fresh={"new_schema": True})
+
+
+@pytest.fixture
+def fake_trino(monkeypatch):
+    """A fake Trino connection that records statements; fail_on(word) makes statements containing it raise."""
+    class Recorder:
+        executed, failing = [], []
+
+        def fail_on(self, word):
+            self.failing.append(word)
+
+    rec = Recorder()
+    rec.executed, rec.failing = [], []
+
+    class Cursor:
+        def execute(self, q, *a):
+            rec.executed.append(q)
+            if any(w in q for w in rec.failing):
+                raise RuntimeError("refused")
+
+        def fetchall(self):
+            return []
+
+    class Conn:
+        def cursor(self):
+            return Cursor()
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(runner_io, "_trino_conn", lambda cp: Conn())
+    return rec
+
+
+def test_trino_session_creates_its_own_schema_and_drops_it(fake_trino):
+    import re
+    with client_run.session_env(trino_subject()) as env:
+        assert env["TRINO_HOST"] == "starburst_local" and env["TRINO_PORT"] == "8080"
+        assert env["TRINO_USER"] == "temper" and env["TRINO_CATALOG"] == "lake"
+        assert re.fullmatch(r"j_[0-9a-f]{8}", env["TRINO_SCHEMA"])
+        assert fake_trino.executed == [f'CREATE SCHEMA lake."{env["TRINO_SCHEMA"]}"']
+    assert fake_trino.executed[-1] == f'DROP SCHEMA lake."{env["TRINO_SCHEMA"]}"'
+
+
+def test_two_sessions_in_one_execution_get_different_schemas(fake_trino):
+    with client_run.session_env(trino_subject()) as a, client_run.session_env(trino_subject()) as b:
+        assert a["TRINO_SCHEMA"] != b["TRINO_SCHEMA"]
+
+
+def test_a_failed_trino_drop_never_replaces_the_runs_outcome(fake_trino):
+    fake_trino.fail_on("DROP")
+    with client_run.session_env(trino_subject()) as env:
+        pass
+    assert env["TRINO_SCHEMA"]
+
+
+def test_a_trino_cell_runs_the_client_with_the_trino_environment(tmp_path, fake_trino):
+    seen = tmp_path / "env.json"
+    path = tmp_path / "client.py"
+    path.write_text(f"#!{sys.executable}\nimport json, os, sys\n"
+                    f"json.dump({{k: v for k, v in os.environ.items() if k.startswith('TRINO_')}}, open({str(seen)!r}, 'w'))\n"
+                    f"json.dump({json.dumps(OK)}, open(sys.argv[2], 'w'))\n")
+    path.chmod(path.stat().st_mode | stat.S_IEXEC)
+    spec = spec_for(str(path))
+    spec["bindings"][1] = binding("warehouse", "starburst-enterprise", "482-e.13", TRINO)
+    cell = client_run.client_cell(spec, str(tmp_path / "out"), ref_of(OK))
+    env = json.loads(seen.read_text())
+    assert env["TRINO_HOST"] == "starburst_local" and env["TRINO_SCHEMA"].startswith("j_")
+    assert cell.runs[0].ending == "completed"
+    assert not any("SNOWFLAKE" in q for q in fake_trino.executed)

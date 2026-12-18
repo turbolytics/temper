@@ -1,9 +1,10 @@
 """Run one client scenario: the actions go to one client program, its results are compared with the reference.
 
 The protocol is in docs/superpowers/plans/2026-12-12-snowflake-driver-parity.md. The runner writes
-actions.json, runs `<client> <actions.json> <results.json>` with the credentials in its environment,
-and reads results.json. Each run gets its own Snowflake database, dropped whatever happens. The ledger
-and the reference snapshot have the same format as a dbt cell's.
+actions.json, runs `<client> <actions.json> <results.json>` with the connection in its environment,
+and reads results.json. Each run gets its own Snowflake database, or on Trino its own schema in the
+lake catalog, dropped whatever happens. The ledger and the reference snapshot have the same format as
+a dbt cell's.
 """
 import gzip
 import json
@@ -12,7 +13,8 @@ import subprocess
 import sys
 import tempfile
 import uuid
-from typing import Optional, Tuple
+from contextlib import contextmanager
+from typing import Dict, Iterator, Optional, Tuple
 
 from journeys import runner_io
 from journeys.client.compare import compare_action
@@ -72,6 +74,54 @@ def _drop(cp: dict, db: str) -> None:
         print(f"could not drop {db}: {type(e).__name__}", file=sys.stderr)
 
 
+def _drop_trino(cp: dict, schema: str) -> None:
+    """Drop the run's schema and its tables (the Iceberg JDBC catalog may refuse CASCADE). A failed drop
+    is logged, never allowed to replace the run's outcome: the server's container goes with the cell."""
+    conn = None
+    try:
+        conn = runner_io._trino_conn(cp)
+        cur = conn.cursor()
+        cur.execute(f'SHOW TABLES FROM {cp["catalog"]}."{schema}"')
+        for (table,) in cur.fetchall():
+            cur.execute(f'DROP TABLE {cp["catalog"]}."{schema}"."{table}"')
+        cur.execute(f'DROP SCHEMA {cp["catalog"]}."{schema}"')
+    except Exception as e:  # noqa: BLE001 - the results stand
+        print(f"could not drop {schema}: {type(e).__name__}", file=sys.stderr)
+    finally:
+        if conn is not None:
+            conn.close()
+
+
+@contextmanager
+def session_env(subject: Subject) -> Iterator[Dict[str, str]]:
+    """The client's connection environment for one run, in a database (Snowflake) or schema (Trino) of
+    its own, dropped on exit whatever happens."""
+    if subject.adapter == "dbt-trino":
+        cp = runner_io._trino_cp(subject)
+        schema = "j_" + uuid.uuid4().hex[:8]
+        conn = runner_io._trino_conn(cp)
+        try:
+            conn.cursor().execute(f'CREATE SCHEMA {cp["catalog"]}."{schema}"')
+        finally:
+            conn.close()
+        try:
+            yield {"TRINO_HOST": cp["host"], "TRINO_PORT": str(cp["port"]), "TRINO_USER": cp["user"],
+                   "TRINO_CATALOG": cp["catalog"], "TRINO_SCHEMA": schema}
+        finally:
+            _drop_trino(cp, schema)
+        return
+    cp = runner_io._sf_cp(subject)
+    db = "J_" + uuid.uuid4().hex[:8].upper()
+    with runner_io._sf_conn(cp) as c:
+        c.cursor().execute(f'CREATE DATABASE "{db}"')
+    try:
+        yield {"SNOWFLAKE_ACCOUNT": cp["account"], "SNOWFLAKE_PASSWORD": cp["password"],
+               "SNOWFLAKE_USER": cp["user"], "SNOWFLAKE_ROLE": cp["role"],
+               "SNOWFLAKE_WAREHOUSE": cp["warehouse"], "SNOWFLAKE_DATABASE": db}
+    finally:
+        _drop(cp, db)
+
+
 def client_for(bindings: list) -> Tuple[str, Subject]:
     """The client program for the driver binding's version, and the warehouse it runs against."""
     driver = next(b for b in bindings if "bin" in (b.get("connect") or {}))
@@ -94,36 +144,28 @@ def client_for(bindings: list) -> Tuple[str, Subject]:
 
 
 def run_actions(client: str, actions: list, subject: Subject, out: str, timeout: int = STEP_TIMEOUT) -> dict:
-    """Run the client in a fresh database; return its redacted results or raise ClientFailed."""
-    cp = runner_io._sf_cp(subject)
+    """Run the client in a fresh database or schema; return its redacted results or raise ClientFailed."""
     secrets = _secrets(subject)
-    db = "J_" + uuid.uuid4().hex[:8].upper()
-    with runner_io._sf_conn(cp) as c:
-        c.cursor().execute(f'CREATE DATABASE "{db}"')
-    try:
-        with tempfile.TemporaryDirectory() as work:
-            actions_path, results_path = os.path.join(work, "actions.json"), os.path.join(work, "results.json")
-            with open(actions_path, "w") as fh:
-                json.dump({"actions": actions}, fh)
-            env = {**os.environ, "SNOWFLAKE_ACCOUNT": cp["account"], "SNOWFLAKE_PASSWORD": cp["password"],
-                   "SNOWFLAKE_USER": cp["user"], "SNOWFLAKE_ROLE": cp["role"],
-                   "SNOWFLAKE_WAREHOUSE": cp["warehouse"], "SNOWFLAKE_DATABASE": db}
-            try:
-                p = subprocess.run([client, actions_path, results_path], cwd=work, env=env, capture_output=True,
-                                   text=True, timeout=timeout)
-                code, stdout, stderr = p.returncode, p.stdout, p.stderr
-            except subprocess.TimeoutExpired as e:
-                code, stdout, stderr = None, e.stdout or "", f"killed after {timeout}s"
-            os.makedirs(os.path.join(out, "logs"), exist_ok=True)
-            with open(os.path.join(out, "logs", f"{os.path.basename(client)}.{db.lower()}.log"), "w") as fh:
-                fh.write(_redact(f"{stdout or ''}\n{stderr or ''}", secrets))
-            if code != 0 or not os.path.exists(results_path):
-                raise ClientFailed(f"client exited {code} without results" if code else "client wrote no results",
-                                   _redact((stderr or "")[-2000:], secrets))
-            with open(results_path) as fh:
-                return _redact(json.load(fh), secrets)
-    finally:
-        _drop(cp, db)
+    with session_env(subject) as session, tempfile.TemporaryDirectory() as work:
+        db = session.get("SNOWFLAKE_DATABASE") or session["TRINO_SCHEMA"]
+        actions_path, results_path = os.path.join(work, "actions.json"), os.path.join(work, "results.json")
+        with open(actions_path, "w") as fh:
+            json.dump({"actions": actions}, fh)
+        env = {**os.environ, **session}
+        try:
+            p = subprocess.run([client, actions_path, results_path], cwd=work, env=env, capture_output=True,
+                               text=True, timeout=timeout)
+            code, stdout, stderr = p.returncode, p.stdout, p.stderr
+        except subprocess.TimeoutExpired as e:
+            code, stdout, stderr = None, e.stdout or "", f"killed after {timeout}s"
+        os.makedirs(os.path.join(out, "logs"), exist_ok=True)
+        with open(os.path.join(out, "logs", f"{os.path.basename(client)}.{db.lower()}.log"), "w") as fh:
+            fh.write(_redact(f"{stdout or ''}\n{stderr or ''}", secrets))
+        if code != 0 or not os.path.exists(results_path):
+            raise ClientFailed(f"client exited {code} without results" if code else "client wrote no results",
+                               _redact((stderr or "")[-2000:], secrets))
+        with open(results_path) as fh:
+            return _redact(json.load(fh), secrets)
 
 
 def client_cell(spec: dict, out: str, reference: Optional[dict]) -> CellResult:
