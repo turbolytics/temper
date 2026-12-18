@@ -37,3 +37,56 @@ def test_the_connectors_type_codes_become_the_type_names_the_comparison_reads():
     assert type_name(1, names) == "REAL" and type_name(0, names) == "FIXED"
     assert type_name("NUMBER") == "NUMBER"  # a driver that already gives a name keeps it
     assert type_name(1) == "1"  # no map: the code, never a guess
+
+
+# -- Trino values (the Starburst drivers) --------------------------------------------------------------
+class NamedRow(tuple):
+    """What trino's Python client returns for a ROW: a tuple that knows its field names."""
+
+    def __new__(cls, values, names):
+        t = super().__new__(cls, values)
+        t._names = names
+        return t
+
+
+def test_trino_nested_values_render_as_json_without_raising():
+    import json
+    assert json.loads(render([Decimal("1.50"), None, datetime(2024, 1, 1, 12)])) == ["1.50", None, "2024-01-01T12:00:00"]
+    assert json.loads(render({"b": 2, "a": 1})) == {"a": 1, "b": 2}
+    assert json.loads(render(NamedRow((1, "x"), ["a", "b"]))) == {"a": 1, "b": "x"}
+    assert json.loads(render(NamedRow((None, None), ["a", "b"]))) == {"a": None, "b": None}
+    assert json.loads(render((1, "x"))) == [1, "x"]
+
+
+def test_trino_scalars_keep_what_the_driver_gave():
+    import ipaddress
+    import uuid
+    assert render("2024-01-01 12:34:56.123456789012") == "2024-01-01 12:34:56.123456789012"  # a string keeps all 12 digits
+    assert render(datetime(2024, 1, 1, 12, 34, 56, 123456)) == "2024-01-01T12:34:56.123456"  # Python's limit, no error
+    assert render(uuid.UUID("a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11")) == "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11"
+    assert render(ipaddress.ip_address("2001:db8::1")) == "2001:db8::1"
+    assert render(Decimal("99999999999999999999999999999999999999")) == "99999999999999999999999999999999999999"
+
+
+def test_a_driver_that_cant_connect_writes_an_error_result_and_exits_0(tmp_path, monkeypatch):
+    import json
+    import client
+    monkeypatch.setattr(client, "connect", lambda driver: (_ for _ in ()).throw(RuntimeError("HY024 autocommit off")))
+    monkeypatch.setattr(client, "driver_version", lambda driver: "starburst-odbc 3.2.6.286")
+    actions, results = tmp_path / "a.json", tmp_path / "r.json"
+    actions.write_text(json.dumps({"actions": [{"id": "connect", "action": "connect"}]}))
+    assert client.main(["--driver", "odbc-starburst", str(actions), str(results)]) == 0
+    got = json.loads(results.read_text())
+    assert got["driver"] == "starburst-odbc 3.2.6.286"
+    assert got["results"][0]["status"] == "error" and "HY024" in got["results"][0]["error"]["message"]
+
+
+def test_the_trino_drivers_report_their_versions(monkeypatch):
+    import client
+    from importlib import metadata
+    monkeypatch.setattr(metadata, "version", lambda pkg: {"trino": "0.341.0", "adbc-driver-manager": "1.13.0"}[pkg])
+    monkeypatch.setenv("TRINO_ADBC_VERSION", "0.9.0")
+    monkeypatch.setenv("STARBURST_ODBC_VERSION", "3.2.6.286")
+    assert client.driver_version("trino") == "trino 0.341.0"
+    assert client.driver_version("adbc-trino") == "adbc-driver-trino 0.9.0"
+    assert client.driver_version("odbc-starburst") == "starburst-odbc 3.2.6.286"

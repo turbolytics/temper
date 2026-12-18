@@ -265,28 +265,6 @@ scenarios:
     cmd:
     - client
     - query
-    - timestamp_9
-    quote: SELECT i, CAST(v AS timestamp(9)) AS v FROM (VALUES (1, '1969-12-31 23:59:59.999999999'), (2, '2024-03-10 02:30:00.123456789'), (3, '9999-12-31 23:59:59.999999999'), (4, NULL)) AS t(i, v) ORDER
-      BY i
-    source: https://trino.io/docs/current/language/types.html
-    read: '2026-12-18'
-    sql: SELECT i, CAST(v AS timestamp(9)) AS v FROM (VALUES (1, '1969-12-31 23:59:59.999999999'), (2, '2024-03-10 02:30:00.123456789'), (3, '9999-12-31 23:59:59.999999999'), (4, NULL)) AS t(i, v) ORDER
-      BY i
-  - phase: run
-    cmd:
-    - client
-    - query
-    - timestamp_12
-    quote: SELECT i, CAST(v AS timestamp(12)) AS v FROM (VALUES (1, '1969-12-31 23:59:59.999999999999'), (2, '2024-03-10 02:30:00.123456789012'), (3, '9999-12-31 23:59:59.999999999999'), (4, NULL)) AS t(i,
-      v) ORDER BY i
-    source: https://trino.io/docs/current/language/types.html
-    read: '2026-12-18'
-    sql: SELECT i, CAST(v AS timestamp(12)) AS v FROM (VALUES (1, '1969-12-31 23:59:59.999999999999'), (2, '2024-03-10 02:30:00.123456789012'), (3, '9999-12-31 23:59:59.999999999999'), (4, NULL)) AS t(i,
-      v) ORDER BY i
-  - phase: run
-    cmd:
-    - client
-    - query
     - timestamp_tz_6
     quote: SELECT i, CAST(v AS timestamp(6) with time zone) AS v FROM (VALUES (1, '2024-03-10 01:59:59.999999 America/Los_Angeles'), (2, '2024-03-10 03:00:00.000001 America/Los_Angeles'), (3, '1969-12-31
       23:59:59.999999 UTC'), (4, '2024-07-01 12:00:00 +05:30'), (5, NULL)) AS t(i, v) ORDER BY i
@@ -350,6 +328,31 @@ scenarios:
     source: https://trino.io/docs/current/language/types.html
     read: '2026-12-18'
     sql: SELECT i, CAST(v AS ipaddress) AS v FROM (VALUES (1, '192.168.0.1'), (2, '2001:db8::1'), (3, '::ffff:10.0.0.1'), (4, NULL)) AS t(i, v) ORDER BY i
+- id: timestamp-precision
+  name: Timestamps finer than microseconds, at their edges
+  steps:
+  - phase: run
+    cmd:
+    - client
+    - query
+    - timestamp_9
+    quote: SELECT i, CAST(v AS timestamp(9)) AS v FROM (VALUES (1, '1969-12-31 23:59:59.999999999'), (2, '2024-03-10 02:30:00.123456789'), (3, '9999-12-31 23:59:59.999999999'), (4, NULL)) AS t(i, v) ORDER
+      BY i
+    source: https://trino.io/docs/current/language/types.html
+    read: '2026-12-18'
+    sql: SELECT i, CAST(v AS timestamp(9)) AS v FROM (VALUES (1, '1969-12-31 23:59:59.999999999'), (2, '2024-03-10 02:30:00.123456789'), (3, '9999-12-31 23:59:59.999999999'), (4, NULL)) AS t(i, v) ORDER
+      BY i
+  - phase: run
+    cmd:
+    - client
+    - query
+    - timestamp_12
+    quote: SELECT i, CAST(v AS timestamp(12)) AS v FROM (VALUES (1, '1969-12-31 23:59:59.999999999999'), (2, '2024-03-10 02:30:00.123456789012'), (3, '9999-12-31 23:59:59.999999999999'), (4, NULL)) AS t(i,
+      v) ORDER BY i
+    source: https://trino.io/docs/current/language/types.html
+    read: '2026-12-18'
+    sql: SELECT i, CAST(v AS timestamp(12)) AS v FROM (VALUES (1, '1969-12-31 23:59:59.999999999999'), (2, '2024-03-10 02:30:00.123456789012'), (3, '9999-12-31 23:59:59.999999999999'), (4, NULL)) AS t(i,
+      v) ORDER BY i
 - id: binds
   name: Bound parameters
   steps:

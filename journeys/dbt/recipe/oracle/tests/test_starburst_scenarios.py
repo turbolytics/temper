@@ -8,7 +8,7 @@ from journeys.client.run import ACTIONS
 
 PATH = os.path.join(os.environ.get("JOURNEYS_ROOT", "/journeys"), "recipe", "clients", "scenarios",
                     "starburst-drivers.yml")
-ORDER = ["connect", "count", "type-lattice", "binds", "errors", "large-result", "cancel", "concurrency",
+ORDER = ["connect", "count", "type-lattice", "timestamp-precision", "binds", "errors", "large-result", "cancel", "concurrency",
          "transaction", "session-settings", "federated-types"]
 DRIVERS = {"trino-python": ("0.341.0", "/clients/bin/trino-python"),
            "trino-jdbc": ("484", "/clients/bin/trino-jdbc"),
@@ -49,10 +49,15 @@ def test_every_driver_maps_its_version_to_its_client():
 
 
 def test_the_timestamp_lattice_covers_every_precision_the_drivers_disagree_on():
-    lattice = {st["cmd"][2]: st["sql"] for st in next(s for s in load()["scenarios"]
-                                                      if s["id"] == "type-lattice")["steps"]}
-    for p in (0, 3, 6, 9, 12):
+    rows = {s["id"]: {st["cmd"][2]: st.get("sql") for st in s["steps"]} for s in load()["scenarios"]}
+    lattice = rows["type-lattice"]
+    for p in (0, 3, 6):
         assert f"timestamp({p})" in lattice[f"timestamp_{p}"], p
+    # Finer than microseconds is its own row: Python's datetime can't hold 9999-12-31 at p >= 9 and ADBC's
+    # Arrow nanoseconds can't either, so in the type lattice the reference (Python) would stop mid-row.
+    assert set(rows["timestamp-precision"]) == {"timestamp_9", "timestamp_12"}
+    for p in (9, 12):
+        assert f"timestamp({p})" in rows["timestamp-precision"][f"timestamp_{p}"] and "9999-12-31" in rows["timestamp-precision"][f"timestamp_{p}"]
     assert "99999999999999999999999999999999999999" in lattice["decimal_38_0"]
     assert "9007199254740993" in lattice["bigint"]  # 2^53 + 1: the first integer a double can't hold
     for st in lattice.values():
