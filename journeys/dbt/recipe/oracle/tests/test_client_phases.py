@@ -29,7 +29,7 @@ def phase_dir(tmp_path, run=None, out=None, raw_log="", prepare_state=None):
     if run is not None:
         (d / "run.json").write_text(json.dumps(run))
     if out is not None:
-        (d / "toolchain-out.json").write_text(json.dumps(out) if not isinstance(out, str) else out)
+        (d / "private" / "toolchain-out.json").write_text(json.dumps(out) if not isinstance(out, str) else out)
     (d / "private" / "run.raw.log").write_text(raw_log)
     return str(d)
 
@@ -171,3 +171,11 @@ def test_judge_names_a_toolchain_that_never_ran(tmp_path, fake_trino):
     row = read_ledger(os.path.join(ev, "ledger.jsonl")).runs[0]
     assert row.ending == "crashed: the client never ran: the toolchain failed to start: exec format error"
     assert fake_trino.executed[-1] == 'DROP SCHEMA lake."j_0123abcd"'
+
+
+def test_judge_reads_the_toolchains_results_only_from_private(tmp_path, fake_trino):
+    """The executor keeps the toolchain's raw results in private/, which is never uploaded: judge redacts them."""
+    ev = phase_dir(tmp_path, run=RAN, out=OK, prepare_state={"schema": "j_0123abcd", "error": None})
+    os.rename(os.path.join(ev, "private", "toolchain-out.json"), os.path.join(ev, "toolchain-out.json"))
+    phases.judge(trino_spec(), ev, ref_of(OK), is_reference=False)
+    assert read_ledger(os.path.join(ev, "ledger.jsonl")).runs[0].ending.startswith("crashed: malformed results")

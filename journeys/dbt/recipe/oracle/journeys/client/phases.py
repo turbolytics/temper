@@ -8,7 +8,7 @@ the evidence folder (`out`):
   io/in.json            prepare: the actions and the connection, never a secret value (read-only to the toolchain)
   prepare.json          prepare: what it made ({"schema"} or {"database"}) or why it couldn't ({"error"})
   run.json              executor: how the toolchain ended (exit_code, seconds, timed_out, missing, oversized, not_regular)
-  toolchain-out.json    executor: the toolchain's out.json, copied out only if it was a regular file under the cap
+  private/toolchain-out.json  executor: the toolchain's out.json, copied out only if a regular file under the cap (never uploaded: judge redacts what it keeps)
   private/run.raw.log   executor: the toolchain's output, never uploaded
   run.log               judge: the same output, redacted
   ledger.jsonl or reference.json.gz   judge: as `oracle cell` or `oracle reference` writes them
@@ -114,7 +114,7 @@ def judge(spec: dict, out: str, reference: Optional[dict], is_reference: bool) -
         judged = None
         if failure is None:
             try:  # the toolchain's file, read and compared: anything it makes us trip on is the cell's crash
-                results = _redact(_results(os.path.join(out, "toolchain-out.json")), secrets)
+                results = _redact(_results(os.path.join(out, "private", "toolchain-out.json")), secrets)
                 judged = (reference_from_results(spec, actions, results) if is_reference
                           else results_cell(spec, actions, results, reference, subject))
             except Exception as e:  # noqa: BLE001

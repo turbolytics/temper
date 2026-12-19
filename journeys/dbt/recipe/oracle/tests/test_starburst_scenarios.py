@@ -8,8 +8,10 @@ from journeys.client.run import ACTIONS
 
 PATH = os.path.join(os.environ.get("JOURNEYS_ROOT", "/journeys"), "recipe", "clients", "scenarios",
                     "starburst-drivers.yml")
-ORDER = ["connect", "count", "type-lattice", "timestamp-precision", "binds", "errors", "large-result", "cancel", "concurrency",
-         "transaction", "session-settings", "federated-types"]
+# Prefixed: scenario slugs are public on the platform, and the Snowflake driver file uses the plain names.
+ORDER = ["trino-" + s for s in ("connect", "count", "type-lattice", "timestamp-precision", "binds", "errors",
+                                "large-result", "cancel", "concurrency", "transaction", "session-settings",
+                                "federated-types")]
 DRIVERS = {"trino-python": ("0.341.0", "/clients/bin/trino-python"),
            "trino-jdbc": ("484", "/clients/bin/trino-jdbc"),
            "trino-go": ("v1.6.0", "/clients/bin/trino-go"),
@@ -39,7 +41,7 @@ def test_starburst_scenarios_load_and_attribute_every_step():
 
 def test_only_federated_types_is_limited_to_a_warehouse():
     limited = {s["id"]: s["warehouse"] for s in load()["scenarios"] if "warehouse" in s}
-    assert limited == {"federated-types": "trino-federated"}
+    assert limited == {"trino-federated-types": "trino-federated"}
 
 
 def test_every_driver_maps_its_version_to_its_client():
@@ -50,14 +52,14 @@ def test_every_driver_maps_its_version_to_its_client():
 
 def test_the_timestamp_lattice_covers_every_precision_the_drivers_disagree_on():
     rows = {s["id"]: {st["cmd"][2]: st.get("sql") for st in s["steps"]} for s in load()["scenarios"]}
-    lattice = rows["type-lattice"]
+    lattice = rows["trino-type-lattice"]
     for p in (0, 3, 6):
         assert f"timestamp({p})" in lattice[f"timestamp_{p}"], p
     # Finer than microseconds is its own row: Python's datetime can't hold 9999-12-31 at p >= 9 and ADBC's
     # Arrow nanoseconds can't either, so in the type lattice the reference (Python) would stop mid-row.
-    assert set(rows["timestamp-precision"]) == {"timestamp_9", "timestamp_12"}
+    assert set(rows["trino-timestamp-precision"]) == {"timestamp_9", "timestamp_12"}
     for p in (9, 12):
-        assert f"timestamp({p})" in rows["timestamp-precision"][f"timestamp_{p}"] and "9999-12-31" in rows["timestamp-precision"][f"timestamp_{p}"]
+        assert f"timestamp({p})" in rows["trino-timestamp-precision"][f"timestamp_{p}"] and "9999-12-31" in rows["trino-timestamp-precision"][f"timestamp_{p}"]
     assert "99999999999999999999999999999999999999" in lattice["decimal_38_0"]
     assert "9007199254740993" in lattice["bigint"]  # 2^53 + 1: the first integer a double can't hold
     for st in lattice.values():
@@ -68,5 +70,11 @@ def test_only_the_errors_scenario_expects_errors_and_only_the_session_zone_compa
     rules = {(s["id"], st["cmd"][2]): (st.get("expect"), st.get("compare"))
              for s in load()["scenarios"] for st in s["steps"]}
     assert {k for k, (e, _) in rules.items() if e is not None} == {
-        ("errors", "syntax"), ("errors", "missing-table"), ("errors", "division-by-zero")}
-    assert {k for k, (_, c) in rules.items() if c is not None} == {("session-settings", "zoned")}
+        ("trino-errors", "syntax"), ("trino-errors", "missing-table"), ("trino-errors", "division-by-zero")}
+    assert {k for k, (_, c) in rules.items() if c is not None} == {("trino-session-settings", "zoned")}
+
+
+def test_no_starburst_scenario_shares_a_slug_with_the_snowflake_drivers():
+    with open(PATH.replace("starburst-drivers.yml", "snowflake-drivers.yml")) as fh:
+        snowflake = {s["id"] for s in yaml.safe_load(fh)["scenarios"]}
+    assert not snowflake & {s["id"] for s in load()["scenarios"]}

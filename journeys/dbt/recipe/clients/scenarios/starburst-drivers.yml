@@ -1,4 +1,4 @@
-comment: 'The Starburst driver scenarios (runner.client), run on SEP 482-e and on Trino 484 with federated sources. One implementation per scenario; each step is a client protocol action. federated-types
+comment: 'The Starburst driver scenarios (runner.client), run on SEP 482-e and on Trino 484 with federated sources. One implementation per scenario; each step is a client protocol action. trino-federated-types
   runs only on trino-federated: SEP''s PostgreSQL and SQL Server connectors are documented as needing a license. See docs/superpowers/specs/2026-12-18-starburst-matrix-design.md. drivers: each driver''s
   version and the client the runner image holds for it, read by tp import clients.'
 drivers:
@@ -33,7 +33,7 @@ drivers:
   bin:
     3.2.6.286: /clients/bin/starburst-odbc
 scenarios:
-- id: connect
+- id: trino-connect
   name: Connect
   steps:
   - phase: run
@@ -53,7 +53,7 @@ scenarios:
     source: https://trino.io/docs/current/client.html
     read: '2026-12-18'
     sql: SELECT version() IS NOT NULL AS ok
-- id: count
+- id: trino-count
   name: SELECT count(*)
   steps:
   - phase: run
@@ -83,7 +83,7 @@ scenarios:
     source: https://trino.io/docs/current/sql/select.html
     read: '2026-12-18'
     sql: SELECT count(*) AS n FROM t
-- id: type-lattice
+- id: trino-type-lattice
   name: Every Trino type, at its edges
   steps:
   - phase: run
@@ -328,7 +328,7 @@ scenarios:
     source: https://trino.io/docs/current/language/types.html
     read: '2026-12-18'
     sql: SELECT i, CAST(v AS ipaddress) AS v FROM (VALUES (1, '192.168.0.1'), (2, '2001:db8::1'), (3, '::ffff:10.0.0.1'), (4, NULL)) AS t(i, v) ORDER BY i
-- id: timestamp-precision
+- id: trino-timestamp-precision
   name: Timestamps finer than microseconds, at their edges
   steps:
   - phase: run
@@ -353,7 +353,7 @@ scenarios:
     read: '2026-12-18'
     sql: SELECT i, CAST(v AS timestamp(12)) AS v FROM (VALUES (1, '1969-12-31 23:59:59.999999999999'), (2, '2024-03-10 02:30:00.123456789012'), (3, '9999-12-31 23:59:59.999999999999'), (4, NULL)) AS t(i,
       v) ORDER BY i
-- id: binds
+- id: trino-binds
   name: Bound parameters
   steps:
   - phase: run
@@ -400,7 +400,7 @@ scenarios:
     params:
     - '9007199254740993'
     - quote ' and backslash \
-- id: errors
+- id: trino-errors
   name: Errors
   steps:
   - phase: run
@@ -433,7 +433,7 @@ scenarios:
     read: '2026-12-18'
     sql: SELECT 1 / 0 AS x
     expect: error
-- id: large-result
+- id: trino-large-result
   name: A large result, paged
   steps:
   - phase: run
@@ -446,7 +446,7 @@ scenarios:
     source: https://trino.io/docs/current/functions/array.html
     read: '2026-12-18'
     sql: SELECT (a.x - 1) * 10 + b.y AS id, to_hex(md5(to_utf8(CAST((a.x - 1) * 10 + b.y AS varchar)))) AS h FROM UNNEST(sequence(1, 10000)) AS a(x) CROSS JOIN UNNEST(sequence(1, 10)) AS b(y) ORDER BY id
-- id: cancel
+- id: trino-cancel
   name: Cancel a running query
   steps:
   - phase: run
@@ -459,7 +459,7 @@ scenarios:
     read: '2026-12-18'
     sql: SELECT count(*) FROM UNNEST(sequence(1, 10000)) AS a(x) CROSS JOIN UNNEST(sequence(1, 10000)) AS b(y) CROSS JOIN UNNEST(sequence(1, 10000)) AS c(z)
     cancel_after_s: 2
-- id: concurrency
+- id: trino-concurrency
   name: Queries at once
   steps:
   - phase: run
@@ -472,7 +472,7 @@ scenarios:
     read: '2026-12-18'
     sql: SELECT 42 AS answer
     n: 8
-- id: transaction
+- id: trino-transaction
   name: A rolled-back transaction
   steps:
   - phase: run
@@ -520,7 +520,7 @@ scenarios:
     source: https://trino.io/docs/current/sql/select.html
     read: '2026-12-18'
     sql: SELECT count(*) AS n FROM x
-- id: session-settings
+- id: trino-session-settings
   name: Session time zone
   steps:
   - phase: run
@@ -542,7 +542,7 @@ scenarios:
     read: '2026-12-18'
     sql: SELECT current_timezone() AS z, from_unixtime(1719835200) AS t
     compare: wall_clock
-- id: federated-types
+- id: trino-federated-types
   name: Federated types through Trino
   warehouse: trino-federated
   steps:

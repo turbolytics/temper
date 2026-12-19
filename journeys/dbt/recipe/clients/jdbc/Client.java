@@ -120,7 +120,7 @@ public class Client {
         if (v instanceof Timestamp) {
             if (type != null && type.toUpperCase().contains("NTZ")) return ((Timestamp) v).toLocalDateTime().toString();
             // Trino's timestamp(p) without a zone is a wall-clock time, as Snowflake's NTZ is.
-            if (type != null && type.toLowerCase().startsWith("timestamp") && !type.toLowerCase().contains("time zone"))
+            if (trino && type != null && type.toLowerCase().startsWith("timestamp") && !type.toLowerCase().contains("time zone"))
                 return ((Timestamp) v).toLocalDateTime().toString();
             try {
                 Object z = v.getClass().getMethod("toZonedDateTime").invoke(v);
