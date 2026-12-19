@@ -29,7 +29,15 @@ echo "$images" | while read -r slug version plat context dockerfile arg; do
   [ "$arg" = - ] || set -- "$@" --build-arg "$arg"
   echo "building $ref ($plat)" >&2
   docker buildx build "$@" "$here/$context" >&2
-  digest="$(docker buildx imagetools inspect "$ref" | awk '/^Digest:/ {print $2; exit}')"
+  # The digest the registry serves for the tag, from its own header (buildx imagetools can't always read a
+  # plain-HTTP local registry). A local registry speaks HTTP; any other, HTTPS.
+  case "$registry" in localhost:*|127.0.0.1:*) scheme=http;; *) scheme=https;; esac
+  digest="$(curl -fsSI "$scheme://$registry/v2/temper-client-$slug/manifests/$version" \
+    -H 'Accept: application/vnd.oci.image.index.v1+json' \
+    -H 'Accept: application/vnd.docker.distribution.manifest.list.v2+json' \
+    -H 'Accept: application/vnd.oci.image.manifest.v1+json' \
+    -H 'Accept: application/vnd.docker.distribution.manifest.v2+json' \
+    | tr -d '\r' | awk -F': ' 'tolower($1) == "docker-content-digest" {print $2; exit}')"
   [ -n "$digest" ] || { echo "no digest for $ref" >&2; exit 1; }
   pinned="$registry/temper-client-$slug@$digest"
   pin_platform=""
