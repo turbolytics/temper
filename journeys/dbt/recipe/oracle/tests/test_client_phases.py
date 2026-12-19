@@ -162,3 +162,12 @@ def test_prepare_that_cant_list_the_actions_creates_nothing(tmp_path, fake_trino
     with pytest.raises(ValueError):
         phases.prepare(trino_spec(), out)
     assert fake_trino.executed == []
+
+
+def test_judge_names_a_toolchain_that_never_ran(tmp_path, fake_trino):
+    ev = phase_dir(tmp_path, run={"never_ran": True, "error": "the toolchain failed to start: exec format error"},
+                   prepare_state={"schema": "j_0123abcd", "error": None})
+    phases.judge(trino_spec(), ev, ref_of(OK), is_reference=False)
+    row = read_ledger(os.path.join(ev, "ledger.jsonl")).runs[0]
+    assert row.ending == "crashed: the client never ran: the toolchain failed to start: exec format error"
+    assert fake_trino.executed[-1] == 'DROP SCHEMA lake."j_0123abcd"'

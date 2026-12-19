@@ -61,6 +61,8 @@ def prepare(spec: dict, out: str) -> int:
 
 
 def _why_no_results(run: dict) -> Optional[str]:
+    if run.get("never_ran"):
+        return f"the client never ran: {str(run.get('error') or '')[:300]}"
     if run.get("timed_out"):
         return f"killed after {int(run.get('seconds') or 0)}s"
     if run.get("not_regular"):
