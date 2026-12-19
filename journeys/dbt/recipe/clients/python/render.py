@@ -2,12 +2,26 @@
 
 SQL NULL is None (JSON null); bytes are lowercase hex; booleans are "true"/"false";
 dates, times and timestamps are ISO 8601, with the offset when the value has one;
-dicts and lists (a driver's VARIANT, OBJECT or ARRAY) are JSON text; every other
-value is str() of exactly what the driver returned.
+dicts, lists and tuples (a driver's VARIANT, OBJECT or ARRAY, Trino's MAP, ARRAY or ROW) are JSON
+text, a ROW whose driver names its fields as an object; values nested in them render by the same rule;
+every other value is str() of exactly what the driver returned.
 """
 import json
 from datetime import date, datetime, time
 from typing import Optional
+
+
+def _plain(value):
+    """A nested value as JSON can hold it: containers kept, every leaf rendered by the protocol's rule."""
+    if value is None or isinstance(value, (bool, int, float, str)):
+        return value
+    if isinstance(value, dict):
+        return {str(k): _plain(v) for k, v in value.items()}
+    if isinstance(value, tuple) and getattr(value, "_names", None):  # trino's ROW: a tuple with field names
+        return {name: _plain(v) for name, v in zip(value._names, value)}
+    if isinstance(value, (list, tuple)):
+        return [_plain(v) for v in value]
+    return render(value)
 
 
 def render(value) -> Optional[str]:
@@ -19,8 +33,8 @@ def render(value) -> Optional[str]:
         return bytes(value).hex()
     if isinstance(value, (datetime, date, time)):
         return value.isoformat()
-    if isinstance(value, (dict, list)):
-        return json.dumps(value)
+    if isinstance(value, (dict, list, tuple)):
+        return json.dumps(_plain(value))
     return str(value)
 
 

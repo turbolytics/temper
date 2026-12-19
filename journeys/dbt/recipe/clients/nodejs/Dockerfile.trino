@@ -1,0 +1,8 @@
+# A Starburst drivers toolchain image (client.toolchain_images): the Node.js client on trino-client 0.2.9.
+# Dependencies from the committed lock file. Built by ../build-images.sh.
+FROM node:22-slim@sha256:c88745c2d38bc82ba20d2bdfdb18423b1d2b8968dbcfc6dbae140044ed14b31e
+WORKDIR /client
+COPY package.json package-lock.json trino.js ./
+RUN npm ci --omit=dev --no-audit --no-fund --loglevel=error && [ "$(node trino.js --version)" = "trino-client 0.2.9" ]
+USER 65532:65532
+ENTRYPOINT ["node", "/client/trino.js"]

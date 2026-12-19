@@ -1,0 +1,21 @@
+# A Starburst drivers toolchain image (client.toolchain_images): the Python client with Starburst ODBC V3
+# 3.2.6.286 through pyodbc. Starburst ships it for amd64 only, so this image is amd64 (emulated on an arm64
+# worker). The .deb is pinned by SHA-256 as first downloaded on 2026-12-18; it doesn't register itself, so its
+# template goes into odbcinst.ini, and it needs libkeyutils1. Built by ../build-images.sh.
+FROM --platform=linux/amd64 python:3.12-slim@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14
+RUN apt-get update && apt-get install -y --no-install-recommends unixodbc odbcinst libkeyutils1 curl ca-certificates \
+    && curl -fsSL -o /tmp/starburst-odbc.deb "https://starburstdata-downloads-v2.s3.us-east-2.amazonaws.com/odbc/v3/2026/3.2.6.286/linux/amd64/starburst-odbc_3.2.6-286_amd64.deb" \
+    && echo "1b30982431cac250339ad91936cc5d37b7357bb0ab0e13f1726971adfc3f6b90  /tmp/starburst-odbc.deb" | sha256sum -c - \
+    && apt-get install -y --no-install-recommends /tmp/starburst-odbc.deb \
+    && cat /opt/starburstdata/starburst-odbc/etc/odbcinst.ini.template >> /etc/odbcinst.ini \
+    && rm -f /tmp/starburst-odbc.deb && apt-get purge -y curl && rm -rf /var/lib/apt/lists/* \
+    && pip install --no-cache-dir "pyodbc==5.5.0"
+COPY client.py render.py /client/
+ENV STARBURST_ODBC_VERSION=3.2.6.286 PYTHONDONTWRITEBYTECODE=1
+RUN printf '#!/bin/sh\nexec python /client/client.py --driver odbc-starburst "$@"\n' > /usr/local/bin/client \
+    && chmod +x /usr/local/bin/client \
+    && [ "$(client --version)" = "starburst-odbc 3.2.6.286" ] \
+    && [ "$(dpkg-query -W -f='${Version}' starburst-odbc)" = 3.2.6-286 ] \
+    && odbcinst -q -d | grep -qx '\[Starburst ODBC Driver 64-bit\]'
+USER 65532:65532
+ENTRYPOINT ["/usr/local/bin/client"]
