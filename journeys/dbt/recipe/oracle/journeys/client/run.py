@@ -9,6 +9,7 @@ a dbt cell's.
 import gzip
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -92,10 +93,13 @@ def _drop_trino(cp: dict, schema: str) -> None:
             conn.close()
 
 
-@contextmanager
-def session_env(subject: Subject) -> Iterator[Dict[str, str]]:
-    """The client's connection environment for one run, in a database (Snowflake) or schema (Trino) of
-    its own, dropped on exit whatever happens."""
+TRINO_SCHEMA_NAME = re.compile(r"j_[0-9a-f]{8}")
+SNOWFLAKE_DATABASE_NAME = re.compile(r"J_[0-9A-F]{8}")
+
+
+def open_session(subject: Subject) -> Tuple[Dict[str, str], dict]:
+    """A database (Snowflake) or schema (Trino) of the run's own: the client's connection environment, and
+    the state close_session needs to drop it."""
     if subject.adapter == "dbt-trino":
         cp = runner_io._trino_cp(subject)
         schema = "j_" + uuid.uuid4().hex[:8]
@@ -104,22 +108,39 @@ def session_env(subject: Subject) -> Iterator[Dict[str, str]]:
             conn.cursor().execute(f'CREATE SCHEMA {cp["catalog"]}."{schema}"')
         finally:
             conn.close()
-        try:
-            yield {"TRINO_HOST": cp["host"], "TRINO_PORT": str(cp["port"]), "TRINO_USER": cp["user"],
-                   "TRINO_CATALOG": cp["catalog"], "TRINO_SCHEMA": schema}
-        finally:
-            _drop_trino(cp, schema)
-        return
+        return ({"TRINO_HOST": cp["host"], "TRINO_PORT": str(cp["port"]), "TRINO_USER": cp["user"],
+                 "TRINO_CATALOG": cp["catalog"], "TRINO_SCHEMA": schema}, {"schema": schema})
     cp = runner_io._sf_cp(subject)
     db = "J_" + uuid.uuid4().hex[:8].upper()
     with runner_io._sf_conn(cp) as c:
         c.cursor().execute(f'CREATE DATABASE "{db}"')
+    return ({"SNOWFLAKE_ACCOUNT": cp["account"], "SNOWFLAKE_PASSWORD": cp["password"],
+             "SNOWFLAKE_USER": cp["user"], "SNOWFLAKE_ROLE": cp["role"],
+             "SNOWFLAKE_WAREHOUSE": cp["warehouse"], "SNOWFLAKE_DATABASE": db}, {"database": db})
+
+
+def close_session(subject: Subject, state: dict) -> None:
+    """Drop what open_session made. Never raises, and drops only a name open_session could have made: the
+    state may have passed through a file."""
+    schema, db = (state or {}).get("schema"), (state or {}).get("database")
     try:
-        yield {"SNOWFLAKE_ACCOUNT": cp["account"], "SNOWFLAKE_PASSWORD": cp["password"],
-               "SNOWFLAKE_USER": cp["user"], "SNOWFLAKE_ROLE": cp["role"],
-               "SNOWFLAKE_WAREHOUSE": cp["warehouse"], "SNOWFLAKE_DATABASE": db}
+        if subject.adapter == "dbt-trino" and isinstance(schema, str) and TRINO_SCHEMA_NAME.fullmatch(schema):
+            _drop_trino(runner_io._trino_cp(subject), schema)
+        elif subject.adapter != "dbt-trino" and isinstance(db, str) and SNOWFLAKE_DATABASE_NAME.fullmatch(db):
+            _drop(runner_io._sf_cp(subject), db)
+    except Exception as e:  # noqa: BLE001 - a leftover is named, never allowed to replace the run's outcome
+        print(f"could not close the session: {type(e).__name__}", file=sys.stderr)
+
+
+@contextmanager
+def session_env(subject: Subject) -> Iterator[Dict[str, str]]:
+    """The client's connection environment for one run, in a database (Snowflake) or schema (Trino) of
+    its own, dropped on exit whatever happens."""
+    env, state = open_session(subject)
+    try:
+        yield env
     finally:
-        _drop(cp, db)
+        close_session(subject, state)
 
 
 def client_for(bindings: list) -> Tuple[str, Subject]:
@@ -168,25 +189,53 @@ def run_actions(client: str, actions: list, subject: Subject, out: str, timeout:
             return _redact(json.load(fh), secrets)
 
 
+def warehouse_subject(bindings: list) -> Subject:
+    """The warehouse a client cell runs against: the binding that isn't the driver."""
+    driver = next(b for b in bindings if b.get("role") == "driver" or "bin" in (b.get("connect") or {}))
+    warehouse = next(b for b in bindings if b is not driver)
+    c = warehouse["connect"]
+    connect = dict(c.get("connect", {}))
+    if warehouse.get("host_env"):
+        connect.setdefault("host_env", warehouse["host_env"])
+    if warehouse.get("secret_env"):
+        connect.setdefault("secret_env", warehouse["secret_env"][0])
+    return Subject(id=warehouse["component"], adapter=c.get("adapter", ""), label=warehouse["component"],
+                   connect=connect, fresh=dict(c.get("fresh", {})), teardown=c.get("teardown"))
+
+
+def _empty_cell(spec: dict, subject: Subject, reference: Optional[dict]) -> CellResult:
+    return CellResult(journey=spec["scenario"], subject=subject.id, reference=subject.id + ".reference",
+                      reference_ending=(reference or {}).get("ending"))
+
+
+def crashed_cell(spec: dict, subject: Subject, reference: Optional[dict], message: str, evidence: dict) -> CellResult:
+    """A cell whose client never delivered results: its ending names why."""
+    cell = _empty_cell(spec, subject, reference)
+    cell.runs.append(RunResult(step_outcomes=[], ending=f"crashed: {message}", crash_count=1, evidence=evidence))
+    return cell
+
+
 def client_cell(spec: dict, out: str, reference: Optional[dict]) -> CellResult:
     """One run of the scenario through the cell's driver, compared with the reference's results."""
     actions = actions_from(spec)
     client, subject = client_for(spec["bindings"])
-    ref_tables = (reference or {}).get("tables") or {}
-    cell = CellResult(journey=spec["scenario"], subject=subject.id, reference=subject.id + ".reference",
-                      reference_ending=(reference or {}).get("ending"))
-    rules = step_rules(spec)
     try:
         results = run_actions(client, actions, subject, out)
     except ClientFailed as e:
-        cell.runs.append(RunResult(step_outcomes=[], ending=f"crashed: {e}", crash_count=1,
-                                   evidence={"client": {"stderr": e.stderr}}))
-        return cell
+        return crashed_cell(spec, subject, reference, str(e), {"client": {"stderr": e.stderr}})
     except Exception as e:  # noqa: BLE001 - setup, a misshapen results file: a crash, redacted, not a traceback
         message = _redact(f"{type(e).__name__}: {e}"[:500], _secrets(subject))
-        cell.runs.append(RunResult(step_outcomes=[], ending=f"crashed: {message}", crash_count=1,
-                                   evidence={"runner": {"error": message}}))
-        return cell
+        return crashed_cell(spec, subject, reference, message, {"runner": {"error": message}})
+    return results_cell(spec, actions, results, reference, subject)
+
+
+def results_cell(spec: dict, actions: list, results: dict, reference: Optional[dict],
+                 subject: Optional[Subject] = None) -> CellResult:
+    """The cell from a client's results, each action compared with the reference's."""
+    subject = subject or warehouse_subject(spec["bindings"])
+    ref_tables = (reference or {}).get("tables") or {}
+    cell = _empty_cell(spec, subject, reference)
+    rules = step_rules(spec)
     cell.dbt_version = results.get("driver")
     by_id = {r.get("id"): r for r in results.get("results", [])}
     outcomes, outputs, ending = [], {}, "completed"
@@ -216,6 +265,12 @@ def main_cell(spec: dict, out: str, reference: Optional[dict]) -> int:
     return 0
 
 
+def reference_from_results(spec: dict, actions: list, results: dict) -> dict:
+    """The reference snapshot from the reference driver's results."""
+    return {"ending": _unexpected_error(actions, step_rules(spec), results) or "completed",
+            "tables": {r["id"]: r for r in results.get("results", []) if "id" in r}}
+
+
 def client_reference(spec: dict, out: str) -> dict:
     """oracle reference for a client scenario: run the reference driver once and save its results."""
     os.makedirs(out, exist_ok=True)
@@ -223,8 +278,7 @@ def client_reference(spec: dict, out: str) -> dict:
     actions = actions_from(spec)
     try:
         results = run_actions(client, actions, subject, out)
-        saved = {"ending": _unexpected_error(actions, step_rules(spec), results) or "completed",
-                 "tables": {r["id"]: r for r in results.get("results", []) if "id" in r}}
+        saved = reference_from_results(spec, actions, results)
     except ClientFailed as e:
         saved = {"ending": f"stopped: {e}", "tables": {}}
     except Exception as e:  # noqa: BLE001 - redacted below, like every saved field
