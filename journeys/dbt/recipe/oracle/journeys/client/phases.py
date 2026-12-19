@@ -27,7 +27,7 @@ from journeys.client.run import (actions_from, close_session, crashed_cell, open
 from journeys.run import _redact, write_ledger
 
 MAX_RESULTS = 10_000
-MAX_OUT_BYTES = 64 * 1024 * 1024
+MAX_OUT_BYTES = 8 * 1024 * 1024  # JSON grows ~20x as Python objects: judge runs in 512m
 
 
 def _write_json(path: str, obj) -> None:
@@ -46,6 +46,7 @@ def prepare(spec: dict, out: str) -> int:
     crash, not the machinery's: its error goes to prepare.json, for judge."""
     subject = warehouse_subject(spec["bindings"])
     secrets = _secrets(subject)
+    actions = actions_from(spec)  # before anything is created: a spec it can't read leaves nothing behind
     try:
         env, state = open_session(subject)
     except Exception as e:  # noqa: BLE001 - recorded for judge, redacted
@@ -54,8 +55,8 @@ def prepare(spec: dict, out: str) -> int:
         return 0
     # A secret's value reaches the toolchain by name from the worker, never through a file it can read.
     env = {k: v for k, v in env.items() if v not in secrets}
-    _write_json(os.path.join(out, "io", "in.json"), {"actions": actions_from(spec), "env": env})
-    _write_json(os.path.join(out, "prepare.json"), {**state, "error": None})
+    _write_json(os.path.join(out, "prepare.json"), {**state, "error": None})  # first: judge drops what it names
+    _write_json(os.path.join(out, "io", "in.json"), {"actions": actions, "env": env})
     return 0
 
 
@@ -97,28 +98,32 @@ def judge(spec: dict, out: str, reference: Optional[dict], is_reference: bool) -
     state = _read_json(os.path.join(out, "prepare.json"))  # the executor's own file: missing is our failure
     try:
         raw = os.path.join(out, "private", "run.raw.log")
-        log = open(raw, errors="replace").read() if os.path.exists(raw) else ""
+        log = ""
+        if os.path.exists(raw):
+            with open(raw, errors="replace") as fh:
+                log = fh.read(256 * 1024)  # the executor caps it too
         with open(os.path.join(out, "run.log"), "w") as fh:
             fh.write(_redact(log, secrets))
         failure = state.get("error")
         if failure is None:
             run_path = os.path.join(out, "run.json")
             failure = _why_no_results(_read_json(run_path)) if os.path.exists(run_path) else "the client never ran"
-        results = None
-        if failure is None:
-            try:
-                results = _redact(_results(os.path.join(out, "toolchain-out.json")), secrets)
-            except Exception as e:  # noqa: BLE001 - the toolchain's file: a crash of the cell, not ours
-                failure = _redact(f"malformed results: {type(e).__name__}: {e}"[:300], secrets)
         actions = actions_from(spec)
+        judged = None
+        if failure is None:
+            try:  # the toolchain's file, read and compared: anything it makes us trip on is the cell's crash
+                results = _redact(_results(os.path.join(out, "toolchain-out.json")), secrets)
+                judged = (reference_from_results(spec, actions, results) if is_reference
+                          else results_cell(spec, actions, results, reference, subject))
+            except Exception as e:  # noqa: BLE001
+                failure = _redact(f"malformed results: {type(e).__name__}: {e}"[:300], secrets)
         if is_reference:
-            saved = ({"ending": f"stopped: {failure}", "tables": {}} if failure
-                     else reference_from_results(spec, actions, results))
+            saved = {"ending": f"stopped: {failure}", "tables": {}} if failure else judged
             with gzip.open(os.path.join(out, "reference.json.gz"), "wt") as fh:
                 json.dump(_redact(saved, secrets), fh)
             return 0
         cell = (crashed_cell(spec, subject, reference, failure, {"client": {"log": _redact(log[-2000:], secrets)}})
-                if failure else results_cell(spec, actions, results, reference, subject))
+                if failure else judged)
         ledger = os.path.join(out, "ledger.jsonl")
         if os.path.exists(ledger):
             os.remove(ledger)

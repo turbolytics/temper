@@ -140,3 +140,25 @@ def test_judge_names_no_file_after_out_json(tmp_path, fake_trino):
                    prepare_state={"schema": "j_0123abcd", "error": None})
     phases.judge(trino_spec(), ev, ref_of(OK), is_reference=False)
     assert not (tmp_path / "escaped").exists() and not any("escaped" in f for f in os.listdir(tmp_path))
+
+
+@pytest.mark.parametrize("bad", [{"results": [{"id": ["unhashable"], "status": "ok"}]},
+                                 {"results": [{"id": "c", "status": "error", "error": "a string"}]}])
+def test_judge_turns_results_it_cant_compare_into_a_crash_not_an_exit(tmp_path, fake_trino, bad):
+    ev = phase_dir(tmp_path, run=RAN, out=bad, prepare_state={"schema": "j_0123abcd", "error": None})
+    assert phases.judge(trino_spec(), ev, ref_of(OK), is_reference=False) == 0
+    row = read_ledger(os.path.join(ev, "ledger.jsonl")).runs[0]
+    assert row.ending.startswith("crashed: malformed results"), row.ending
+    assert fake_trino.executed[-1] == 'DROP SCHEMA lake."j_0123abcd"'
+
+
+def test_judge_caps_out_json_well_under_its_memory(tmp_path, fake_trino):
+    assert phases.MAX_OUT_BYTES <= 8 * 1024 * 1024
+
+
+def test_prepare_that_cant_list_the_actions_creates_nothing(tmp_path, fake_trino, monkeypatch):
+    monkeypatch.setattr(phases, "actions_from", lambda spec: (_ for _ in ()).throw(ValueError("not a client step")))
+    out = str(tmp_path / "ev")
+    with pytest.raises(ValueError):
+        phases.prepare(trino_spec(), out)
+    assert fake_trino.executed == []
