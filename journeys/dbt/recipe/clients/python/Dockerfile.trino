@@ -1,0 +1,17 @@
+# A Starburst drivers toolchain image (client.toolchain_images): the Python client with the trino driver
+# (DRIVER=trino) or the ADBC Driver Foundry's Trino driver (DRIVER=adbc-trino). Its entrypoint takes
+# <in.json> <out.json>; it reads its connection from the environment. Built by ../build-images.sh.
+FROM python:3.12-slim@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14
+ARG DRIVER=trino
+RUN pip install --no-cache-dir "trino==0.341.0" \
+    && if [ "$DRIVER" = adbc-trino ]; then \
+         pip install --no-cache-dir "adbc-driver-manager==1.13.0" "pyarrow" "dbc==0.3.1" \
+         && dbc install --level system "trino=0.9.0" \
+         && grep -qx "version = '0.9.0'" /etc/adbc/drivers/trino.toml; fi
+COPY client.py render.py /client/
+ENV TRINO_ADBC_VERSION=0.9.0 PYTHONDONTWRITEBYTECODE=1
+RUN printf '#!/bin/sh\nexec python /client/client.py --driver %s "$@"\n' "$DRIVER" > /usr/local/bin/client \
+    && chmod +x /usr/local/bin/client \
+    && v="$(client --version)" && case "$DRIVER" in trino) [ "$v" = "trino 0.341.0" ];; adbc-trino) [ "$v" = "adbc-driver-trino 0.9.0" ];; *) false;; esac
+USER 65532:65532
+ENTRYPOINT ["/usr/local/bin/client"]
