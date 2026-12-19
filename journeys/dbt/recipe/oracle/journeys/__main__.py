@@ -8,6 +8,8 @@ COMMANDS = {
     "run": "cli_run",
     "cell": "cli_cell",
     "reference": "cli_reference",
+    "prepare": "cli_prepare",  # a phased client cell: ready the server, write io/in.json
+    "judge": "cli_judge",      # a phased client cell: compare the toolchain's results, drop the session
     "page": "page",
     "standalone": "standalone",
     "plan": "plan",

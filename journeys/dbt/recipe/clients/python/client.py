@@ -1,7 +1,10 @@
-"""A Snowflake client for the driver parity matrix: the Python connector, ADBC or ODBC over DB-API.
+"""A Snowflake or Trino client for the driver parity matrices: Python, ADBC or ODBC over DB-API.
 
-    client.py --driver connector|adbc|odbc <actions.json> <results.json>
+    client.py --driver connector|adbc|odbc|trino|adbc-trino|odbc-starburst <actions.json> <results.json>
     client.py --driver connector --version
+
+Trino drivers (the Starburst drivers matrix) connect with TRINO_HOST, TRINO_PORT, TRINO_USER,
+TRINO_CATALOG and TRINO_SCHEMA, over plain HTTP with no password, as the runner sets them.
 
 It does what a user's code does with the driver and nothing more. The protocol is in
 docs/superpowers/plans/2026-12-12-snowflake-driver-parity.md. Credentials come from the
@@ -20,12 +23,21 @@ from importlib import metadata
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from render import render, type_name  # noqa: E402
 
-PACKAGES = {"connector": "snowflake-connector-python", "adbc": "adbc-driver-snowflake", "odbc": "pyodbc"}
+PACKAGES = {"connector": "snowflake-connector-python", "adbc": "adbc-driver-snowflake", "odbc": "pyodbc",
+            "trino": "trino"}
+TRINO_DRIVERS = ("trino", "adbc-trino", "odbc-starburst")
 
 
 def driver_version(driver):
     """<package> <version>. The ODBC column is the Snowflake ODBC driver, not pyodbc: its version is the
     installed package's (dpkg), or SNOWFLAKE_ODBC_VERSION where it isn't installed from a .deb."""
+    if driver == "adbc-trino":  # installed by dbc, not pip: the image records the version it installed
+        return f"adbc-driver-trino {os.environ.get('TRINO_ADBC_VERSION', 'unknown')}"
+    if driver == "odbc-starburst":
+        import subprocess
+        v = os.environ.get("STARBURST_ODBC_VERSION") or subprocess.run(
+            ["dpkg-query", "-W", "-f=${Version}", "starburst-odbc"], capture_output=True, text=True).stdout.strip()
+        return f"starburst-odbc {v or 'unknown'}"
     if driver == "odbc":
         import subprocess
         v = os.environ.get("SNOWFLAKE_ODBC_VERSION") or subprocess.run(
@@ -39,6 +51,8 @@ def env(name):
 
 
 def connect(driver):
+    if driver in TRINO_DRIVERS:
+        return connect_trino(driver)
     if driver == "connector":
         import snowflake.connector
         snowflake.connector.paramstyle = "qmark"
@@ -64,9 +78,27 @@ def connect(driver):
     raise ValueError(f"unknown driver {driver!r}")
 
 
+def connect_trino(driver):
+    host, port, user = env("TRINO_HOST"), int(env("TRINO_PORT") or 8080), env("TRINO_USER")
+    catalog, schema = env("TRINO_CATALOG"), env("TRINO_SCHEMA")
+    if driver == "trino":
+        import trino.dbapi
+        return trino.dbapi.connect(host=host, port=port, user=user, catalog=catalog, schema=schema,
+                                   http_scheme="http")
+    if driver == "adbc-trino":
+        from adbc_driver_manager import dbapi
+        return dbapi.connect(driver="trino", db_kwargs={
+            "uri": f"trino://{user}@{host}:{port}/{catalog}/{schema}?SSL=false"}, autocommit=True)
+    import pyodbc  # odbc-starburst: Starburst's driver refuses a connection with autocommit off
+    return pyodbc.connect(
+        f"Driver={{{os.environ.get('STARBURST_ODBC_DRIVER', 'Starburst ODBC Driver 64-bit')}}};"
+        f"Server={host};Port={port};AuthenticationType=None;UID={user};SSL=0;"
+        f"Catalog={catalog};Schema={schema}", autocommit=True, timeout=60)
+
+
 def error_of(e):
     """Snowflake's error code, SQLSTATE and message, as each driver exposes them."""
-    code = getattr(e, "errno", None) or getattr(e, "vendor_code", None)
+    code = getattr(e, "errno", None) or getattr(e, "vendor_code", None) or getattr(e, "error_code", None)
     sqlstate = getattr(e, "sqlstate", None)
     msg = str(e)
     if code is None and getattr(e, "args", None):  # pyodbc: args = (sqlstate, "[Snowflake]... (1003) ...")
@@ -113,7 +145,7 @@ def do(driver, conn, a):
     try:
         if a["action"] == "connect":
             cur = conn.cursor()
-            cur.execute("SELECT CURRENT_VERSION()")
+            cur.execute("SELECT version()" if driver in TRINO_DRIVERS else "SELECT CURRENT_VERSION()")
             r["columns"], r["types"], r["rows"] = fetch(cur)
         elif a["action"] == "query":
             cur = conn.cursor()

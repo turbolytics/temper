@@ -1,3 +1,4 @@
 PyYAML==6.0.3
 psycopg[binary]==3.3.9
 pytest==8.4.2
+trino==0.341.0
