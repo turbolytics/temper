@@ -1,6 +1,8 @@
 # The Snowflake driver parity clients that need a build (client.snowflake_drivers): each is
-# compiled in its own stage, so the runner carries only the runtimes, not the toolchains.
-FROM golang:1.25 AS client-go
+# compiled in its own stage, so the runner carries only the runtimes, not the toolchains. Go 1.27: the
+# Go client also speaks Trino (trino-go-client v1.6.0 needs it), though the Starburst drivers run from
+# their own images (client.toolchain_images), not from this one.
+FROM golang:1.27 AS client-go
 WORKDIR /src
 COPY recipe/clients/go/ .
 RUN CGO_ENABLED=0 go build -o /out/client .
