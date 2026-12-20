@@ -21,7 +21,7 @@ from concurrent.futures import ThreadPoolExecutor
 from importlib import metadata
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from render import render, type_name  # noqa: E402
+from render import render, server_text, type_name  # noqa: E402
 
 PACKAGES = {"connector": "snowflake-connector-python", "adbc": "adbc-driver-snowflake", "odbc": "pyodbc",
             "trino": "trino"}
@@ -50,9 +50,11 @@ def env(name):
     return os.environ.get(name, "")
 
 
-def connect(driver):
+def connect(driver, raw=False):
+    """raw: values as the server sent them (the reference build's server-side text). Only the Trino Python
+    client has that mode; every other driver ignores it."""
     if driver in TRINO_DRIVERS:
-        return connect_trino(driver)
+        return connect_trino(driver, raw)
     if driver == "connector":
         import snowflake.connector
         snowflake.connector.paramstyle = "qmark"
@@ -78,13 +80,13 @@ def connect(driver):
     raise ValueError(f"unknown driver {driver!r}")
 
 
-def connect_trino(driver):
+def connect_trino(driver, raw=False):
     host, port, user = env("TRINO_HOST"), int(env("TRINO_PORT") or 8080), env("TRINO_USER")
     catalog, schema = env("TRINO_CATALOG"), env("TRINO_SCHEMA")
     if driver == "trino":
         import trino.dbapi
         return trino.dbapi.connect(host=host, port=port, user=user, catalog=catalog, schema=schema,
-                                   http_scheme="http")
+                                   http_scheme="http", legacy_primitive_types=raw)
     if driver == "adbc-trino":
         from adbc_driver_manager import dbapi
         return dbapi.connect(driver="trino", db_kwargs={
@@ -127,16 +129,27 @@ def _names():
         return None
 
 
-def fetch(cur):
+def fetch(cur, raw=False):
+    """Columns, the driver's type names and the rows rendered. raw: the rows are the server's own text
+    (server_text), read with the column types the server named."""
     desc = cur.description or []
     rows = cur.fetchall() if desc else []
     names = _names()
+    if raw:
+        return ([d[0] for d in desc], [str(d[1]) for d in desc],
+                [[server_text(v, str(d[1])) for v, d in zip(row, desc)] for row in rows])
     return ([d[0] for d in desc], [type_name(d[1], names) for d in desc], [[render(v) for v in row] for row in rows])
 
 
 def cancelled(e):
     text = str(e).lower()
     return "cancel" in text or getattr(e, "errno", None) == 604
+
+
+def _raw(driver, a) -> bool:
+    """Whether this action reads the server's own text: the reference build asks (as_text), and only the
+    Trino Python client can answer."""
+    return bool(a.get("as_text")) and driver == "trino"
 
 
 def do(driver, conn, a):
@@ -146,11 +159,11 @@ def do(driver, conn, a):
         if a["action"] == "connect":
             cur = conn.cursor()
             cur.execute("SELECT version()" if driver in TRINO_DRIVERS else "SELECT CURRENT_VERSION()")
-            r["columns"], r["types"], r["rows"] = fetch(cur)
+            r["columns"], r["types"], r["rows"] = fetch(cur, raw=_raw(driver, a))
         elif a["action"] == "query":
             cur = conn.cursor()
             run_sql(cur, a["sql"], a.get("params"))
-            r["columns"], r["types"], r["rows"] = fetch(cur)
+            r["columns"], r["types"], r["rows"] = fetch(cur, raw=_raw(driver, a))
         elif a["action"] == "execute":
             cur = conn.cursor()
             run_sql(cur, a["sql"], a.get("params"))
@@ -264,7 +277,7 @@ def main(argv):
     for a in actions:
         if conn is None and a["action"] != "concurrent":
             try:
-                conn = connect(driver)
+                conn = connect(driver, raw=any(_raw(driver, x) for x in actions))
             except Exception as e:
                 results.append({"id": a["id"], "status": "error", "error": error_of(e), "elapsed_ms": 0})
                 continue

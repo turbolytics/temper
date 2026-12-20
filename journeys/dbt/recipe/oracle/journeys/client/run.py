@@ -36,14 +36,17 @@ class ClientFailed(Exception):
 
 
 def actions_from(spec: dict) -> list:
-    """The protocol's actions, one per step: cmd is ["client", <action>, <id>]."""
+    """The protocol's actions, one per step: cmd is ["client", <action>, <id>]. A reference build's actions
+    ask for text (as_text): its client reads values as the server sent them, so no driver's conversion is the
+    answer key (the client protocol's server-side text)."""
+    as_text = spec.get("kind") == "reference"
     out = []
     for s in spec["implementation"]["steps"]:
         cmd = s["cmd"]
         if len(cmd) != 3 or cmd[0] != "client" or cmd[1] not in ACTIONS:
             raise ValueError(f"not a client step: {cmd!r}")
         out.append({"id": cmd[2], "action": cmd[1], "sql": s.get("sql"), "params": s.get("params"),
-                    "cancel_after_s": s.get("cancel_after_s"), "n": s.get("n")})
+                    "cancel_after_s": s.get("cancel_after_s"), "n": s.get("n"), "as_text": as_text})
     return out
 
 

@@ -1,11 +1,13 @@
 """The Python-based clients render values by the protocol's rule."""
 import os
 import sys
+
+import pytest
 from datetime import date, datetime, time, timezone
 from decimal import Decimal
 
 sys.path.insert(0, os.path.join(os.environ.get("JOURNEYS_ROOT", "/journeys"), "recipe", "clients", "python"))
-from render import render  # noqa: E402
+from render import render, server_text  # noqa: E402
 
 from journeys.client.compare import compare_action  # noqa: E402
 
@@ -71,7 +73,7 @@ def test_trino_scalars_keep_what_the_driver_gave():
 def test_a_driver_that_cant_connect_writes_an_error_result_and_exits_0(tmp_path, monkeypatch):
     import json
     import client
-    monkeypatch.setattr(client, "connect", lambda driver: (_ for _ in ()).throw(RuntimeError("HY024 autocommit off")))
+    monkeypatch.setattr(client, "connect", lambda driver, raw=False: (_ for _ in ()).throw(RuntimeError("HY024 autocommit off")))
     monkeypatch.setattr(client, "driver_version", lambda driver: "starburst-odbc 3.2.6.286")
     actions, results = tmp_path / "a.json", tmp_path / "r.json"
     actions.write_text(json.dumps({"actions": [{"id": "connect", "action": "connect"}]}))
@@ -90,3 +92,33 @@ def test_the_trino_drivers_report_their_versions(monkeypatch):
     assert client.driver_version("trino") == "trino 0.341.0"
     assert client.driver_version("adbc-trino") == "adbc-driver-trino 0.9.0"
     assert client.driver_version("odbc-starburst") == "starburst-odbc 3.2.6.286"
+
+
+
+# The reference build's raw values (the Trino Python client's legacy_primitive_types): the server's own text,
+# normalized to the client protocol.
+@pytest.mark.parametrize("value,ty,text", [
+    ("3q2+7w==", "varbinary", "deadbeef"),
+    ("2024-07-01 08:00:00.000 America/New_York", "timestamp(3) with time zone", "2024-07-01T08:00:00.000-04:00"),
+    ("2024-07-01 12:00:00.000000000000 UTC", "timestamp(12) with time zone", "2024-07-01T12:00:00.000000000000+00:00"),
+    ("23:59:59.999999999999", "time(12)", "23:59:59.999999999999"),
+    ("99999999999999999999999999999999999999", "decimal(38,0)", "99999999999999999999999999999999999999"),
+    ([1, "x"], "row(a integer, b varchar)", '[1, "x"]'),
+    ({"k": 1}, "map(varchar, integer)", '{"k": 1}'),
+    (True, "boolean", "true"),
+])
+def test_server_text_normalizes_raw_values(value, ty, text):
+    assert server_text(value, ty) == text
+
+
+def test_server_text_keeps_null():
+    assert server_text(None, "varchar") is None
+
+
+def test_server_text_fixed_offset():
+    assert server_text("2024-07-01 08:00:00.000 +05:30", "timestamp(3) with time zone") == "2024-07-01T08:00:00.000+05:30"
+
+
+def test_raw_mode_empty_result_renders_empty():
+    assert compare_action({"status": "ok", "columns": ["c"], "rows": []},
+                          {"status": "ok", "columns": ["c"], "rows": []})["equal"] is True

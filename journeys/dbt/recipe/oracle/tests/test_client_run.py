@@ -82,7 +82,7 @@ def test_steps_become_protocol_actions():
     spec = spec_for("/x", steps=[step("connect", "c"), step("query", "q", sql="SELECT 1", params=["a"]),
                                  step("cancel", "x", sql="SELECT SYSTEM$WAIT(30)", cancel_after_s=2),
                                  step("concurrent", "p", sql="SELECT 1", n=8)])
-    base = {"sql": None, "params": None, "cancel_after_s": None, "n": None}
+    base = {"sql": None, "params": None, "cancel_after_s": None, "n": None, "as_text": False}
     assert client_run.actions_from(spec) == [
         {**base, "id": "c", "action": "connect"},
         {**base, "id": "q", "action": "query", "sql": "SELECT 1", "params": ["a"]},
@@ -93,7 +93,7 @@ def test_steps_become_protocol_actions():
 def test_the_runner_keeps_a_steps_compare_rule_and_expected_error_out_of_the_actions():
     spec = spec_for("/x", steps=[step("query", "q", sql="SELECT 1", compare="wall_clock"),
                                  step("query", "e", sql="SELECT 1/0", expect="error")])
-    assert [set(a) for a in client_run.actions_from(spec)] == [{"id", "action", "sql", "params", "cancel_after_s", "n"}] * 2
+    assert [set(a) for a in client_run.actions_from(spec)] == [{"id", "action", "sql", "params", "cancel_after_s", "n", "as_text"}] * 2
     assert client_run.step_rules(spec) == {"q": {"compare": "wall_clock", "expect": None},
                                            "e": {"compare": None, "expect": "error"}}
 
@@ -317,3 +317,11 @@ def test_a_trino_cell_runs_the_client_with_the_trino_environment(tmp_path, fake_
     assert env["TRINO_HOST"] == "starburst-local" and env["TRINO_SCHEMA"].startswith("j_")
     assert cell.runs[0].ending == "completed"
     assert not any("SNOWFLAKE" in q for q in fake_trino.executed)
+
+
+
+def test_a_reference_builds_actions_ask_for_text():
+    """The reference build reads values as the server sent them: the answer key is server-side text."""
+    spec = spec_for("/x")
+    assert all(a["as_text"] for a in client_run.actions_from({**spec, "kind": "reference"}))
+    assert not any(a["as_text"] for a in client_run.actions_from(spec))
