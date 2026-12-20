@@ -188,13 +188,25 @@ static class Client
                 catch (Exception e)
                 {
                     results.Add(new JsonObject { ["id"] = a["id"]?.GetValue<string>(), ["status"] = "error", ["error"] = Error(e), ["elapsed_ms"] = 0 });
+                    WriteResults(args[1], results);
                     continue;
                 }
             }
             results.Add(Run(conn!, a));
+            WriteResults(args[1], results);  // as each action finishes: a crash keeps the steps before it
         }
         conn?.Close();
-        File.WriteAllText(args[1], new JsonObject { ["driver"] = Version(), ["results"] = results }.ToJsonString());
+        WriteResults(args[1], results);
         return 0;
+    }
+
+    // The results file, replaced whole: a temp file in the same folder, then a rename, so a reader never sees
+    // half a file and a crash leaves the results written so far. File.WriteAllText keeps the umask's 0644.
+    static void WriteResults(string path, JsonArray results)
+    {
+        var full = Path.GetFullPath(path);
+        var tmp = Path.Combine(Path.GetDirectoryName(full)!, $".out-{Environment.ProcessId}.json");
+        File.WriteAllText(tmp, new JsonObject { ["driver"] = Version(), ["results"] = JsonNode.Parse(results.ToJsonString()) }.ToJsonString());
+        File.Move(tmp, full, overwrite: true);
     }
 }

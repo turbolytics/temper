@@ -21,7 +21,7 @@ from concurrent.futures import ThreadPoolExecutor
 from importlib import metadata
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from render import render, type_name  # noqa: E402
+from render import render, server_text, type_name  # noqa: E402
 
 PACKAGES = {"connector": "snowflake-connector-python", "adbc": "adbc-driver-snowflake", "odbc": "pyodbc",
             "trino": "trino"}
@@ -50,9 +50,12 @@ def env(name):
     return os.environ.get(name, "")
 
 
-def connect(driver):
+def connect(driver, raw=False, transaction=False):
+    """raw: values as the server sent them (the reference build's server-side text). Only the Trino Python
+    client has that mode; every other driver ignores it. transaction: a connection without autocommit, so
+    what follows runs inside a transaction (begin)."""
     if driver in TRINO_DRIVERS:
-        return connect_trino(driver)
+        return connect_trino(driver, raw, transaction)
     if driver == "connector":
         import snowflake.connector
         snowflake.connector.paramstyle = "qmark"
@@ -78,22 +81,28 @@ def connect(driver):
     raise ValueError(f"unknown driver {driver!r}")
 
 
-def connect_trino(driver):
+def connect_trino(driver, raw=False, transaction=False):
     host, port, user = env("TRINO_HOST"), int(env("TRINO_PORT") or 8080), env("TRINO_USER")
     catalog, schema = env("TRINO_CATALOG"), env("TRINO_SCHEMA")
     if driver == "trino":
         import trino.dbapi
+        from trino.transaction import IsolationLevel
         return trino.dbapi.connect(host=host, port=port, user=user, catalog=catalog, schema=schema,
-                                   http_scheme="http")
+                                   http_scheme="http", legacy_primitive_types=raw,
+                                   isolation_level=IsolationLevel.READ_COMMITTED if transaction
+                                   else IsolationLevel.AUTOCOMMIT)
     if driver == "adbc-trino":
         from adbc_driver_manager import dbapi
         return dbapi.connect(driver="trino", db_kwargs={
-            "uri": f"trino://{user}@{host}:{port}/{catalog}/{schema}?SSL=false"}, autocommit=True)
+            "uri": f"trino://{user}@{host}:{port}/{catalog}/{schema}?SSL=false"}, autocommit=not transaction)
     import pyodbc  # odbc-starburst: Starburst's driver refuses a connection with autocommit off
+    # STARBURST_ODBC_OPTIONS: extra driver options, for checking a setting by hand. Empty in the matrix,
+    # which runs the driver's defaults.
+    extra = os.environ.get("STARBURST_ODBC_OPTIONS", "").strip().strip(";")
     return pyodbc.connect(
         f"Driver={{{os.environ.get('STARBURST_ODBC_DRIVER', 'Starburst ODBC Driver 64-bit')}}};"
         f"Server={host};Port={port};AuthenticationType=None;UID={user};SSL=0;"
-        f"Catalog={catalog};Schema={schema}", autocommit=True, timeout=60)
+        f"Catalog={catalog};Schema={schema}" + (f";{extra}" if extra else ""), autocommit=True, timeout=60)
 
 
 def error_of(e):
@@ -127,16 +136,47 @@ def _names():
         return None
 
 
-def fetch(cur):
+def fetch(cur, raw=False):
+    """Columns, the driver's type names and the rows rendered. raw: the rows are the server's own text
+    (server_text), read with the column types the server named."""
     desc = cur.description or []
     rows = cur.fetchall() if desc else []
     names = _names()
+    if raw:
+        return ([d[0] for d in desc], [str(d[1]) for d in desc],
+                [[server_text(v, str(d[1])) for v, d in zip(row, desc)] for row in rows])
     return ([d[0] for d in desc], [type_name(d[1], names) for d in desc], [[render(v) for v in row] for row in rows])
 
 
 def cancelled(e):
     text = str(e).lower()
     return "cancel" in text or getattr(e, "errno", None) == 604
+
+
+def begin(driver, conn, raw=False):
+    """Open a transaction through the driver's own API, never START TRANSACTION as SQL: the Trino and ADBC
+    clients reconnect without autocommit, ODBC turns autocommit off. A driver's refusal is its result."""
+    if driver in ("trino", "adbc-trino"):
+        conn.close()
+        return connect(driver, raw=raw, transaction=True)
+    conn.autocommit = False
+    return conn
+
+
+def rollback(driver, conn, raw=False):
+    """Roll back through the driver's own API, then go back to autocommit."""
+    conn.rollback()
+    if driver in ("trino", "adbc-trino"):
+        conn.close()
+        return connect(driver, raw=raw)
+    conn.autocommit = True
+    return conn
+
+
+def _raw(driver, a) -> bool:
+    """Whether this action reads the server's own text: the reference build asks (as_text), and only the
+    Trino Python client can answer."""
+    return bool(a.get("as_text")) and driver == "trino"
 
 
 def do(driver, conn, a):
@@ -146,11 +186,11 @@ def do(driver, conn, a):
         if a["action"] == "connect":
             cur = conn.cursor()
             cur.execute("SELECT version()" if driver in TRINO_DRIVERS else "SELECT CURRENT_VERSION()")
-            r["columns"], r["types"], r["rows"] = fetch(cur)
+            r["columns"], r["types"], r["rows"] = fetch(cur, raw=_raw(driver, a))
         elif a["action"] == "query":
             cur = conn.cursor()
             run_sql(cur, a["sql"], a.get("params"))
-            r["columns"], r["types"], r["rows"] = fetch(cur)
+            r["columns"], r["types"], r["rows"] = fetch(cur, raw=_raw(driver, a))
         elif a["action"] == "execute":
             cur = conn.cursor()
             run_sql(cur, a["sql"], a.get("params"))
@@ -250,6 +290,16 @@ def _try(fn, arg):
         return e
 
 
+def write_results(path, version, results):
+    """The results file, replaced whole: a temp file in the same folder, then a rename, so a reader never sees
+    half a file and a crash leaves the results written so far. 0644: the worker reads it as another user."""
+    tmp = os.path.join(os.path.dirname(os.path.abspath(path)), f".out-{os.getpid()}.json")
+    with open(tmp, "w") as fh:
+        json.dump({"driver": version, "results": results}, fh)
+    os.chmod(tmp, 0o644)
+    os.replace(tmp, path)
+
+
 def main(argv):
     driver = argv[argv.index("--driver") + 1]
     rest = [a for i, a in enumerate(argv) if a != "--driver" and (i == 0 or argv[i - 1] != "--driver")]
@@ -261,18 +311,30 @@ def main(argv):
     with open(actions_path) as fh:
         actions = json.load(fh)["actions"]
     results, conn = [], None
+    raw = any(_raw(driver, x) for x in actions)
     for a in actions:
         if conn is None and a["action"] != "concurrent":
             try:
-                conn = connect(driver)
+                conn = connect(driver, raw=raw)
             except Exception as e:
                 results.append({"id": a["id"], "status": "error", "error": error_of(e), "elapsed_ms": 0})
+                write_results(results_path, version, results)
                 continue
+        if a["action"] in ("begin", "rollback"):
+            r, t0 = {"id": a["id"], "status": "ok", "error": None}, time.monotonic()
+            try:
+                conn = (begin if a["action"] == "begin" else rollback)(driver, conn, raw=raw)
+            except Exception as e:  # noqa: BLE001 - the driver's own refusal is the step's result
+                r["status"], r["error"] = "error", error_of(e)
+            r["elapsed_ms"] = int((time.monotonic() - t0) * 1000)
+            results.append(r)
+            write_results(results_path, version, results)
+            continue
         results.append(do(driver, conn, a))
+        write_results(results_path, version, results)  # as each action finishes: a crash keeps the steps before it
     if conn is not None:
         conn.close()
-    with open(results_path, "w") as fh:
-        json.dump({"driver": version, "results": results}, fh)
+    write_results(results_path, version, results)
     return 0
 
 

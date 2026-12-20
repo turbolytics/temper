@@ -6,9 +6,12 @@ dicts, lists and tuples (a driver's VARIANT, OBJECT or ARRAY, Trino's MAP, ARRAY
 text, a ROW whose driver names its fields as an object; values nested in them render by the same rule;
 every other value is str() of exactly what the driver returned.
 """
+import base64
 import json
-from datetime import date, datetime, time
+import re
+from datetime import date, datetime, time, timezone
 from typing import Optional
+from zoneinfo import ZoneInfo
 
 
 def _plain(value):
@@ -45,3 +48,42 @@ def type_name(code, names=None) -> str:
     if names and isinstance(code, int) and not isinstance(code, bool):
         return names.get(code, str(code))
     return str(code)
+
+
+# A zoned timestamp as Trino sends it: "2024-07-01 08:00:00.000 America/New_York", or with "+05:30".
+_ZONED = re.compile(r"^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2})(\.\d+)? (\S+)$")
+_OFFSET = re.compile(r"^[+-]\d{2}:\d{2}$")
+
+
+def _offset_of(day: str, clock: str, zone: str) -> str:
+    """The ISO offset a zone had at that wall-clock time: "-04:00", "+05:30"."""
+    if _OFFSET.match(zone):
+        return zone
+    tz = timezone.utc if zone in ("UTC", "Z") else ZoneInfo(zone)
+    seconds = int(datetime.fromisoformat(f"{day}T{clock}").replace(tzinfo=tz).utcoffset().total_seconds())
+    sign, seconds = ("+" if seconds >= 0 else "-"), abs(seconds)
+    return f"{sign}{seconds // 3600:02d}:{seconds % 3600 // 60:02d}"
+
+
+def server_text(value, trino_type: str) -> Optional[str]:
+    """A value as the Trino server sent it (the Python client's raw mode, legacy_primitive_types), in the
+    protocol's form: varbinary arrives as base64 and becomes lowercase hex, a zoned timestamp's zone name
+    becomes its offset (its fraction kept digit for digit), ROW, ARRAY and MAP become JSON text. Every other
+    value is the server's own text. The reference build reads values this way: no driver's conversion is
+    the answer key."""
+    if value is None:
+        return None
+    ty = (trino_type or "").lower()
+    if ty == "varbinary" and isinstance(value, str):
+        return base64.b64decode(value).hex()
+    if ty.startswith("timestamp") and ty.endswith("with time zone") and isinstance(value, str):
+        m = _ZONED.match(value)
+        if m:
+            day, clock, frac, zone = m.groups()
+            return f"{day}T{clock}{frac or ''}{_offset_of(day, clock, zone)}"
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, (dict, list)):
+        return json.dumps(_plain(value))
+    return str(value)
+

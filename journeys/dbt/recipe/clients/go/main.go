@@ -21,6 +21,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"regexp"
 	"runtime/debug"
 	"strings"
@@ -33,6 +34,23 @@ import (
 
 // trinoMode: --driver trino, the Starburst drivers matrix.
 var trinoMode bool
+
+// tx: the transaction begin opened through database/sql, until rollback. Statements run inside it while
+// it is open: a transaction through the driver's own API, never START TRANSACTION sent as SQL.
+var tx *sql.Tx
+
+// querier is a connection or the open transaction.
+type querier interface {
+	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
+	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
+}
+
+func on(conn *sql.Conn) querier {
+	if tx != nil {
+		return tx
+	}
+	return conn
+}
 
 type action struct {
 	ID           string   `json:"id"`
@@ -263,7 +281,7 @@ func run(db *sql.DB, conn *sql.Conn, a action) result {
 				q = "SELECT version()"
 			}
 		}
-		rows, err := conn.QueryContext(ctx, q, args(a.Params)...)
+		rows, err := on(conn).QueryContext(ctx, q, args(a.Params)...)
 		if err != nil {
 			fail(err)
 			break
@@ -271,8 +289,25 @@ func run(db *sql.DB, conn *sql.Conn, a action) result {
 		if r.Columns, r.Types, r.Rows, err = fetch(rows); err != nil {
 			fail(err)
 		}
+	case "begin":
+		t, err := conn.BeginTx(ctx, nil)
+		if err != nil {
+			fail(err)
+			break
+		}
+		tx = t
+	case "rollback":
+		if tx == nil {
+			fail(errors.New("no transaction to roll back"))
+			break
+		}
+		err := tx.Rollback()
+		tx = nil
+		if err != nil {
+			fail(err)
+		}
 	case "execute":
-		res, err := conn.ExecContext(ctx, a.SQL, args(a.Params)...)
+		res, err := on(conn).ExecContext(ctx, a.SQL, args(a.Params)...)
 		if err != nil {
 			fail(err)
 			break
@@ -393,10 +428,12 @@ func main() {
 		}
 		if err != nil && a.Action != "concurrent" {
 			results = append(results, result{ID: a.ID, Status: "error", Error: errorOf(err)})
+			writeResults(os.Args[2], results)
 			err = nil
 			continue
 		}
 		results = append(results, run(db, conn, a))
+		writeResults(os.Args[2], results) // as each action finishes: a crash keeps the steps before it
 	}
 	if conn != nil {
 		conn.Close()
@@ -404,8 +441,30 @@ func main() {
 	if db != nil {
 		db.Close()
 	}
+	writeResults(os.Args[2], results)
+}
+
+// writeResults replaces the results file whole: a temp file in the same folder, then a rename, so a reader
+// never sees half a file and a crash leaves the results written so far.
+func writeResults(path string, results []result) {
+	if results == nil {
+		results = []result{}
+	}
 	out, _ := json.Marshal(map[string]any{"driver": version(), "results": results})
-	if err := os.WriteFile(os.Args[2], out, 0o644); err != nil {
+	f, err := os.CreateTemp(filepath.Dir(path), ".out-*")
+	if err == nil {
+		// CreateTemp makes it 0600: the worker reads it as another user, so it gets the 0644 a plain write gave.
+		if err = f.Chmod(0o644); err == nil {
+			_, err = f.Write(out)
+		}
+		if cerr := f.Close(); err == nil {
+			err = cerr
+		}
+	}
+	if err == nil {
+		err = os.Rename(f.Name(), path)
+	}
+	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(2)
 	}

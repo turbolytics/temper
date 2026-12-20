@@ -63,8 +63,12 @@ async function query(trino, sql, onId) {
   return { columns: columns || [], rows };
 }
 
+// trino-client hands varbinary over as the server's base64 text: the protocol's bytes are lowercase hex.
+const cell = (v, type) => (type === 'varbinary' && typeof v === 'string' ? Buffer.from(v, 'base64').toString('hex') : render(v));
+
 const fetch = ({ columns, rows }) => ({
-  columns: columns.map((c) => c.name), types: columns.map((c) => c.type), rows: rows.map((r) => r.map(render)),
+  columns: columns.map((c) => c.name), types: columns.map((c) => c.type),
+  rows: rows.map((r) => r.map((v, i) => cell(v, columns[i] && columns[i].type))),
 });
 
 const cancelled = (e) => /cancel/i.test(String(e && (e.message || e.errorName)));
@@ -78,6 +82,8 @@ async function run(trino, a) {
     } else if (a.action === 'query') {
       noBinds(a);
       Object.assign(r, fetch(await query(trino, a.sql)));
+    } else if (a.action === 'begin' || a.action === 'rollback') {
+      throw new QueryError({ message: 'trino-client has no transactions' });
     } else if (a.action === 'execute') {
       noBinds(a);
       await query(trino, a.sql);
@@ -114,14 +120,25 @@ async function run(trino, a) {
   return r;
 }
 
+// The results file, replaced whole after each action: a temp file in the same folder, then a rename, so a
+// reader never sees half a file and a crash leaves the results written so far.
+function writeResults(resultsPath, driver, results) {
+  const tmp = path.join(path.dirname(resultsPath), `.out-${process.pid}.json`);
+  fs.writeFileSync(tmp, JSON.stringify({ driver, results }), { mode: 0o644 });
+  fs.renameSync(tmp, resultsPath);
+}
+
 async function main(argv) {
   if (argv.includes('--version')) { console.log(version()); return 0; }
   const [actionsPath, resultsPath] = argv.filter((x, i) => x !== '--driver' && argv[i - 1] !== '--driver');
   const { actions } = JSON.parse(fs.readFileSync(actionsPath, 'utf8'));
   const trino = connect();
   const results = [];
-  for (const a of actions) results.push(await run(trino, a));
-  fs.writeFileSync(resultsPath, JSON.stringify({ driver: version(), results }));
+  writeResults(resultsPath, version(), results);
+  for (const a of actions) {
+    results.push(await run(trino, a));
+    writeResults(resultsPath, version(), results);
+  }
   return 0;
 }
 

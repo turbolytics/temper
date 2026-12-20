@@ -179,3 +179,32 @@ def test_judge_reads_the_toolchains_results_only_from_private(tmp_path, fake_tri
     os.rename(os.path.join(ev, "private", "toolchain-out.json"), os.path.join(ev, "toolchain-out.json"))
     phases.judge(trino_spec(), ev, ref_of(OK), is_reference=False)
     assert read_ledger(os.path.join(ev, "ledger.jsonl")).runs[0].ending.startswith("crashed: malformed results")
+
+
+# A client that crashes partway keeps the results it wrote (toolchains write each result as it finishes).
+FIRST_ONLY = {"driver": "fake 1.0", "results": [OK["results"][0]]}
+CRASHED = {**RAN, "exit_code": 139}
+
+
+def test_a_crash_keeps_the_results_before_it(tmp_path, fake_trino):
+    ev = phase_dir(tmp_path, run=CRASHED, out=FIRST_ONLY, prepare_state={"schema": "j_0123abcd", "error": None})
+    phases.judge(trino_spec(), ev, ref_of(OK), is_reference=False)
+    row = read_ledger(os.path.join(ev, "ledger.jsonl")).runs[0]
+    assert row.ending == "stopped at step 2: client exited 139"
+    assert row.crash_count == 1
+    assert row.outputs["c"]["equal"] is True
+
+
+def test_a_reference_crash_keeps_its_first_results(tmp_path, fake_trino):
+    ev = phase_dir(tmp_path, run=CRASHED, out=FIRST_ONLY, prepare_state={"schema": "j_0123abcd", "error": None})
+    phases.judge(trino_spec(), ev, None, is_reference=True)
+    saved = json.load(gzip.open(os.path.join(ev, "reference.json.gz"), "rt"))
+    assert saved["ending"] == "stopped at step 2: client exited 139"
+    assert set(saved["tables"]) == {"c"}
+
+
+def test_a_crash_with_no_results_is_unchanged(tmp_path, fake_trino):
+    ev = phase_dir(tmp_path, run={**CRASHED, "missing": True}, prepare_state={"schema": "j_0123abcd", "error": None})
+    phases.judge(trino_spec(), ev, ref_of(OK), is_reference=False)
+    row = read_ledger(os.path.join(ev, "ledger.jsonl")).runs[0]
+    assert row.ending == "crashed: client wrote no results"

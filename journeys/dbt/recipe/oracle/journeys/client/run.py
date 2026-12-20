@@ -23,7 +23,7 @@ from journeys.cli_run import _secrets
 from journeys.run import CellResult, RunResult, _redact, write_ledger
 from journeys.subjects import Subject
 
-ACTIONS = ("connect", "query", "execute", "cancel", "concurrent")
+ACTIONS = ("connect", "query", "execute", "cancel", "concurrent", "begin", "rollback")  # begin, rollback: the driver's own API
 STEP_TIMEOUT = 1800
 
 
@@ -36,14 +36,17 @@ class ClientFailed(Exception):
 
 
 def actions_from(spec: dict) -> list:
-    """The protocol's actions, one per step: cmd is ["client", <action>, <id>]."""
+    """The protocol's actions, one per step: cmd is ["client", <action>, <id>]. A reference build's actions
+    ask for text (as_text): its client reads values as the server sent them, so no driver's conversion is the
+    answer key (the client protocol's server-side text)."""
+    as_text = spec.get("kind") == "reference"
     out = []
     for s in spec["implementation"]["steps"]:
         cmd = s["cmd"]
         if len(cmd) != 3 or cmd[0] != "client" or cmd[1] not in ACTIONS:
             raise ValueError(f"not a client step: {cmd!r}")
         out.append({"id": cmd[2], "action": cmd[1], "sql": s.get("sql"), "params": s.get("params"),
-                    "cancel_after_s": s.get("cancel_after_s"), "n": s.get("n")})
+                    "cancel_after_s": s.get("cancel_after_s"), "n": s.get("n"), "as_text": as_text})
     return out
 
 
@@ -229,9 +232,20 @@ def client_cell(spec: dict, out: str, reference: Optional[dict]) -> CellResult:
     return results_cell(spec, actions, results, reference, subject)
 
 
+def _crash_ending(actions: list, results: dict, crash: Optional[str]) -> Optional[str]:
+    """For a client that crashed partway (crash: why, e.g. "client exited 139"): the ending at the first
+    action it wrote no result for. None when it didn't crash."""
+    if not crash:
+        return None
+    have = {r.get("id") for r in results.get("results", [])}
+    step = next((i for i, a in enumerate(actions, 1) if a["id"] not in have), len(actions))
+    return f"stopped at step {step}: {crash}"
+
+
 def results_cell(spec: dict, actions: list, results: dict, reference: Optional[dict],
-                 subject: Optional[Subject] = None) -> CellResult:
-    """The cell from a client's results, each action compared with the reference's."""
+                 subject: Optional[Subject] = None, crash: Optional[str] = None) -> CellResult:
+    """The cell from a client's results, each action compared with the reference's. crash: the client
+    crashed partway, so the run ends at the first action it wrote no result for, as a crash."""
     subject = subject or warehouse_subject(spec["bindings"])
     ref_tables = (reference or {}).get("tables") or {}
     cell = _empty_cell(spec, subject, reference)
@@ -252,7 +266,9 @@ def results_cell(spec: dict, actions: list, results: dict, reference: Optional[d
             ending = f"stopped at step {i}: {((got.get('error') or {}).get('message') or '')[:200]}"
     evidence = {"results": {r["id"]: {k: r.get(k) for k in ("elapsed_ms", "types", "error")}
                             for r in results.get("results", []) if "id" in r}}
-    cell.runs.append(RunResult(step_outcomes=outcomes, ending=ending, evidence=evidence, outputs=outputs))
+    crashed = _crash_ending(actions, results, crash)
+    cell.runs.append(RunResult(step_outcomes=outcomes, ending=crashed or ending, evidence=evidence, outputs=outputs,
+                               crash_count=1 if crashed else 0))
     return cell
 
 
@@ -265,9 +281,10 @@ def main_cell(spec: dict, out: str, reference: Optional[dict]) -> int:
     return 0
 
 
-def reference_from_results(spec: dict, actions: list, results: dict) -> dict:
-    """The reference snapshot from the reference driver's results."""
-    return {"ending": _unexpected_error(actions, step_rules(spec), results) or "completed",
+def reference_from_results(spec: dict, actions: list, results: dict, crash: Optional[str] = None) -> dict:
+    """The reference snapshot from the reference driver's results. crash: as for results_cell."""
+    return {"ending": _crash_ending(actions, results, crash) or _unexpected_error(actions, step_rules(spec), results)
+            or "completed",
             "tables": {r["id"]: r for r in results.get("results", []) if "id" in r}}
 
 
