@@ -96,23 +96,29 @@ Every row is from production, and the crashes were reproduced locally with `tp r
   odbc column stays on an amd64 worker, as the phased-cells design anticipated. If they crash there
   too, they are driver findings.
 
-### 7. Cancel keeps reading while it waits
+### 7. Cancel and abandoned queries: the worker stalled (found 2026-12-20)
 
-- The cancel step keeps the query's result stream open (reading in the background) until it
-  cancels, so Trino never drops the query as abandoned. The same applies in the Node toolchain.
-- If the `trino-type-lattice` reference on SEP still stops with an abandoned query after this,
-  look at that step on its own.
+- Not a cancel bug. Locally, the cancel step reads `cancelled` for Python, JDBC and Go on both
+  servers, 3 runs in a row each, in about 2 s. The Python reference build cancels too.
+- Run 5's abandoned queries follow stalls of the worker machine. Nothing ran from 16:13:39 to
+  16:56:27 with work queued, and the next cell (Python's cancel on SEP) took 386 s, against 21 s for
+  its second attempt. Node's two abandoned cancels took 418 s and 208 s. Trino abandons a query when
+  its client stops polling for 5 minutes, and a paused Docker VM makes the server's clock jump on
+  resume.
+- The fix is a worker that doesn't stall: an always-on machine, or at least `caffeinate -dims` on a
+  Mac kept on power. Node's "no query id to cancel" is the driver's (see findings).
 
 ### 8. ADBC Arrow conversion
 
 - Not ours. The error comes from `adbc_driver_manager`'s DB-API `fetchall`, which converts Arrow
   values to Python: the path Python users call. It moves to the driver findings.
 
-### 9. Fast loads on `trino-484`
+### 9. Slow loads on `trino-484`: the same stalls (found 2026-12-20)
 
-- Load `trino-count`'s table into a catalog that writes fast on `trino-484`, or load fewer rows if
-  1,000 rows is not what the scenario needs. This is about speed, not correctness: run 5 took
-  7 h 20 min, mostly on these loads.
+- Not the scenario. Locally, `trino-count` takes 1.6 s on `trino-484` (the load 1.2 s), the same as
+  on SEP, and run 5's other `trino-484` cells took about 30 s each with the servers' start.
+- The 26 min and 12 min reference builds sit in the same stretch of the run as the stalls in fix 7.
+  No change to the scenario or the catalog.
 
 ### 10. ODBC on open-source Trino
 
