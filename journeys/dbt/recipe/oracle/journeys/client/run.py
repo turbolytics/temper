@@ -254,9 +254,15 @@ def results_cell(spec: dict, actions: list, results: dict, reference: Optional[d
     by_id = {r.get("id"): r for r in results.get("results", [])}
     outcomes, outputs, ending = [], {}, "completed"
     for i, a in enumerate(actions, 1):
-        got = by_id.get(a["id"]) or {"id": a["id"], "status": "error", "error": {"code": "", "message": "no result"}}
-        outcomes.append("passed" if got.get("status") in ("ok", "cancelled") else "failed")
+        got = by_id.get(a["id"])
         ref = ref_tables.get(a["id"])
+        if got is None:  # the client never ran it: a difference, whatever the reference did there
+            outcomes.append("failed")
+            outputs[a["id"]] = {"equal": False, "difference": "no result", "rule": rules[a["id"]]["compare"]}
+            if ending == "completed" and (ref or {}).get("status") in ("ok", "cancelled"):
+                ending = f"stopped at step {i}: no result"
+            continue
+        outcomes.append("passed" if got.get("status") in ("ok", "cancelled") else "failed")
         if ref is None:
             outputs[a["id"]] = {"equal": False, "difference": "not run on the reference",
                                 "rule": rules[a["id"]]["compare"]}

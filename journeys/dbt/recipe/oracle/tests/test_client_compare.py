@@ -140,8 +140,6 @@ def test_rowcount_zero_still_differs():
 
 
 @pytest.mark.parametrize("a,b,equal", [
-    ('[1, "x"]', '{"a": 1, "b": "x"}', True),     # a ROW with and without field names
-    ('[1, "x"]', '{"a": 1, "b": "y"}', False),
     ("23:59:59.999999999999", "23:59:59.999999999", False),   # 12 digits against 9
     ("12:34:56.1234567890", "12:34:56.123456789", True),      # a trailing zero
     ("2024-03-10 02:30:00.123456789012", "2024-03-10T02:30:00.123456789012", True),
@@ -162,3 +160,24 @@ def test_only_trinos_real_compares_as_32_bits():
     got = {"status": "ok", "columns": ["v"], "rows": [["3.4028234663852886e+38"]]}
     assert compare_action({**ref, "types": ["real"]}, got)["equal"] is True
     assert compare_action({**ref, "types": ["REAL"]}, got)["equal"] is False
+
+
+
+@pytest.mark.parametrize("a,b,equal", [
+    ('[1, "x"]', '{"a": 1, "b": "x"}', True),     # a ROW with and without field names
+    ('[1, "x"]', '{"a": 1, "b": "y"}', False),
+])
+def test_a_row_compares_its_values_in_order(a, b, equal):
+    assert same_value(a, b, as_row=True) is equal
+
+
+@pytest.mark.parametrize("a,b", [('{"a": 1}', '[1]'), ('{"k": [1, 2]}', '[[1, 2]]'), ('{"b": 2, "a": 1}', '[2, 1]')])
+def test_only_a_row_matches_an_object_with_an_array(a, b):
+    """A MAP or JSON object that lost its keys is a difference: name-blind matching is for ROW columns only."""
+    assert same_value(a, b) is False
+    ref = {"status": "ok", "columns": ["v"], "rows": [[a]]}
+    got = {"status": "ok", "columns": ["v"], "rows": [[b]]}
+    assert compare_action({**ref, "types": ["json"]}, got)["equal"] is False
+    assert compare_action({**ref, "types": ["map(varchar, integer)"]}, got)["equal"] is False
+    assert compare_action({**ref, "types": ["row(a integer)"]}, got)["equal"] is True
+    assert compare_action({**ref, "types": ["array(row(a integer))"]}, got)["equal"] is True

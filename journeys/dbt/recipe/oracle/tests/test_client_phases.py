@@ -208,3 +208,23 @@ def test_a_crash_with_no_results_is_unchanged(tmp_path, fake_trino):
     phases.judge(trino_spec(), ev, ref_of(OK), is_reference=False)
     row = read_ledger(os.path.join(ev, "ledger.jsonl")).runs[0]
     assert row.ending == "crashed: client wrote no results"
+
+
+
+def test_a_step_the_client_never_ran_is_never_equal(tmp_path, fake_trino):
+    """A crash at step 1: step 2 has no result. Even where the reference errored, it reads as a difference."""
+    ref = {"driver": "fake 1.0", "results": [OK["results"][0],
+                                            {"id": "q", "status": "error", "error": {"code": "13", "message": "boom"}}]}
+    ev = phase_dir(tmp_path, run=CRASHED, out=FIRST_ONLY, prepare_state={"schema": "j_0123abcd", "error": None})
+    phases.judge(trino_spec(), ev, ref_of(ref), is_reference=False)
+    row = read_ledger(os.path.join(ev, "ledger.jsonl")).runs[0]
+    assert row.outputs["q"]["equal"] is False and row.outputs["q"]["difference"] == "no result"
+
+
+def test_a_timed_out_client_keeps_the_results_before_it(tmp_path, fake_trino):
+    timed_out = {**RAN, "exit_code": 137, "timed_out": True, "seconds": 1800}
+    ev = phase_dir(tmp_path, run=timed_out, out=FIRST_ONLY, prepare_state={"schema": "j_0123abcd", "error": None})
+    phases.judge(trino_spec(), ev, ref_of(OK), is_reference=False)
+    row = read_ledger(os.path.join(ev, "ledger.jsonl")).runs[0]
+    assert row.ending == "stopped at step 2: killed after 1800s"
+    assert row.crash_count == 1 and row.outputs["c"]["equal"] is True

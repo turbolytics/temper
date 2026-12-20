@@ -126,9 +126,9 @@ def judge(spec: dict, out: str, reference: Optional[dict], is_reference: bool) -
             failure = _why_no_results(_read_json(run_path)) if os.path.exists(run_path) else "the client never ran"
         actions = actions_from(spec)
         judged, crash, partial = None, None, None
-        if failure is not None and failure.startswith("client exited"):
+        if failure is not None and failure.startswith(("client exited", "killed after")):
             partial = _partial_results(out, actions, secrets)  # it wrote each result as it finished
-            if partial is not None:  # it did write results, just not all of them
+            if partial is not None:  # it did write results, just not all of them: a crash or a hang at the next step
                 failure, crash = None, failure.replace(" without results", "")
         if failure is None:
             try:  # the toolchain's file, read and compared: anything it makes us trip on is the cell's crash

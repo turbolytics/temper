@@ -96,17 +96,18 @@ def _json(text: str):
         return None
 
 
-def _same_json(a, b) -> bool:
-    """Parsed JSON values. A ROW one driver names ({"a": 1}) and another doesn't ([1]) compares its field
-    values in order: the names are evidence."""
-    if isinstance(a, dict) and isinstance(b, list):
-        return _same_json(list(a.values()), b)
-    if isinstance(a, list) and isinstance(b, dict):
-        return _same_json(a, list(b.values()))
+def _same_json(a, b, as_row: bool = False) -> bool:
+    """Parsed JSON values. as_row: the column is a ROW, so one a driver names ({"a": 1}) and one it doesn't
+    ([1]) compare their field values in order, the names being evidence. Anywhere else an object and an array
+    differ: a MAP or JSON object that lost its keys is a difference."""
+    if as_row and isinstance(a, dict) and isinstance(b, list):
+        return _same_json(list(a.values()), b, as_row)
+    if as_row and isinstance(a, list) and isinstance(b, dict):
+        return _same_json(a, list(b.values()), as_row)
     if isinstance(a, list) and isinstance(b, list):
-        return len(a) == len(b) and all(_same_json(x, y) for x, y in zip(a, b))
+        return len(a) == len(b) and all(_same_json(x, y, as_row) for x, y in zip(a, b))
     if isinstance(a, dict) and isinstance(b, dict):
-        return a.keys() == b.keys() and all(_same_json(a[k], b[k]) for k in a)
+        return a.keys() == b.keys() and all(_same_json(a[k], b[k], as_row) for k in a)
     return a == b
 
 
@@ -115,7 +116,7 @@ def _float32(d: Decimal) -> bytes:
 
 
 def same_value(a: Optional[str], b: Optional[str], as_double: bool = False, wall_clock: bool = False,
-               as_real: bool = False) -> bool:
+               as_real: bool = False, as_row: bool = False) -> bool:
     """Whether two rendered values mean the same thing. as_double: the reference's column is a FLOAT, so two
     printings of one double (Python 5e-324, Java 4.9E-324) are one value. Anywhere else numbers compare
     exactly, so a NUMBER a driver squeezed through a double (9007199254740993 -> ...992) stays different.
@@ -140,7 +141,7 @@ def same_value(a: Optional[str], b: Optional[str], as_double: bool = False, wall
         return _same_instant(ta, tb, wall_clock)
     ja, jb = _json(a), _json(b)
     if ja is not None and jb is not None:
-        return _same_json(ja, jb)
+        return _same_json(ja, jb, as_row)
     return a == b
 
 
@@ -176,7 +177,7 @@ def _rows_difference(ref_rows, got_rows, columns, types=None, wall_clock=False) 
             # Trino names its 32-bit float "real". The Snowflake connector reports every FLOAT as "REAL", a double.
             as_real = name_ == "real"
             if not same_value(x, y, as_double=not as_real and name_.upper() in FLOAT_TYPES, wall_clock=wall_clock,
-                              as_real=as_real):
+                              as_real=as_real, as_row="row(" in name_.lower()):
                 name = columns[c] if columns and c < len(columns) else str(c + 1)
                 return f"row {r}, column {name}: {x!r} vs {y!r}"
     return None
