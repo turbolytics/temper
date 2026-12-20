@@ -15,7 +15,9 @@
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
 import java.sql.*;
 import java.util.*;
 import java.util.concurrent.*;
@@ -202,6 +204,13 @@ public class Client {
                         try (ResultSet rs = st.executeQuery()) { fetch(rs, r); }
                     }
                     break;
+                case "begin":  // a transaction through the driver's own API, never START TRANSACTION as SQL
+                    conn.setAutoCommit(false);
+                    break;
+                case "rollback":
+                    conn.rollback();
+                    conn.setAutoCommit(true);
+                    break;
                 case "execute":
                     try (PreparedStatement st = conn.prepareStatement(sql)) {
                         bind(st, params);
@@ -284,16 +293,29 @@ public class Client {
                     Map<String, Object> r = new LinkedHashMap<>();
                     r.put("id", a.get("id")); r.put("status", "error"); r.put("error", error(e)); r.put("elapsed_ms", 0);
                     results.add(r);
+                    writeResults(args[1], results);
                     continue;
                 }
             }
             results.add(run(conn, a));
+            writeResults(args[1], results);  // as each action finishes: a crash keeps the steps before it
         }
         if (conn != null) conn.close();
+        writeResults(args[1], results);
+        System.exit(0);
+    }
+
+    // The results file, replaced whole: a temp file in the same folder, then a rename, so a reader never sees
+    // half a file and a crash leaves the results written so far.
+    static void writeResults(String path, List<Object> results) throws Exception {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("driver", version()); out.put("results", results);
-        Files.write(Paths.get(args[1]), Json.write(out).getBytes(StandardCharsets.UTF_8));
-        System.exit(0);
+        Path target = Paths.get(path).toAbsolutePath();
+        Path tmp = Files.createTempFile(target.getParent(), ".out-", ".json");
+        Files.write(tmp, Json.write(out).getBytes(StandardCharsets.UTF_8));
+        // createTempFile makes it rw-------: the worker reads it as another user, so it gets the rw-r--r-- a plain write gave.
+        Files.setPosixFilePermissions(tmp, java.nio.file.attribute.PosixFilePermissions.fromString("rw-r--r--"));
+        Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
     }
 
     // -- a minimal JSON reader and writer ------------------------------------

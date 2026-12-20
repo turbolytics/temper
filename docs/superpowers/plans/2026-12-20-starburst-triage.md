@@ -380,5 +380,5 @@ Both start from evidence, so each is a debugging task with a fixed acceptance ch
   4. Run `tp run turbolytics/starburst-drivers`.
   - Expected:
     - no row where the reference build stops;
-    - `trino-transaction`: Python, JDBC and ADBC refuse the write, and Go and Node stop at `begin`;
+    - `trino-transaction`: Python, JDBC, Go and ADBC refuse the write (Trino error code 25), and Node stops at `begin`;
     - no "client wrote no results" except on a crash before the first action.

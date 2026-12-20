@@ -9,6 +9,7 @@
 // environment and are never written anywhere.
 'use strict';
 const fs = require('fs');
+const path = require('path');
 const snowflake = require('snowflake-sdk');
 const VERSION = `snowflake-sdk ${require('snowflake-sdk/package.json').version}`;
 
@@ -136,6 +137,14 @@ async function run(conn, a) {
   return r;
 }
 
+// The results file, replaced whole after each action: a temp file in the same folder, then a rename, so a
+// reader never sees half a file and a crash leaves the results written so far.
+function writeResults(resultsPath, driver, results) {
+  const tmp = path.join(path.dirname(resultsPath), `.out-${process.pid}.json`);
+  fs.writeFileSync(tmp, JSON.stringify({ driver, results }), { mode: 0o644 });
+  fs.renameSync(tmp, resultsPath);
+}
+
 async function main(argv) {
   if (argv.includes('--version')) { console.log(VERSION); return 0; }
   const [actionsPath, resultsPath] = argv;
@@ -144,12 +153,17 @@ async function main(argv) {
   let conn = null;
   for (const a of actions) {
     if (!conn && a.action !== 'concurrent') {
-      try { conn = await connect(); } catch (e) { results.push({ id: a.id, status: 'error', error: errorOf(e), elapsed_ms: 0 }); continue; }
+      try { conn = await connect(); } catch (e) {
+        results.push({ id: a.id, status: 'error', error: errorOf(e), elapsed_ms: 0 });
+        writeResults(resultsPath, VERSION, results);
+        continue;
+      }
     }
     results.push(await run(conn, a));
+    writeResults(resultsPath, VERSION, results);
   }
   if (conn) await new Promise((res) => conn.destroy(() => res()));
-  fs.writeFileSync(resultsPath, JSON.stringify({ driver: VERSION, results }));
+  writeResults(resultsPath, VERSION, results);
   return 0;
 }
 

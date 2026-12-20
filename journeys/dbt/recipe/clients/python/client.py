@@ -287,6 +287,16 @@ def _try(fn, arg):
         return e
 
 
+def write_results(path, version, results):
+    """The results file, replaced whole: a temp file in the same folder, then a rename, so a reader never sees
+    half a file and a crash leaves the results written so far. 0644: the worker reads it as another user."""
+    tmp = os.path.join(os.path.dirname(os.path.abspath(path)), f".out-{os.getpid()}.json")
+    with open(tmp, "w") as fh:
+        json.dump({"driver": version, "results": results}, fh)
+    os.chmod(tmp, 0o644)
+    os.replace(tmp, path)
+
+
 def main(argv):
     driver = argv[argv.index("--driver") + 1]
     rest = [a for i, a in enumerate(argv) if a != "--driver" and (i == 0 or argv[i - 1] != "--driver")]
@@ -305,6 +315,7 @@ def main(argv):
                 conn = connect(driver, raw=raw)
             except Exception as e:
                 results.append({"id": a["id"], "status": "error", "error": error_of(e), "elapsed_ms": 0})
+                write_results(results_path, version, results)
                 continue
         if a["action"] in ("begin", "rollback"):
             r, t0 = {"id": a["id"], "status": "ok", "error": None}, time.monotonic()
@@ -314,12 +325,13 @@ def main(argv):
                 r["status"], r["error"] = "error", error_of(e)
             r["elapsed_ms"] = int((time.monotonic() - t0) * 1000)
             results.append(r)
+            write_results(results_path, version, results)
             continue
         results.append(do(driver, conn, a))
+        write_results(results_path, version, results)  # as each action finishes: a crash keeps the steps before it
     if conn is not None:
         conn.close()
-    with open(results_path, "w") as fh:
-        json.dump({"driver": version, "results": results}, fh)
+    write_results(results_path, version, results)
     return 0
 
 

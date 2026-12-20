@@ -49,8 +49,8 @@ Every row is from production, and the crashes were reproduced locally with `tp r
 - The scenario: create the table (autocommit), `begin`, INSERT, `rollback`, then count. The INSERT
   is expected to fail with Trino's refusal ("Catalog only supports writes using autocommit"), and
   the count is expected to be 0.
-- A driver with no transaction API (the Go and Node clients) records the `begin` step as
-  unsupported, with its own message. That is a capability finding, not a failure of the scenario.
+- A driver with no transaction API (the Node client) records the `begin` step as unsupported, with
+  its own message. That is a capability finding, not a failure of the scenario.
 - The comparison checks that the INSERT failed and that the count is 0. It does not compare
   message text, which differs by driver.
 
@@ -143,8 +143,9 @@ answer key changes once it has a cast table.
   fix 10.
 - **The ADBC Trino driver panics on extreme timestamps,** in Go at `adbc-drivers/trino`
   `trino.go:332` (`trinoTimestampInserter.AppendValue`), and takes the process down.
-- **The Go and Node clients have no transactions. The Node client has no bound parameters.**
-  Unsupported, once fix 1 is in.
+- **The Node client has no transactions and no bound parameters.** Unsupported. The Go client does
+  open transactions through `database/sql` (`BeginTx`): run 5's "Client does not support
+  transactions" came from sending `START TRANSACTION` as SQL, which the old scenario did.
 - **ADBC from Python can't fetch some temporal values:** `adbc_driver_manager`'s DB-API `fetchall`
   stops with "Nanosecond resolution temporal type 86399999999999 is not safely convertible".
 - **The Node client can't cancel a query that hasn't returned rows yet,** because trino-client names
