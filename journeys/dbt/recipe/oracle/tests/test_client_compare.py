@@ -113,3 +113,52 @@ def test_a_row_count_is_compared_only_for_dml():
     assert compare_action(ref, {**ref, "rowcount": 0}, sql="ALTER SESSION SET TIMEZONE = 'UTC'")["equal"]
     assert not compare_action(ref, {**ref, "rowcount": 0}, sql="  insert into T values (1)")["equal"]
     assert not compare_action(ref, {**ref, "rowcount": 0}, sql="DELETE FROM T")["equal"]
+
+
+# The Starburst triage (docs/superpowers/specs/2026-12-20-starburst-triage-design.md): rules that fit what
+# each driver exposes, and the server's own text forms.
+
+@pytest.mark.parametrize("ref,got,equal", [
+    ({"code": "1", "sqlstate": "42000"}, {"code": "", "sqlstate": "42000"}, True),    # ODBC: no Trino code
+    ({"code": "1", "sqlstate": "42000"}, {"code": "", "sqlstate": "22012"}, False),   # SQLSTATE differs
+    ({"code": "1", "sqlstate": ""}, {"code": "", "sqlstate": ""}, True),              # nothing to compare
+    ({"code": "1", "sqlstate": ""}, {"code": "46", "sqlstate": ""}, False),           # both codes, unequal
+])
+def test_error_codes_compare_only_what_both_sides_expose(ref, got, equal):
+    out = compare_action({"status": "error", "error": ref}, {"status": "error", "error": got})
+    assert out["equal"] is equal
+
+
+def test_an_unreported_rowcount_is_not_a_difference():
+    ref, got = {"status": "ok", "rowcount": 1000}, {"status": "ok", "rowcount": None}
+    assert compare_action(ref, got, sql="INSERT INTO t SELECT 1")["equal"] is True
+
+
+def test_rowcount_zero_still_differs():
+    ref, got = {"status": "ok", "rowcount": 1000}, {"status": "ok", "rowcount": 0}
+    assert compare_action(ref, got, sql="INSERT INTO t SELECT 1")["equal"] is False
+
+
+@pytest.mark.parametrize("a,b,equal", [
+    ('[1, "x"]', '{"a": 1, "b": "x"}', True),     # a ROW with and without field names
+    ('[1, "x"]', '{"a": 1, "b": "y"}', False),
+    ("23:59:59.999999999999", "23:59:59.999999999", False),   # 12 digits against 9
+    ("12:34:56.1234567890", "12:34:56.123456789", True),      # a trailing zero
+    ("2024-03-10 02:30:00.123456789012", "2024-03-10T02:30:00.123456789012", True),
+])
+def test_rows_fractions_and_names(a, b, equal):
+    assert same_value(a, b) is equal
+
+
+def test_real_compares_as_a_32_bit_float():
+    assert same_value("3.4028235E38", "3.4028234663852886e+38", as_real=True) is True
+    assert same_value("3.4028235E38", "3.4028234663852886e+38", as_double=True) is False
+
+
+def test_only_trinos_real_compares_as_32_bits():
+    """Trino names its 32-bit float "real". The Snowflake connector reports every FLOAT as "REAL": a double,
+    whose precision loss must still show."""
+    ref = {"status": "ok", "columns": ["v"], "rows": [["3.4028235E38"]]}
+    got = {"status": "ok", "columns": ["v"], "rows": [["3.4028234663852886e+38"]]}
+    assert compare_action({**ref, "types": ["real"]}, got)["equal"] is True
+    assert compare_action({**ref, "types": ["REAL"]}, got)["equal"] is False
