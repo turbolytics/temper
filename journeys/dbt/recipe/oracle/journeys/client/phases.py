@@ -92,6 +92,20 @@ def _results(path: str) -> dict:
     return doc
 
 
+def _partial_results(out: str, actions: list, secrets) -> Optional[dict]:
+    """A crashed client's results when it wrote some but not all: the steps before the crash still compare.
+    None when it wrote none, all of them (the crash came after: a crash as before), or a file we can't read."""
+    path = os.path.join(out, "private", "toolchain-out.json")
+    if not os.path.exists(path):
+        return None
+    try:
+        results = _redact(_results(path), secrets)
+    except Exception:  # noqa: BLE001 - unreadable: the crash stands as it is
+        return None
+    have = {r.get("id") for r in results["results"]}
+    return results if have and any(a["id"] not in have for a in actions) else None
+
+
 def judge(spec: dict, out: str, reference: Optional[dict], is_reference: bool) -> int:
     """Compare the toolchain's results with the reference (a cell) or save them as the reference, then drop
     what prepare made, whatever happened."""
@@ -111,12 +125,16 @@ def judge(spec: dict, out: str, reference: Optional[dict], is_reference: bool) -
             run_path = os.path.join(out, "run.json")
             failure = _why_no_results(_read_json(run_path)) if os.path.exists(run_path) else "the client never ran"
         actions = actions_from(spec)
-        judged = None
+        judged, crash, partial = None, None, None
+        if failure is not None and failure.startswith("client exited"):
+            partial = _partial_results(out, actions, secrets)  # it wrote each result as it finished
+            if partial is not None:  # it did write results, just not all of them
+                failure, crash = None, failure.replace(" without results", "")
         if failure is None:
             try:  # the toolchain's file, read and compared: anything it makes us trip on is the cell's crash
-                results = _redact(_results(os.path.join(out, "private", "toolchain-out.json")), secrets)
-                judged = (reference_from_results(spec, actions, results) if is_reference
-                          else results_cell(spec, actions, results, reference, subject))
+                results = partial or _redact(_results(os.path.join(out, "private", "toolchain-out.json")), secrets)
+                judged = (reference_from_results(spec, actions, results, crash) if is_reference
+                          else results_cell(spec, actions, results, reference, subject, crash))
             except Exception as e:  # noqa: BLE001
                 failure = _redact(f"malformed results: {type(e).__name__}: {e}"[:300], secrets)
         if is_reference:
