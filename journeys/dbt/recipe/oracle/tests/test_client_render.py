@@ -122,3 +122,53 @@ def test_server_text_fixed_offset():
 def test_raw_mode_empty_result_renders_empty():
     assert compare_action({"status": "ok", "columns": ["c"], "rows": []},
                           {"status": "ok", "columns": ["c"], "rows": []})["equal"] is True
+
+
+class _Conn:
+    def __init__(self, transaction):
+        self.transaction, self.rolled_back, self.closed, self.autocommit = transaction, False, False, True
+
+    def rollback(self):
+        self.rolled_back = True
+
+    def close(self):
+        self.closed = True
+
+
+def test_begin_and_rollback_go_through_the_driver(tmp_path, monkeypatch):
+    """The Trino client opens a transaction by connecting without autocommit, and rolls it back with the
+    driver's rollback: never SQL."""
+    import json
+    import client
+    made = []
+    monkeypatch.setattr(client, "connect", lambda driver, raw=False, transaction=False: made.append(_Conn(transaction)) or made[-1])
+    monkeypatch.setattr(client, "driver_version", lambda driver: "trino 0.341.0")
+    actions, results = tmp_path / "a.json", tmp_path / "r.json"
+    actions.write_text(json.dumps({"actions": [{"id": "b", "action": "begin"}, {"id": "r", "action": "rollback"}]}))
+    assert client.main(["--driver", "trino", str(actions), str(results)]) == 0
+    assert [r["status"] for r in json.loads(results.read_text())["results"]] == ["ok", "ok"]
+    assert [c.transaction for c in made] == [False, True, False]   # autocommit, the transaction, autocommit again
+    assert made[1].rolled_back and made[0].closed and made[1].closed
+
+
+def test_a_driver_without_transactions_reports_its_own_error(tmp_path, monkeypatch):
+    import json
+    import client
+
+    class NoTx(_Conn):
+        @property
+        def autocommit(self):
+            return True
+
+        @autocommit.setter
+        def autocommit(self, value):
+            if value is False:
+                raise RuntimeError("HY024 Starburst refuses autocommit off")
+
+    monkeypatch.setattr(client, "connect", lambda driver, raw=False, transaction=False: NoTx(transaction))
+    monkeypatch.setattr(client, "driver_version", lambda driver: "starburst-odbc 3.2.6.286")
+    actions, results = tmp_path / "a.json", tmp_path / "r.json"
+    actions.write_text(json.dumps({"actions": [{"id": "b", "action": "begin"}]}))
+    assert client.main(["--driver", "odbc-starburst", str(actions), str(results)]) == 0
+    got = json.loads(results.read_text())["results"][0]
+    assert got["status"] == "error" and "HY024" in got["error"]["message"]

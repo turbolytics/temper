@@ -325,3 +325,9 @@ def test_a_reference_builds_actions_ask_for_text():
     spec = spec_for("/x")
     assert all(a["as_text"] for a in client_run.actions_from({**spec, "kind": "reference"}))
     assert not any(a["as_text"] for a in client_run.actions_from(spec))
+
+
+def test_begin_and_rollback_are_client_actions():
+    acts = client_run.actions_from({"implementation": {"steps": [
+        {"cmd": ["client", "begin", "b"]}, {"cmd": ["client", "rollback", "r"]}]}})
+    assert [a["action"] for a in acts] == ["begin", "rollback"]

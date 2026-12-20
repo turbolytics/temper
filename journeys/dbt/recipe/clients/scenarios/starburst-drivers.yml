@@ -473,7 +473,7 @@ scenarios:
     sql: SELECT 42 AS answer
     n: 8
 - id: trino-transaction
-  name: A rolled-back transaction
+  name: A write inside a transaction
   steps:
   - phase: run
     cmd:
@@ -487,12 +487,11 @@ scenarios:
   - phase: run
     cmd:
     - client
-    - execute
     - begin
-    quote: START TRANSACTION
+    - begin
+    quote: open a transaction through the driver's own API (autocommit off)
     source: https://trino.io/docs/current/sql/start-transaction.html
-    read: '2026-12-18'
-    sql: START TRANSACTION
+    read: '2026-12-20'
   - phase: run
     cmd:
     - client
@@ -500,17 +499,17 @@ scenarios:
     - insert
     quote: INSERT INTO x VALUES (1)
     source: https://trino.io/docs/current/sql/insert.html
-    read: '2026-12-18'
+    read: '2026-12-20'
     sql: INSERT INTO x VALUES (1)
+    expect: error
   - phase: run
     cmd:
     - client
-    - execute
     - rollback
-    quote: ROLLBACK
+    - rollback
+    quote: roll the transaction back through the driver's own API
     source: https://trino.io/docs/current/sql/rollback.html
-    read: '2026-12-18'
-    sql: ROLLBACK
+    read: '2026-12-20'
   - phase: run
     cmd:
     - client

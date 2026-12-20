@@ -66,11 +66,12 @@ def test_the_timestamp_lattice_covers_every_precision_the_drivers_disagree_on():
         assert "ORDER BY i" in st and "NULL" in st, st
 
 
-def test_only_the_errors_scenario_expects_errors_and_only_the_session_zone_compares_wall_clocks():
+def test_only_the_errors_and_the_refused_write_expect_errors_and_only_the_session_zone_compares_wall_clocks():
     rules = {(s["id"], st["cmd"][2]): (st.get("expect"), st.get("compare"))
              for s in load()["scenarios"] for st in s["steps"]}
     assert {k for k, (e, _) in rules.items() if e is not None} == {
-        ("trino-errors", "syntax"), ("trino-errors", "missing-table"), ("trino-errors", "division-by-zero")}
+        ("trino-errors", "syntax"), ("trino-errors", "missing-table"), ("trino-errors", "division-by-zero"),
+        ("trino-transaction", "insert")}  # a write inside a transaction is refused (the Starburst triage)
     assert {k for k, (_, c) in rules.items() if c is not None} == {("trino-session-settings", "zoned")}
 
 
@@ -78,3 +79,13 @@ def test_no_starburst_scenario_shares_a_slug_with_the_snowflake_drivers():
     with open(PATH.replace("starburst-drivers.yml", "snowflake-drivers.yml")) as fh:
         snowflake = {s["id"] for s in yaml.safe_load(fh)["scenarios"]}
     assert not snowflake & {s["id"] for s in load()["scenarios"]}
+
+
+def test_the_transaction_scenario_uses_the_drivers_transactions():
+    """A write inside a transaction is refused, the same way by every driver (the Starburst triage): the
+    transaction opens through each driver's own API, never as START TRANSACTION sent as SQL."""
+    sc = next(s for s in load()["scenarios"] if s["id"] == "trino-transaction")
+    steps = sc["steps"]
+    assert [s["cmd"][1] for s in steps] == ["execute", "begin", "execute", "rollback", "query"]
+    assert steps[2].get("expect") == "error"
+    assert not any("START TRANSACTION" in (s.get("sql") or "").upper() for s in steps)

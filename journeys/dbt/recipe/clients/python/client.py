@@ -50,11 +50,12 @@ def env(name):
     return os.environ.get(name, "")
 
 
-def connect(driver, raw=False):
+def connect(driver, raw=False, transaction=False):
     """raw: values as the server sent them (the reference build's server-side text). Only the Trino Python
-    client has that mode; every other driver ignores it."""
+    client has that mode; every other driver ignores it. transaction: a connection without autocommit, so
+    what follows runs inside a transaction (begin)."""
     if driver in TRINO_DRIVERS:
-        return connect_trino(driver, raw)
+        return connect_trino(driver, raw, transaction)
     if driver == "connector":
         import snowflake.connector
         snowflake.connector.paramstyle = "qmark"
@@ -80,17 +81,20 @@ def connect(driver, raw=False):
     raise ValueError(f"unknown driver {driver!r}")
 
 
-def connect_trino(driver, raw=False):
+def connect_trino(driver, raw=False, transaction=False):
     host, port, user = env("TRINO_HOST"), int(env("TRINO_PORT") or 8080), env("TRINO_USER")
     catalog, schema = env("TRINO_CATALOG"), env("TRINO_SCHEMA")
     if driver == "trino":
         import trino.dbapi
+        from trino.transaction import IsolationLevel
         return trino.dbapi.connect(host=host, port=port, user=user, catalog=catalog, schema=schema,
-                                   http_scheme="http", legacy_primitive_types=raw)
+                                   http_scheme="http", legacy_primitive_types=raw,
+                                   isolation_level=IsolationLevel.READ_COMMITTED if transaction
+                                   else IsolationLevel.AUTOCOMMIT)
     if driver == "adbc-trino":
         from adbc_driver_manager import dbapi
         return dbapi.connect(driver="trino", db_kwargs={
-            "uri": f"trino://{user}@{host}:{port}/{catalog}/{schema}?SSL=false"}, autocommit=True)
+            "uri": f"trino://{user}@{host}:{port}/{catalog}/{schema}?SSL=false"}, autocommit=not transaction)
     import pyodbc  # odbc-starburst: Starburst's driver refuses a connection with autocommit off
     return pyodbc.connect(
         f"Driver={{{os.environ.get('STARBURST_ODBC_DRIVER', 'Starburst ODBC Driver 64-bit')}}};"
@@ -144,6 +148,26 @@ def fetch(cur, raw=False):
 def cancelled(e):
     text = str(e).lower()
     return "cancel" in text or getattr(e, "errno", None) == 604
+
+
+def begin(driver, conn, raw=False):
+    """Open a transaction through the driver's own API, never START TRANSACTION as SQL: the Trino and ADBC
+    clients reconnect without autocommit, ODBC turns autocommit off. A driver's refusal is its result."""
+    if driver in ("trino", "adbc-trino"):
+        conn.close()
+        return connect(driver, raw=raw, transaction=True)
+    conn.autocommit = False
+    return conn
+
+
+def rollback(driver, conn, raw=False):
+    """Roll back through the driver's own API, then go back to autocommit."""
+    conn.rollback()
+    if driver in ("trino", "adbc-trino"):
+        conn.close()
+        return connect(driver, raw=raw)
+    conn.autocommit = True
+    return conn
 
 
 def _raw(driver, a) -> bool:
@@ -274,13 +298,23 @@ def main(argv):
     with open(actions_path) as fh:
         actions = json.load(fh)["actions"]
     results, conn = [], None
+    raw = any(_raw(driver, x) for x in actions)
     for a in actions:
         if conn is None and a["action"] != "concurrent":
             try:
-                conn = connect(driver, raw=any(_raw(driver, x) for x in actions))
+                conn = connect(driver, raw=raw)
             except Exception as e:
                 results.append({"id": a["id"], "status": "error", "error": error_of(e), "elapsed_ms": 0})
                 continue
+        if a["action"] in ("begin", "rollback"):
+            r, t0 = {"id": a["id"], "status": "ok", "error": None}, time.monotonic()
+            try:
+                conn = (begin if a["action"] == "begin" else rollback)(driver, conn, raw=raw)
+            except Exception as e:  # noqa: BLE001 - the driver's own refusal is the step's result
+                r["status"], r["error"] = "error", error_of(e)
+            r["elapsed_ms"] = int((time.monotonic() - t0) * 1000)
+            results.append(r)
+            continue
         results.append(do(driver, conn, a))
     if conn is not None:
         conn.close()

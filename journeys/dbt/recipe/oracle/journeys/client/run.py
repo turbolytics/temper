@@ -23,7 +23,7 @@ from journeys.cli_run import _secrets
 from journeys.run import CellResult, RunResult, _redact, write_ledger
 from journeys.subjects import Subject
 
-ACTIONS = ("connect", "query", "execute", "cancel", "concurrent")
+ACTIONS = ("connect", "query", "execute", "cancel", "concurrent", "begin", "rollback")  # begin, rollback: the driver's own API
 STEP_TIMEOUT = 1800
 
 
