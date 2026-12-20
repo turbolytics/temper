@@ -114,6 +114,24 @@ Every row is from production, and the crashes were reproduced locally with `tp r
   this driver family, if Starburst's has it). If it connects, the finding reads "fails with default
   settings", and the odbc column keeps the default settings.
 
+## Generic or Starburst-only
+
+Most of these fixes live in the shared client framework (the toolchains, the client protocol and
+`journeys/client/compare.py`), so they apply to every driver matrix built on it, snowflake-drivers
+included.
+
+- **Generic:** fixes 3, 4, 5, 7 and 8. Fix 1's `begin` action is generic, and its expectation (the
+  write is refused) is Trino's.
+- **Generic mechanism, per-warehouse detail:** fix 2. The reference build wraps each query so the
+  server returns text, for any warehouse. The casts that do it come from a small table per
+  warehouse: Trino's `CAST(c AS varchar)`, `to_hex` and `json_format` here, and Snowflake's own
+  (`TO_VARCHAR`, `HEX_ENCODE` and so on) when snowflake-drivers adopts it. Build the mechanism once,
+  with Trino's table first.
+- **Starburst-only:** fixes 6, 9 and 10.
+
+So once the generic fixes land, snowflake-drivers reruns too: its comparison rules change, and its
+answer key changes once it has a cast table.
+
 ## Driver findings to keep
 
 - **Starburst ODBC 3.2.6 can't run queries on open-source Trino 484** with default settings, pending
