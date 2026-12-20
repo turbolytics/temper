@@ -96,10 +96,13 @@ def connect_trino(driver, raw=False, transaction=False):
         return dbapi.connect(driver="trino", db_kwargs={
             "uri": f"trino://{user}@{host}:{port}/{catalog}/{schema}?SSL=false"}, autocommit=not transaction)
     import pyodbc  # odbc-starburst: Starburst's driver refuses a connection with autocommit off
+    # STARBURST_ODBC_OPTIONS: extra driver options, for checking a setting by hand. Empty in the matrix,
+    # which runs the driver's defaults.
+    extra = os.environ.get("STARBURST_ODBC_OPTIONS", "").strip().strip(";")
     return pyodbc.connect(
         f"Driver={{{os.environ.get('STARBURST_ODBC_DRIVER', 'Starburst ODBC Driver 64-bit')}}};"
         f"Server={host};Port={port};AuthenticationType=None;UID={user};SSL=0;"
-        f"Catalog={catalog};Schema={schema}", autocommit=True, timeout=60)
+        f"Catalog={catalog};Schema={schema}" + (f";{extra}" if extra else ""), autocommit=True, timeout=60)
 
 
 def error_of(e):

@@ -195,3 +195,21 @@ def test_each_result_is_written_as_it_finishes(tmp_path, monkeypatch):
         client.main(["--driver", "trino", str(actions), str(results)])
     assert [r["id"] for r in json.loads(results.read_text())["results"]] == ["first"]
     assert oct(results.stat().st_mode & 0o777) == "0o644"   # the worker reads it as another user
+
+
+def test_starburst_odbc_options_extend_the_connection_string(monkeypatch):
+    """STARBURST_ODBC_OPTIONS appends driver options, for checking a setting such as UseNativeQuery by hand.
+    Empty by default: the matrix runs the driver's defaults."""
+    import sys
+    import types
+    import client
+    seen = []
+    monkeypatch.setitem(sys.modules, "pyodbc", types.SimpleNamespace(connect=lambda s, **kw: seen.append(s)))
+    for k, v in {"TRINO_HOST": "h", "TRINO_PORT": "8080", "TRINO_USER": "u", "TRINO_CATALOG": "lake",
+                 "TRINO_SCHEMA": "s"}.items():
+        monkeypatch.setenv(k, v)
+    monkeypatch.delenv("STARBURST_ODBC_OPTIONS", raising=False)
+    client.connect_trino("odbc-starburst")
+    monkeypatch.setenv("STARBURST_ODBC_OPTIONS", "UseNativeQuery=1")
+    client.connect_trino("odbc-starburst")
+    assert seen[0].endswith("Schema=s") and seen[1].endswith("Schema=s;UseNativeQuery=1")

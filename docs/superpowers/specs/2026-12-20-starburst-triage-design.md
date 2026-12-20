@@ -120,11 +120,15 @@ Every row is from production, and the crashes were reproduced locally with `tp r
 - The 26 min and 12 min reference builds sit in the same stretch of the run as the stalls in fix 7.
   No change to the scenario or the catalog.
 
-### 10. ODBC on open-source Trino
+### 10. ODBC on open-source Trino (checked 2026-12-20)
 
-- Run `trino-connect` with the driver's "send queries as written" setting (`UseNativeQuery=1` in
-  this driver family, if Starburst's has it). If it connects, the finding reads "fails with default
-  settings", and the odbc column keeps the default settings.
+- Not a setting. The driver posts each statement in a JSON envelope that only SEP accepts (see the
+  driver findings). With `STARBURST_ODBC_OPTIONS='UseNativeQuery=1'` it fails the same way. The
+  odbc column keeps the driver's defaults, and its `trino-484` cells read "Can't connect".
+- `STARBURST_ODBC_OPTIONS` stays in the Python toolchain, empty by default, for checking a driver
+  option by hand.
+- Still open: the native check of fix 6 (ODBC's exit 139 on `trino-type-lattice` and `trino-binds`)
+  needs an amd64 machine. Run `recipe/clients/try-toolchain.sh` there with the starburst-odbc image.
 
 ## Generic or Starburst-only
 
@@ -145,8 +149,11 @@ answer key changes once it has a cast table.
 
 ## Driver findings to keep
 
-- **Starburst ODBC 3.2.6 can't run queries on open-source Trino 484** with default settings, pending
-  fix 10.
+- **Starburst ODBC 3.2.6 can't run any query on open-source Trino 484.** It posts each statement
+  wrapped in a JSON envelope (`{"query":"SELECT version()","preparedStatements":{}}`, read from
+  Trino's `system.runtime.queries`). SEP accepts the envelope. Trino parses the whole body as SQL and
+  fails at the `{`. `UseNativeQuery=1` changes nothing, so this isn't a query rewrite a setting turns
+  off (checked 2026-12-20).
 - **The ADBC Trino driver panics on extreme timestamps,** in Go at `adbc-drivers/trino`
   `trino.go:332` (`trinoTimestampInserter.AppendValue`), and takes the process down.
 - **The Node client has no transactions and no bound parameters.** Unsupported. The Go client does
