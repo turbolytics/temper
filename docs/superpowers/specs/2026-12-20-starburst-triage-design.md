@@ -35,7 +35,7 @@ Every row is from production, and the crashes were reproduced locally with `tp r
 | 5 | Five cells "crashed: client wrote no results". The toolchain writes `out.json` once, at the end, so a native crash loses every step's result and hides which step crashed. | Ours: the toolchains |
 | 6 | ODBC exits 139 (a segmentation fault) 2 to 3 s into `trino-type-lattice` and `trino-binds` on SEP. Starburst ships the driver for `linux/amd64` only, and it runs emulated on the arm64 worker. | Unknown until run natively |
 | 7 | `trino-cancel`: the Python reference crashed on SEP with `ABANDONED_QUERY`. Node stopped with "abandoned by the client". The `trino-type-lattice` reference on SEP stopped with an abandoned query too. | Ours, likely: the cancel step stops reading while it waits |
-| 8 | ADBC stops at `trino-type-lattice` step 16: "Nanosecond resolution temporal type 86399999999999 is not safely convertible". | Ours, likely: the Python toolchain's Arrow conversion |
+| 8 | ADBC stops at `trino-type-lattice` step 16: "Nanosecond resolution temporal type 86399999999999 is not safely convertible". | The driver stack: `adbc_driver_manager`'s DB-API `fetchall` |
 | 9 | On `trino-484`, table-loading scenarios are slow: `trino-count`'s reference build took 26 min, against 24 s on SEP. | Ours: the scenario's catalog or size |
 | 10 | ODBC on `trino-484` stops at step 1 of 10 scenarios: "mismatched input '{'". Our client sends plain `SELECT version()`. The driver rewrites it, and SEP accepts the rewrite. | The driver, by default: see fix 10 |
 
@@ -56,21 +56,27 @@ Every row is from production, and the crashes were reproduced locally with `tp r
 
 ### 2. The answer key is server-side text
 
-- The reference build runs each `query` action twice: once as written, for the column names and
-  the driver's types (evidence), and once wrapped so the server returns every value as text:
-  `CAST(c AS varchar)` for scalars, `to_hex` for `varbinary`, and
-  `json_format(CAST(c AS JSON))` for `ROW`, `ARRAY` and `MAP`. The text rows are the reference.
+- The reference build connects the Trino Python client with `legacy_primitive_types=True`. Values
+  then arrive as the server sent them: the same query, in the same order, with no client
+  conversion. A wrapper query with per-type casts would lose the inner `ORDER BY`, and rows compare
+  in order.
+- The Python toolchain normalizes the three raw forms that differ from the client protocol:
+  `varbinary` arrives as base64 and becomes lowercase hex, a zoned timestamp's zone name becomes
+  its ISO offset, and ROW, ARRAY and MAP become JSON text.
 - Every column, the Python one included, compares with that text by the existing rules: numbers
-  exactly, timestamps as instants to the nanosecond, JSON as parsed values. The Python client's
-  rounding then counts against Python, not against the other five.
+  exactly, timestamps as instants, JSON as parsed values. Fractions compare to 12 digits, the
+  server's limit, and REAL columns compare as 32-bit floats. The Python client's rounding then
+  counts against Python, not against the other five.
 - The reference build still runs through the reference variant's toolchain (Python), so it needs
   no new image.
 
 ### 3. Node follows the client protocol
 
 - `varbinary` renders as lowercase hex.
-- A shared fixture of edge values, one row per Trino type, checks each of the six toolchains'
-  rendering in CI, so a toolchain can't drift from the protocol again.
+- The `trino-type-lattice` scenario, compared with the text answer key, is the shared fixture: it
+  runs every type through every driver, so a toolchain that drifts from the protocol shows as a
+  difference. A per-language unit fixture would test render functions on hand-made values, not the
+  drivers.
 
 ### 4. Comparison rules fit what drivers expose
 
@@ -99,8 +105,8 @@ Every row is from production, and the crashes were reproduced locally with `tp r
 
 ### 8. ADBC Arrow conversion
 
-- Confirm where the error comes from. If it's our conversion from Arrow to Python, convert
-  temporal values without the lossy step (read them as their integer units, then render them).
+- Not ours. The error comes from `adbc_driver_manager`'s DB-API `fetchall`, which converts Arrow
+  values to Python: the path Python users call. It moves to the driver findings.
 
 ### 9. Fast loads on `trino-484`
 
@@ -120,13 +126,12 @@ Most of these fixes live in the shared client framework (the toolchains, the cli
 `journeys/client/compare.py`), so they apply to every driver matrix built on it, snowflake-drivers
 included.
 
-- **Generic:** fixes 3, 4, 5, 7 and 8. Fix 1's `begin` action is generic, and its expectation (the
+- **Generic:** fixes 3, 4, 5 and 7. Fix 1's `begin` action is generic, and its expectation (the
   write is refused) is Trino's.
-- **Generic mechanism, per-warehouse detail:** fix 2. The reference build wraps each query so the
-  server returns text, for any warehouse. The casts that do it come from a small table per
-  warehouse: Trino's `CAST(c AS varchar)`, `to_hex` and `json_format` here, and Snowflake's own
-  (`TO_VARCHAR`, `HEX_ENCODE` and so on) when snowflake-drivers adopts it. Build the mechanism once,
-  with Trino's table first.
+- **Generic mechanism, per-warehouse detail:** fix 2. A reference build asks its driver for the
+  server's raw values (actions marked `as_text`), for any warehouse. How a driver delivers them is
+  per warehouse: the Trino Python client's raw mode here, and the Snowflake connector's own when
+  snowflake-drivers adopts it.
 - **Starburst-only:** fixes 6, 9 and 10.
 
 So once the generic fixes land, snowflake-drivers reruns too: its comparison rules change, and its
@@ -140,6 +145,10 @@ answer key changes once it has a cast table.
   `trino.go:332` (`trinoTimestampInserter.AppendValue`), and takes the process down.
 - **The Go and Node clients have no transactions. The Node client has no bound parameters.**
   Unsupported, once fix 1 is in.
+- **ADBC from Python can't fetch some temporal values:** `adbc_driver_manager`'s DB-API `fetchall`
+  stops with "Nanosecond resolution temporal type 86399999999999 is not safely convertible".
+- **The Node client can't cancel a query that hasn't returned rows yet,** because trino-client names
+  the query's ID only on a page with rows.
 - **The Node client loses `BIGINT` precision** (`9223372036854775807` reads `9223372036854776000`)
   and rounds timestamps to milliseconds.
 - **The Python client rounds TIME and TIMESTAMP values past 6 decimal places,** and wraps or
@@ -162,7 +171,7 @@ answer key changes once it has a cast table.
 
 ## Left to the builder
 
-- The exact cast for each Trino type in fix 2, checked against Trino 484 and SEP 482-e, including
+- How each raw form normalizes in fix 2, checked against Trino 484 and SEP 482-e, including
   `TIME WITH TIME ZONE`, `IPADDRESS`, `UUID` and `JSON`.
 - How a `ROW` compares when one side carries field names and the other doesn't. My call: compare
   the field values in order, and keep the names as evidence.
