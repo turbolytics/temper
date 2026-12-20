@@ -1,0 +1,151 @@
+# Starburst drivers: triage of the first production run
+
+Status: draft (2026-12-20)
+
+## Intent
+
+The Starburst drivers matrix ran in full on production on 2026-12-20 (temper-platform run 5: 299
+executions, 0 platform failures). Of its 138 cells, 76 matched the answer key, 31 differed and 31
+stopped or crashed. Read cell by cell, most of the red is ours: the answer key, the scenarios, the
+toolchains or the test environment. The grid should show only what the drivers do, so a reader can
+believe every red cell.
+
+This design fixes what is ours, keeps what the drivers really do as findings, and reruns the
+matrix.
+
+## Decisions (the owner, 2026-12-20)
+
+1. **The answer key is server-side text.** The reference build reads every value as Trino's own
+   text, so no driver's conversion is the yardstick. Today it is the Python client's, whose
+   `datetime` keeps only microseconds.
+2. **`trino-transaction` tests that a write inside a transaction is refused, the same way by every
+   driver.** That is what users of these catalogs meet. Our `lake` catalog "only supports writes
+   using autocommit".
+
+## Evidence (run 5)
+
+Every row is from production, and the crashes were reproduced locally with `tp reproduce`.
+
+| # | What run 5 showed | Whose |
+|---|---|---|
+| 1 | `trino-transaction`: the Python reference stops at step 4, `NOT_IN_TRANSACTION`. `START TRANSACTION` sent as SQL opens nothing: Trino needs the client to carry the transaction ID. So the INSERT runs outside it. JDBC and ODBC stop at "Catalog only supports writes using autocommit: lake". | Ours: the scenario |
+| 2 | `trino-timestamp-precision`: the Python reference stops at step 1, "date value out of range". Rounding `9999-12-31 23:59:59.999999999` to microseconds overflows into year 10000. In `trino-type-lattice` the reference renders TIME(12) `23:59:59.999999999999` as `00:00:00`, and errors on `REAL`. Go and JDBC read as different while being more exact. | Ours: the answer key |
+| 3 | Node renders `varbinary` as base64 (`3q2+7w==`), against the client protocol's lowercase hex. | Ours: a toolchain |
+| 4 | `trino-errors` on ODBC differs only on the error code: ODBC exposes SQLSTATE, not Trino's error code. ADBC and Node return no row count for `INSERT … SELECT`, which reads as a difference. | Ours: comparison rules |
+| 5 | Five cells "crashed: client wrote no results". The toolchain writes `out.json` once, at the end, so a native crash loses every step's result and hides which step crashed. | Ours: the toolchains |
+| 6 | ODBC exits 139 (a segmentation fault) 2 to 3 s into `trino-type-lattice` and `trino-binds` on SEP. Starburst ships the driver for `linux/amd64` only, and it runs emulated on the arm64 worker. | Unknown until run natively |
+| 7 | `trino-cancel`: the Python reference crashed on SEP with `ABANDONED_QUERY`. Node stopped with "abandoned by the client". The `trino-type-lattice` reference on SEP stopped with an abandoned query too. | Ours, likely: the cancel step stops reading while it waits |
+| 8 | ADBC stops at `trino-type-lattice` step 16: "Nanosecond resolution temporal type 86399999999999 is not safely convertible". | Ours, likely: the Python toolchain's Arrow conversion |
+| 9 | On `trino-484`, table-loading scenarios are slow: `trino-count`'s reference build took 26 min, against 24 s on SEP. | Ours: the scenario's catalog or size |
+| 10 | ODBC on `trino-484` stops at step 1 of 10 scenarios: "mismatched input '{'". Our client sends plain `SELECT version()`. The driver rewrites it, and SEP accepts the rewrite. | The driver, by default: see fix 10 |
+
+## The fixes
+
+### 1. `trino-transaction`: a write inside a transaction is refused
+
+- A new client action, `begin`, opens a transaction through the driver's own API: autocommit off,
+  or the driver's explicit transaction call. It never sends `START TRANSACTION` as SQL. `rollback`
+  becomes the driver's rollback call.
+- The scenario: create the table (autocommit), `begin`, INSERT, `rollback`, then count. The INSERT
+  is expected to fail with Trino's refusal ("Catalog only supports writes using autocommit"), and
+  the count is expected to be 0.
+- A driver with no transaction API (the Go and Node clients) records the `begin` step as
+  unsupported, with its own message. That is a capability finding, not a failure of the scenario.
+- The comparison checks that the INSERT failed and that the count is 0. It does not compare
+  message text, which differs by driver.
+
+### 2. The answer key is server-side text
+
+- The reference build runs each `query` action twice: once as written, for the column names and
+  the driver's types (evidence), and once wrapped so the server returns every value as text:
+  `CAST(c AS varchar)` for scalars, `to_hex` for `varbinary`, and
+  `json_format(CAST(c AS JSON))` for `ROW`, `ARRAY` and `MAP`. The text rows are the reference.
+- Every column, the Python one included, compares with that text by the existing rules: numbers
+  exactly, timestamps as instants to the nanosecond, JSON as parsed values. The Python client's
+  rounding then counts against Python, not against the other five.
+- The reference build still runs through the reference variant's toolchain (Python), so it needs
+  no new image.
+
+### 3. Node follows the client protocol
+
+- `varbinary` renders as lowercase hex.
+- A shared fixture of edge values, one row per Trino type, checks each of the six toolchains'
+  rendering in CI, so a toolchain can't drift from the protocol again.
+
+### 4. Comparison rules fit what drivers expose
+
+- An error's code is compared only when both sides expose one. SQLSTATE is compared when both have
+  it. A driver that exposes neither compares on status alone.
+- A row count a driver doesn't report (`None`) reads as "not reported", shown on the cell. It is
+  not a difference.
+
+### 5. Toolchains write each result as it finishes
+
+- Each toolchain appends one action's result to `out.json` before starting the next. A crash then
+  keeps the earlier steps and names the step that crashed.
+
+### 6. ODBC segfaults: run natively before blaming the driver
+
+- Rerun `trino-type-lattice` and `trino-binds` on ODBC on an amd64 machine. If they pass there, the
+  odbc column stays on an amd64 worker, as the phased-cells design anticipated. If they crash there
+  too, they are driver findings.
+
+### 7. Cancel keeps reading while it waits
+
+- The cancel step keeps the query's result stream open (reading in the background) until it
+  cancels, so Trino never drops the query as abandoned. The same applies in the Node toolchain.
+- If the `trino-type-lattice` reference on SEP still stops with an abandoned query after this,
+  look at that step on its own.
+
+### 8. ADBC Arrow conversion
+
+- Confirm where the error comes from. If it's our conversion from Arrow to Python, convert
+  temporal values without the lossy step (read them as their integer units, then render them).
+
+### 9. Fast loads on `trino-484`
+
+- Load `trino-count`'s table into a catalog that writes fast on `trino-484`, or load fewer rows if
+  1,000 rows is not what the scenario needs. This is about speed, not correctness: run 5 took
+  7 h 20 min, mostly on these loads.
+
+### 10. ODBC on open-source Trino
+
+- Run `trino-connect` with the driver's "send queries as written" setting (`UseNativeQuery=1` in
+  this driver family, if Starburst's has it). If it connects, the finding reads "fails with default
+  settings", and the odbc column keeps the default settings.
+
+## Driver findings to keep
+
+- **Starburst ODBC 3.2.6 can't run queries on open-source Trino 484** with default settings, pending
+  fix 10.
+- **The ADBC Trino driver panics on extreme timestamps,** in Go at `adbc-drivers/trino`
+  `trino.go:332` (`trinoTimestampInserter.AppendValue`), and takes the process down.
+- **The Go and Node clients have no transactions. The Node client has no bound parameters.**
+  Unsupported, once fix 1 is in.
+- **The Node client loses `BIGINT` precision** (`9223372036854775807` reads `9223372036854776000`)
+  and rounds timestamps to milliseconds.
+- **The Python client rounds TIME and TIMESTAMP values past 6 decimal places,** and wraps or
+  overflows at the extremes.
+- **To verify:** JDBC returns a zoned timestamp in UTC (`12:00Z`), not the session's time zone
+  (`08:00-04:00`). It may be the JDBC toolchain's rendering.
+
+## Non-goals
+
+- Publishing the matrix. It stays private until we have read SEP's terms on publishing results.
+- New scenarios or drivers.
+- Moving the matrix to an amd64 worker, unless fix 6 shows it's needed.
+
+## Rerun
+
+- The answer key changes for every row with a query, so the whole matrix reruns once fixes 1 to 5,
+  7 and 8 are in. With fix 9, it should take a few hours, not 7.
+- Fixes 6 and 10 are checks first. They run as single cells with `tp reproduce` and change the
+  matrix only if they say so.
+
+## Left to the builder
+
+- The exact cast for each Trino type in fix 2, checked against Trino 484 and SEP 482-e, including
+  `TIME WITH TIME ZONE`, `IPADDRESS`, `UUID` and `JSON`.
+- How a `ROW` compares when one side carries field names and the other doesn't. My call: compare
+  the field values in order, and keep the names as evidence.
+- Where the edge-value fixture for fix 3 lives, so all six toolchains' tests read one file.
