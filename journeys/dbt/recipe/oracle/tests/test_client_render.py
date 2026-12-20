@@ -172,3 +172,26 @@ def test_a_driver_without_transactions_reports_its_own_error(tmp_path, monkeypat
     assert client.main(["--driver", "odbc-starburst", str(actions), str(results)]) == 0
     got = json.loads(results.read_text())["results"][0]
     assert got["status"] == "error" and "HY024" in got["error"]["message"]
+
+
+def test_each_result_is_written_as_it_finishes(tmp_path, monkeypatch):
+    """A client that dies mid-run (a driver's segfault) leaves the results it had: judge keeps them."""
+    import json
+    import client
+    monkeypatch.setattr(client, "connect", lambda driver, raw=False, transaction=False: _Conn(transaction))
+    monkeypatch.setattr(client, "driver_version", lambda driver: "trino 0.341.0")
+    calls = []
+
+    def do(driver, conn, a):
+        calls.append(a["id"])
+        if a["id"] == "second":
+            raise SystemExit(139)  # the process dies here, as a native crash would
+        return {"id": a["id"], "status": "ok", "error": None}
+
+    monkeypatch.setattr(client, "do", do)
+    actions, results = tmp_path / "a.json", tmp_path / "r.json"
+    actions.write_text(json.dumps({"actions": [{"id": "first", "action": "query"}, {"id": "second", "action": "query"}]}))
+    with pytest.raises(SystemExit):
+        client.main(["--driver", "trino", str(actions), str(results)])
+    assert [r["id"] for r in json.loads(results.read_text())["results"]] == ["first"]
+    assert oct(results.stat().st_mode & 0o777) == "0o644"   # the worker reads it as another user
