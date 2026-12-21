@@ -12,6 +12,7 @@
 const fs = require('fs');
 const path = require('path');
 const { Trino, BasicAuth } = require('trino-client');
+const { zoned } = require('./zoned');
 
 function version() {
   let dir = path.dirname(require.resolve('trino-client'));
@@ -64,7 +65,9 @@ async function query(trino, sql, onId) {
 }
 
 // trino-client hands varbinary over as the server's base64 text: the protocol's bytes are lowercase hex.
-const cell = (v, type) => (type === 'varbinary' && typeof v === 'string' ? Buffer.from(v, 'base64').toString('hex') : render(v));
+// A zoned timestamp's zone name becomes its offset (zoned.js).
+const cell = (v, type) => (type === 'varbinary' && typeof v === 'string' ? Buffer.from(v, 'base64').toString('hex')
+  : render(zoned(v, type)));
 
 const fetch = ({ columns, rows }) => ({
   columns: columns.map((c) => c.name), types: columns.map((c) => c.type),
