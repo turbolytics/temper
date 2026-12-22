@@ -141,6 +141,12 @@ def test_a_reference_whose_error_isnt_the_one_the_step_means_is_stopped(tmp_path
     assert saved["ending"].startswith("stopped at step 1") and "Division by zero" in saved["ending"]
 
 
+def test_a_reference_reads_error_says_that_isnt_text(tmp_path, snowflake):
+    ok = {"driver": "ref", "results": [{"id": "e", "status": "error", "error": {"message": "error 1003"}}]}
+    steps = [step("query", "e", sql="SELEC 1", expect="error", error_says=1003)]
+    assert client_run.client_reference(spec_for(fake_client(tmp_path, ok), steps=steps), str(tmp_path / "ref"))["ending"] == "completed"
+
+
 def test_a_failure_outside_the_client_is_a_redacted_crash_not_a_traceback(tmp_path, snowflake, monkeypatch):
     def boom(cp, database=None):
         raise RuntimeError("could not reach https://acme-x1.snowflakecomputing.com")

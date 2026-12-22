@@ -208,8 +208,15 @@ def test_what_an_error_says_matches_without_case():
     assert compare_action(ref, got, says="Division by zero")["equal"]
 
 
-def _rows(v):
-    return {"status": "ok", "columns": ["v"], "rows": [[v]]}
+def _rows(v, type_="timestamp(12)"):
+    return {"status": "ok", "columns": ["v"], "types": [type_], "rows": [[v]]}
+
+
+def _cut_type(ref):
+    """Trino's name for the reference value's type, as the answer key reports it."""
+    if ref[2] == ":":
+        return "time(12)"
+    return "timestamp(9) with time zone" if ref[-6] in "+-" else "timestamp(12)"
 
 
 @pytest.mark.parametrize("ref,got,digits", [
@@ -220,7 +227,7 @@ def _rows(v):
     ("2024-03-10T01:59:59.9999999-08:00", "2024-03-10T09:59:59.999999+00:00", 6),
 ])
 def test_a_value_cut_to_the_drivers_precision_is_the_same_to_that_many_digits(ref, got, digits):
-    out = compare_action(_rows(ref), _rows(got))
+    out = compare_action(_rows(ref, _cut_type(ref)), _rows(got))
     assert out["equal"] and out["note"] == f"to {digits} digits"
 
 
@@ -234,9 +241,9 @@ def test_a_value_cut_to_the_drivers_precision_is_the_same_to_that_many_digits(re
 ])
 def test_a_rounded_value_or_one_cut_to_seconds_is_different(ref, got):
     if got.endswith(".123"):  # cut to 3 digits is fine; a cut value on another day is not
-        assert compare_action(_rows(ref), _rows(got))["equal"]
+        assert compare_action(_rows(ref, _cut_type(ref)), _rows(got))["equal"]
         got = got.replace("10T", "11T")
-    out = compare_action(_rows(ref), _rows(got))
+    out = compare_action(_rows(ref, _cut_type(ref)), _rows(got))
     assert not out["equal"] and "note" not in out
 
 
@@ -246,6 +253,20 @@ def test_an_exact_value_carries_no_note():
 
 
 def test_a_table_cut_at_two_precisions_says_the_coarser():
-    ref = {"status": "ok", "columns": ["a", "b"], "rows": [["00:00:00.123456789012", "00:00:00.123456789012"]]}
+    ref = {"status": "ok", "columns": ["a", "b"], "types": ["time(12)", "time(12)"],
+           "rows": [["00:00:00.123456789012", "00:00:00.123456789012"]]}
     got = {"status": "ok", "columns": ["a", "b"], "rows": [["00:00:00.123456789", "00:00:00.123456"]]}
     assert compare_action(ref, got)["note"] == "to 6 digits"
+
+
+@pytest.mark.parametrize("type_", ["varchar", "TIMESTAMP_NTZ", "TIME", None])
+def test_a_cut_is_the_same_only_in_trinos_time_and_timestamp_columns(type_):
+    """Trino's answer key is the server's 12-digit text. Elsewhere (Snowflake's answer key is its Python
+    connector's reading, a varchar that looks like a time) a shorter value is still a difference."""
+    ref = {"status": "ok", "columns": ["v"], "types": [type_], "rows": [["1969-12-31 23:59:59.999999999"]]}
+    assert not compare_action(ref, _rows("1969-12-31T23:59:59.999"))["equal"]
+
+
+def test_what_an_error_says_need_not_be_text():
+    ref = {"status": "error", "error": {"message": "SQL compilation error 1003"}}
+    assert compare_action(ref, {"status": "error", "error": {"message": "error 1003: syntax"}}, says=1003)["equal"]

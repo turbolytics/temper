@@ -204,7 +204,9 @@ and a stop compared with the text answer key's own build). This repository's hal
   which every driver passes on. A driver's error must carry them, and so must the answer key's, or its build
   stops at that step.
 - **A value cut to the driver's precision is the same, to that many digits.** Trino holds 12 fractional
-  digits, and no driver's language does. A value cut (never rounded) to 9, 6 or 3 digits compares equal, with
+  digits, and no driver's language does. In Trino's TIME(p) and TIMESTAMP(p) columns (where the answer key
+  is the server's text; not Snowflake's, whose answer key is its connector's reading), a value cut (never
+  rounded) to 9, 6 or 3 digits compares equal, with
   the note "to 9 digits" on its output, so Go's nanoseconds and pyodbc's microseconds read the same. Rounding
   stays a difference, and so does a cut to whole seconds: JDBC's `1970-01-01T00:00` for
   `1969-12-31 23:59:59.999999999999`, Python's `00:00:00` for TIME(12) `23:59:59.999999999999`, and Node's

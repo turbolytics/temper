@@ -150,6 +150,10 @@ def same_value(a: Optional[str], b: Optional[str], as_double: bool = False, wall
 # many digits, and the comparison says so in its note. Rounding moves the value, and a cut to whole seconds
 # loses what the type is for: both stay differences.
 PRECISIONS = (9, 6, 3)
+# Only in Trino's TIME(p) and TIMESTAMP(p) columns, whose answer key is the server's own text (the client
+# protocol's server-side text). Snowflake's answer key is its Python connector's reading, so a shorter value
+# there is still a difference, as is a varchar that happens to look like a time.
+CUT_TYPES = re.compile(r"^(time|timestamp)\(\d+\)( with time zone)?$")
 
 
 def _cut(picos: int, digits: int) -> int:
@@ -182,7 +186,7 @@ def _error_difference(ref: dict, got: dict, says: Optional[str] = None) -> Optio
     SQLSTATE only, so a code it can't have is never the difference. says (a step's error_says): the server's
     own words for the error the scenario means, which every driver passes on. Without them, any error with
     nothing comparable reads the same: Starburst ODBC failing every statement on Trino 484 did."""
-    message = str(got.get("message") or "")
+    message, says = str(got.get("message") or ""), str(says) if says is not None else None
     if says and says.lower() not in message.lower():
         return f"the error doesn't say {says!r}: {message[:120]}"
     rc, gc = str(ref.get("code") or "").strip(), str(got.get("code") or "").strip()
@@ -209,7 +213,7 @@ def _rows_difference(ref_rows, got_rows, columns, types=None, wall_clock=False, 
             as_real = name_ == "real"
             if not same_value(x, y, as_double=not as_real and name_.upper() in FLOAT_TYPES, wall_clock=wall_clock,
                               as_real=as_real, as_row="row(" in name_.lower()):
-                digits = cut_to(x, y, wall_clock) if cuts is not None else None
+                digits = cut_to(x, y, wall_clock) if cuts is not None and CUT_TYPES.match(name_) else None
                 if digits is not None:
                     cuts.append(digits)
                     continue

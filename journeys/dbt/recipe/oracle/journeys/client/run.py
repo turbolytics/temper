@@ -67,7 +67,7 @@ def _unexpected_error(actions: list, rules: dict, results: dict) -> Optional[str
         if got is None or (got.get("status") == "error" and rules[a["id"]]["expect"] != "error"):
             message = ((got or {}).get("error") or {}).get("message") or "no result"
             return f"stopped at step {i}: {message[:200]}"
-        says, message = rules[a["id"]]["says"], str((got.get("error") or {}).get("message") or "")
+        says, message = str(rules[a["id"]]["says"] or ""), str((got.get("error") or {}).get("message") or "")
         if got.get("status") == "error" and says and says.lower() not in message.lower():
             return f"stopped at step {i}: the error doesn't say {says!r}: {message[:150]}"
     return None
