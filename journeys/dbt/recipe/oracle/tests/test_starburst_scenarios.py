@@ -75,6 +75,17 @@ def test_only_the_errors_and_the_refused_write_expect_errors_and_only_the_sessio
     assert {k for k, (_, c) in rules.items() if c is not None} == {("trino-session-settings", "zoned")}
 
 
+def test_every_expected_error_says_what_the_server_means():
+    """The server's own words, which every driver passes on (Starburst run 6): the bad token echoed back, not
+    just "mismatched input", since ODBC's JSON envelope on Trino fails with "mismatched input '{'"."""
+    says = {(s["id"], st["cmd"][2]): st.get("error_says") for s in load()["scenarios"] for st in s["steps"]
+            if st.get("expect") == "error"}
+    assert says == {("trino-errors", "syntax"): "mismatched input 'SELEC'",
+                    ("trino-errors", "missing-table"): "does not exist",
+                    ("trino-errors", "division-by-zero"): "Division by zero",
+                    ("trino-transaction", "insert"): "only supports writes using autocommit"}
+
+
 def test_no_starburst_scenario_shares_a_slug_with_the_snowflake_drivers():
     with open(PATH.replace("starburst-drivers.yml", "snowflake-drivers.yml")) as fh:
         snowflake = {s["id"] for s in yaml.safe_load(fh)["scenarios"]}

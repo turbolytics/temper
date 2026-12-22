@@ -52,8 +52,9 @@ def actions_from(spec: dict) -> list:
 
 def step_rules(spec: dict) -> dict:
     """Each step's rules for the runner, which never reach the client: compare (a comparison rule, e.g.
-    wall_clock) and expect ("error" where the scenario means the statement to fail)."""
-    return {s["cmd"][2]: {"compare": s.get("compare"), "expect": s.get("expect")}
+    wall_clock), expect ("error" where the scenario means the statement to fail) and says (error_says: the
+    server's words for that error)."""
+    return {s["cmd"][2]: {"compare": s.get("compare"), "expect": s.get("expect"), "says": s.get("error_says")}
             for s in spec["implementation"]["steps"]}
 
 
@@ -66,6 +67,9 @@ def _unexpected_error(actions: list, rules: dict, results: dict) -> Optional[str
         if got is None or (got.get("status") == "error" and rules[a["id"]]["expect"] != "error"):
             message = ((got or {}).get("error") or {}).get("message") or "no result"
             return f"stopped at step {i}: {message[:200]}"
+        says, message = rules[a["id"]]["says"], str((got.get("error") or {}).get("message") or "")
+        if got.get("status") == "error" and says and says.lower() not in message.lower():
+            return f"stopped at step {i}: the error doesn't say {says!r}: {message[:150]}"
     return None
 
 
@@ -267,7 +271,8 @@ def results_cell(spec: dict, actions: list, results: dict, reference: Optional[d
             outputs[a["id"]] = {"equal": False, "difference": "not run on the reference",
                                 "rule": rules[a["id"]]["compare"]}
             continue
-        outputs[a["id"]] = compare_action(ref, got, rule=rules[a["id"]]["compare"], sql=a.get("sql"))
+        outputs[a["id"]] = compare_action(ref, got, rule=rules[a["id"]]["compare"], sql=a.get("sql"),
+                                          says=rules[a["id"]]["says"])
         if ending == "completed" and ref.get("status") in ("ok", "cancelled") and got.get("status") == "error":
             ending = f"stopped at step {i}: {((got.get('error') or {}).get('message') or '')[:200]}"
     evidence = {"results": {r["id"]: {k: r.get(k) for k in ("elapsed_ms", "types", "error")}

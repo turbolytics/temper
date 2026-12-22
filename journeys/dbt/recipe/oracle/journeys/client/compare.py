@@ -145,6 +145,30 @@ def same_value(a: Optional[str], b: Optional[str], as_double: bool = False, wall
     return a == b
 
 
+# A driver's language can hold fewer fractional digits than Trino's 12: Go and Java nanoseconds, Python
+# microseconds, JavaScript milliseconds. A value cut (never rounded) to one of those is the same value to that
+# many digits, and the comparison says so in its note. Rounding moves the value, and a cut to whole seconds
+# loses what the type is for: both stay differences.
+PRECISIONS = (9, 6, 3)
+
+
+def _cut(picos: int, digits: int) -> int:
+    return picos - picos % 10 ** (12 - digits)
+
+
+def cut_to(ref: Optional[str], got: Optional[str], wall_clock: bool = False) -> Optional[int]:
+    """How many digits of ref's fraction got keeps, when got is ref cut to 9, 6 or 3 of them; else None."""
+    if ref is None or got is None:
+        return None
+    ha, hb = _time_of_day(ref), _time_of_day(got)
+    if ha is not None and hb is not None:
+        return next((p for p in PRECISIONS if ha[:3] + (_cut(ha[3], p),) == hb), None)
+    ta, tb = _instant(ref), _instant(got)
+    if ta is not None and tb is not None:
+        return next((p for p in PRECISIONS if _same_instant((ta[0], _cut(ta[1], p), ta[2]), tb, wall_clock)), None)
+    return None
+
+
 def _same_code(a, b) -> bool:
     """Error codes: drivers report Snowflake's 001003 as "001003", "1003" or 1003."""
     sa, sb = str(a if a is not None else "").strip(), str(b if b is not None else "").strip()
@@ -153,9 +177,14 @@ def _same_code(a, b) -> bool:
     return sa == sb
 
 
-def _error_difference(ref: dict, got: dict) -> Optional[str]:
+def _error_difference(ref: dict, got: dict, says: Optional[str] = None) -> Optional[str]:
     """An error's code when both sides expose one, otherwise its SQLSTATE when both do: ODBC reports
-    SQLSTATE only, so a code it can't have is never the difference."""
+    SQLSTATE only, so a code it can't have is never the difference. says (a step's error_says): the server's
+    own words for the error the scenario means, which every driver passes on. Without them, any error with
+    nothing comparable reads the same: Starburst ODBC failing every statement on Trino 484 did."""
+    message = str(got.get("message") or "")
+    if says and says.lower() not in message.lower():
+        return f"the error doesn't say {says!r}: {message[:120]}"
     rc, gc = str(ref.get("code") or "").strip(), str(got.get("code") or "").strip()
     if rc and gc:
         return None if _same_code(rc, gc) else f"error code {gc!r}, the reference's is {rc!r}"
@@ -165,7 +194,9 @@ def _error_difference(ref: dict, got: dict) -> Optional[str]:
     return None
 
 
-def _rows_difference(ref_rows, got_rows, columns, types=None, wall_clock=False) -> Optional[str]:
+def _rows_difference(ref_rows, got_rows, columns, types=None, wall_clock=False, cuts=None) -> Optional[str]:
+    """The first difference, or None. cuts: a list that gets the digits of each value the driver cut to its
+    language's precision (cut_to), which is not a difference."""
     ref_rows, got_rows = ref_rows or [], got_rows or []
     if len(ref_rows) != len(got_rows):
         return f"{len(got_rows)} rows, the reference has {len(ref_rows)}"
@@ -178,15 +209,22 @@ def _rows_difference(ref_rows, got_rows, columns, types=None, wall_clock=False) 
             as_real = name_ == "real"
             if not same_value(x, y, as_double=not as_real and name_.upper() in FLOAT_TYPES, wall_clock=wall_clock,
                               as_real=as_real, as_row="row(" in name_.lower()):
+                digits = cut_to(x, y, wall_clock) if cuts is not None else None
+                if digits is not None:
+                    cuts.append(digits)
+                    continue
                 name = columns[c] if columns and c < len(columns) else str(c + 1)
                 return f"row {r}, column {name}: {x!r} vs {y!r}"
     return None
 
 
-def compare_action(ref: dict, got: dict, rule: Optional[str] = None, sql: Optional[str] = None) -> dict:
+def compare_action(ref: dict, got: dict, rule: Optional[str] = None, sql: Optional[str] = None,
+                   says: Optional[str] = None) -> dict:
     """{"equal", "difference", "rule"}: the ledger's shape for one compared output. rule "wall_clock" (a
     step's compare:) also compares the offset each timestamp carries. A row count is compared only for DML:
-    for DDL and session statements drivers report 1, 0 or nothing, and none of those is the database's."""
+    for DDL and session statements drivers report 1, 0 or nothing, and none of those is the database's.
+    says: the words the error must carry (_error_difference). A note says to how many digits values cut to
+    the driver's precision are the same ("to 9 digits")."""
     def out(difference: Optional[str]) -> dict:
         return {"equal": difference is None, "difference": difference, "rule": rule}
 
@@ -194,7 +232,7 @@ def compare_action(ref: dict, got: dict, rule: Optional[str] = None, sql: Option
         return out(f"status {got.get('status')!r}, the reference's is {ref.get('status')!r}")
     status = ref.get("status")
     if status == "error":
-        return out(_error_difference(ref.get("error") or {}, got.get("error") or {}))
+        return out(_error_difference(ref.get("error") or {}, got.get("error") or {}, says))
     if status == "cancelled":
         return out(_rows_difference(ref.get("after"), got.get("after"), None)
                    if ref.get("after") is not None and got.get("after") is not None
@@ -205,5 +243,9 @@ def compare_action(ref: dict, got: dict, rule: Optional[str] = None, sql: Option
             continue  # the driver doesn't report one: not reported is not a difference
         if ref.get(key) is not None and got.get(key) != ref.get(key):
             return out(f"{key} {got.get(key)!r}, the reference's is {ref.get(key)!r}")
-    return out(_rows_difference(ref.get("rows"), got.get("rows"), ref.get("columns"), ref.get("types"),
-                                wall_clock=rule == "wall_clock"))
+    cuts: list = []
+    result = out(_rows_difference(ref.get("rows"), got.get("rows"), ref.get("columns"), ref.get("types"),
+                                  wall_clock=rule == "wall_clock", cuts=cuts))
+    if result["equal"] and cuts:
+        result["note"] = f"to {min(cuts)} digits"
+    return result

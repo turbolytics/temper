@@ -181,3 +181,71 @@ def test_only_a_row_matches_an_object_with_an_array(a, b):
     assert compare_action({**ref, "types": ["map(varchar, integer)"]}, got)["equal"] is False
     assert compare_action({**ref, "types": ["row(a integer)"]}, got)["equal"] is True
     assert compare_action({**ref, "types": ["array(row(a integer))"]}, got)["equal"] is True
+
+
+# Starburst run 6: an error must be the one the scenario means (Starburst ODBC on Trino 484 failed every
+# statement at its JSON envelope, and trino-errors read "same"), and a value cut to what the driver's language
+# holds reads the same, saying to how many digits.
+
+ODBC_TABLE = {"status": "error", "error": {"code": "", "sqlstate": "HY000",
+                                           "message": "[HY000] line 1:15: Table 'lake.j_2.no_such_table' does not exist (0)"}}
+ENVELOPE = {"status": "error", "error": {"code": "", "sqlstate": "42000",
+                                         "message": "[42000] line 1:1: mismatched input '{'. Expecting: 'ALTER'"}}
+REF_TABLE = {"status": "error", "error": {"code": "46", "sqlstate": "",
+                                          "message": "line 1:15: Table 'lake.j_1.no_such_table' does not exist"}}
+
+
+def test_an_error_must_say_what_the_scenario_means():
+    assert compare_action(REF_TABLE, ODBC_TABLE, says="does not exist")["equal"]
+    out = compare_action(REF_TABLE, ENVELOPE, says="does not exist")
+    assert not out["equal"] and out["difference"].startswith("the error doesn't say 'does not exist'")
+    assert compare_action(REF_TABLE, ENVELOPE)["equal"]  # without says: what both sides expose, as before
+
+
+def test_what_an_error_says_matches_without_case():
+    ref = {"status": "error", "error": {"message": "Division by zero"}}
+    got = {"status": "error", "error": {"message": 'trino: query failed (200 OK): "USER_ERROR: division BY zero"'}}
+    assert compare_action(ref, got, says="Division by zero")["equal"]
+
+
+def _rows(v):
+    return {"status": "ok", "columns": ["v"], "rows": [[v]]}
+
+
+@pytest.mark.parametrize("ref,got,digits", [
+    ("1969-12-31 23:59:59.999999999999", "1969-12-31T23:59:59.999999999", 9),   # Go: nanoseconds
+    ("1969-12-31 23:59:59.999999999999", "1969-12-31T23:59:59.999999", 6),      # pyodbc: microseconds
+    ("2024-03-10 02:30:00.123450000999", "2024-03-10T02:30:00.12345", 9),       # Go trims trailing zeros
+    ("23:59:59.999999999999", "23:59:59.999999999", 9),                         # TIME(12)
+    ("2024-03-10T01:59:59.9999999-08:00", "2024-03-10T09:59:59.999999+00:00", 6),
+])
+def test_a_value_cut_to_the_drivers_precision_is_the_same_to_that_many_digits(ref, got, digits):
+    out = compare_action(_rows(ref), _rows(got))
+    assert out["equal"] and out["note"] == f"to {digits} digits"
+
+
+@pytest.mark.parametrize("ref,got", [
+    ("1969-12-31 23:59:59.999999999999", "1970-01-01T00:00"),             # JDBC: rounded into the next day
+    ("1969-12-31 23:59:59.999999999", "1970-01-01 00:00:00.000"),         # Node: rounded to milliseconds
+    ("23:59:59.999999999999", "00:00:00"),                                # Python: wrapped past midnight
+    ("1969-12-31 23:59:59.999999999999", "1969-12-31T23:59:59"),          # cut to whole seconds is a loss
+    ("2024-03-10 02:30:00.123456789", "2024-03-10T02:30:00.123457"),      # rounded, not cut
+    ("2024-03-10 02:30:00.123456", "2024-03-10T02:30:00.123"),            # cut, but the day is off below
+])
+def test_a_rounded_value_or_one_cut_to_seconds_is_different(ref, got):
+    if got.endswith(".123"):  # cut to 3 digits is fine; a cut value on another day is not
+        assert compare_action(_rows(ref), _rows(got))["equal"]
+        got = got.replace("10T", "11T")
+    out = compare_action(_rows(ref), _rows(got))
+    assert not out["equal"] and "note" not in out
+
+
+def test_an_exact_value_carries_no_note():
+    out = compare_action(_rows("1969-12-31 23:59:59.999999999"), _rows("1969-12-31T23:59:59.999999999"))
+    assert out["equal"] and "note" not in out
+
+
+def test_a_table_cut_at_two_precisions_says_the_coarser():
+    ref = {"status": "ok", "columns": ["a", "b"], "rows": [["00:00:00.123456789012", "00:00:00.123456789012"]]}
+    got = {"status": "ok", "columns": ["a", "b"], "rows": [["00:00:00.123456789", "00:00:00.123456"]]}
+    assert compare_action(ref, got)["note"] == "to 6 digits"

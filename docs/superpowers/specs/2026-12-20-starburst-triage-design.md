@@ -190,3 +190,22 @@ answer key changes once it has a cast table.
 - How a `ROW` compares when one side carries field names and the other doesn't. My call: compare
   the field values in order, and keep the names as evidence.
 - Where the edge-value fixture for fix 3 lives, so all six toolchains' tests read one file.
+
+## After runs 6 to 9 (2026-12-22)
+
+Fix 2 was right, and half done: the platform still read the Python column as the answer key. Thirteen cells
+read "same" that weren't. The platform's half is temper-platform's answer-key-build branch (volatile tables,
+and a stop compared with the text answer key's own build). This repository's half:
+
+- **An error must be the one the scenario means.** Fix 4 compared an error on status alone when the two sides
+  exposed nothing comparable, so ODBC on `trino-484`, failing every statement at its JSON envelope, read
+  "same" on `trino-errors`. Each expected-error step now names the server's own words for it (`error_says`:
+  "mismatched input 'SELEC'", "does not exist", "Division by zero", "only supports writes using autocommit"),
+  which every driver passes on. A driver's error must carry them, and so must the answer key's, or its build
+  stops at that step.
+- **A value cut to the driver's precision is the same, to that many digits.** Trino holds 12 fractional
+  digits, and no driver's language does. A value cut (never rounded) to 9, 6 or 3 digits compares equal, with
+  the note "to 9 digits" on its output, so Go's nanoseconds and pyodbc's microseconds read the same. Rounding
+  stays a difference, and so does a cut to whole seconds: JDBC's `1970-01-01T00:00` for
+  `1969-12-31 23:59:59.999999999999`, Python's `00:00:00` for TIME(12) `23:59:59.999999999999`, and Node's
+  millisecond rounding.
