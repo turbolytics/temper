@@ -92,10 +92,10 @@ def test_steps_become_protocol_actions():
 
 def test_the_runner_keeps_a_steps_compare_rule_and_expected_error_out_of_the_actions():
     spec = spec_for("/x", steps=[step("query", "q", sql="SELECT 1", compare="wall_clock"),
-                                 step("query", "e", sql="SELECT 1/0", expect="error")])
+                                 step("query", "e", sql="SELECT 1/0", expect="error", error_says="Division by zero")])
     assert [set(a) for a in client_run.actions_from(spec)] == [{"id", "action", "sql", "params", "cancel_after_s", "n", "as_text"}] * 2
-    assert client_run.step_rules(spec) == {"q": {"compare": "wall_clock", "expect": None},
-                                           "e": {"compare": None, "expect": "error"}}
+    assert client_run.step_rules(spec) == {"q": {"compare": "wall_clock", "expect": None, "says": None},
+                                           "e": {"compare": None, "expect": "error", "says": "Division by zero"}}
 
 
 def test_a_steps_compare_rule_reaches_the_comparison(tmp_path, snowflake):
@@ -123,6 +123,28 @@ def test_a_reference_whose_step_fails_unexpectedly_is_stopped_not_completed(tmp_
     expected = {"driver": "ref", "results": [denied["results"][1]]}
     spec = spec_for(fake_client(tmp_path, expected), steps=[step("query", "e", sql="SELECT 1/0", expect="error")])
     assert client_run.client_reference(spec, str(tmp_path / "ref2"))["ending"] == "completed"
+
+
+def test_a_steps_error_text_reaches_the_comparison(tmp_path, snowflake):
+    ref = {"driver": "ref", "results": [{"id": "e", "status": "error", "error": {"code": "8", "message": "Division by zero"}}]}
+    got = {"driver": "d", "results": [{"id": "e", "status": "error",
+                                       "error": {"code": "", "sqlstate": "42000", "message": "mismatched input '{'"}}]}
+    steps = [step("query", "e", sql="SELECT 1/0", expect="error", error_says="Division by zero")]
+    run = client_run.client_cell(spec_for(fake_client(tmp_path, got), steps=steps), str(tmp_path / "out"), ref_of(ref)).runs[0]
+    assert run.outputs["e"]["equal"] is False and "Division by zero" in run.outputs["e"]["difference"]
+
+
+def test_a_reference_whose_error_isnt_the_one_the_step_means_is_stopped(tmp_path, snowflake):
+    wrong = {"driver": "ref", "results": [{"id": "e", "status": "error", "error": {"message": "Access denied"}}]}
+    steps = [step("query", "e", sql="SELECT 1/0", expect="error", error_says="Division by zero")]
+    saved = client_run.client_reference(spec_for(fake_client(tmp_path, wrong), steps=steps), str(tmp_path / "ref"))
+    assert saved["ending"].startswith("stopped at step 1") and "Division by zero" in saved["ending"]
+
+
+def test_a_reference_reads_error_says_that_isnt_text(tmp_path, snowflake):
+    ok = {"driver": "ref", "results": [{"id": "e", "status": "error", "error": {"message": "error 1003"}}]}
+    steps = [step("query", "e", sql="SELEC 1", expect="error", error_says=1003)]
+    assert client_run.client_reference(spec_for(fake_client(tmp_path, ok), steps=steps), str(tmp_path / "ref"))["ending"] == "completed"
 
 
 def test_a_failure_outside_the_client_is_a_redacted_crash_not_a_traceback(tmp_path, snowflake, monkeypatch):

@@ -413,6 +413,7 @@ scenarios:
     read: '2026-12-18'
     sql: SELEC 1
     expect: error
+    error_says: "mismatched input 'SELEC'"
   - phase: run
     cmd:
     - client
@@ -423,6 +424,7 @@ scenarios:
     read: '2026-12-18'
     sql: SELECT * FROM no_such_table
     expect: error
+    error_says: does not exist
   - phase: run
     cmd:
     - client
@@ -433,6 +435,7 @@ scenarios:
     read: '2026-12-18'
     sql: SELECT 1 / 0 AS x
     expect: error
+    error_says: Division by zero
 - id: trino-large-result
   name: A large result, paged
   steps:
@@ -502,6 +505,7 @@ scenarios:
     read: '2026-12-20'
     sql: INSERT INTO x VALUES (1)
     expect: error
+    error_says: only supports writes using autocommit
   - phase: run
     cmd:
     - client
