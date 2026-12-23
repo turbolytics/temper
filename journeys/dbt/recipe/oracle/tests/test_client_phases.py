@@ -104,6 +104,52 @@ def test_judge_always_drops_the_schema_prepare_named(tmp_path, fake_trino, monke
     assert fake_trino.executed[-1] == 'DROP SCHEMA lake."j_0123abcd"'
 
 
+def test_judge_keeps_what_the_server_received_before_it_drops_the_schema(tmp_path, fake_trino, monkeypatch):
+    from journeys.client import server_log
+    seen = []
+    monkeypatch.setattr(server_log, "save", lambda cp, out, secrets: seen.append((cp["host"], out, list(fake_trino.executed))))
+    ev = phase_dir(tmp_path, run=RAN, out=OK, prepare_state={"schema": "j_0123abcd", "error": None})
+    phases.judge(trino_spec(), ev, ref_of(OK), is_reference=False)
+    assert len(seen) == 1 and seen[0][0] == "starburst-local" and seen[0][1] == ev
+    assert not any("DROP" in q for q in seen[0][2])  # read while the cell's tables are still there
+    assert fake_trino.executed[-1] == 'DROP SCHEMA lake."j_0123abcd"'
+
+
+def test_judge_keeps_what_the_server_received_for_a_reference_build_and_a_failed_judge(tmp_path, fake_trino, monkeypatch):
+    from journeys.client import server_log
+    seen = []
+    monkeypatch.setattr(server_log, "save", lambda cp, out, secrets: seen.append(out))
+    ev = phase_dir(tmp_path, run=RAN, out=OK, prepare_state={"schema": "j_0123abcd", "error": None})
+    phases.judge(trino_spec(), ev, None, is_reference=True)
+    monkeypatch.setattr(phases, "write_ledger", lambda *a, **k: (_ for _ in ()).throw(OSError("disk")))
+    with pytest.raises(OSError):
+        phases.judge(trino_spec(), ev, ref_of(OK), is_reference=False)
+    assert seen == [ev, ev]
+
+
+def test_judge_reads_no_history_when_prepare_couldnt_ready_the_server_or_on_snowflake(tmp_path, fake_trino, snowflake,
+                                                                                         monkeypatch):
+    from journeys.client import server_log
+    seen = []
+    monkeypatch.setattr(server_log, "save", lambda cp, out, secrets: seen.append(out))
+    ev = phase_dir(tmp_path, run=RAN, out=OK, prepare_state={"error": "connection refused"})
+    phases.judge(trino_spec(), ev, ref_of(OK), is_reference=False)
+    sf = phase_dir(tmp_path / "sf", run=RAN, out=OK, prepare_state={"database": "J_0123ABCD", "error": None})
+    phases.judge(spec_for("/unused"), sf, ref_of(OK), is_reference=False)
+    assert seen == []
+
+
+def test_judge_still_drops_the_schema_and_keeps_its_outcome_when_reading_the_history_fails(tmp_path, fake_trino,
+                                                                                            monkeypatch):
+    from journeys.client import server_log
+    monkeypatch.setattr(server_log, "save", lambda cp, out, secrets: (_ for _ in ()).throw(UnicodeEncodeError(
+        "utf-8", "x", 0, 1, "surrogate")))
+    ev = phase_dir(tmp_path, run=RAN, out=OK, prepare_state={"schema": "j_0123abcd", "error": None})
+    assert phases.judge(trino_spec(), ev, ref_of(OK), is_reference=False) == 0
+    assert fake_trino.executed[-1] == 'DROP SCHEMA lake."j_0123abcd"'
+    assert read_ledger(os.path.join(ev, "ledger.jsonl")).runs[0].ending == "completed"
+
+
 def test_judge_never_drops_a_schema_name_it_didnt_make(tmp_path, fake_trino):
     ev = phase_dir(tmp_path, run=RAN, out=OK, prepare_state={"schema": 'x"; DROP SCHEMA lake.prod; --', "error": None})
     phases.judge(trino_spec(), ev, ref_of(OK), is_reference=False)

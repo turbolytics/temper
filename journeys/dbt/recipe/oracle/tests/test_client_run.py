@@ -300,6 +300,8 @@ def fake_trino(monkeypatch):
             pass
 
     monkeypatch.setattr(runner_io, "_trino_conn", lambda cp: Conn())
+    from journeys.client import server_log
+    monkeypatch.setattr(server_log, "_connect", lambda cp: Conn())  # judge's read of the query history
     return rec
 
 

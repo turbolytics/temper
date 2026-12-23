@@ -11,6 +11,7 @@ the evidence folder (`out`):
   private/toolchain-out.json  executor: the toolchain's out.json, copied out only if a regular file under the cap (never uploaded: judge redacts what it keeps)
   private/run.raw.log   executor: the toolchain's output, never uploaded
   run.log               judge: the same output, redacted
+  server-queries.log    judge, Trino only: what the server received, from its query history (client/server_log.py)
   ledger.jsonl or reference.json.gz   judge: as `oracle cell` or `oracle reference` writes them
 
 Judge trusts nothing from the toolchain but toolchain-out.json's contents, shape-checked, and names no file
@@ -21,7 +22,9 @@ import json
 import os
 from typing import Optional
 
+from journeys import runner_io
 from journeys.cli_run import _secrets
+from journeys.client import server_log
 from journeys.client.run import (actions_from, close_session, crashed_cell, open_session, reference_from_results,
                                  results_cell, warehouse_subject)
 from journeys.run import _redact, write_ledger
@@ -151,4 +154,9 @@ def judge(spec: dict, out: str, reference: Optional[dict], is_reference: bool) -
         return 0
     finally:
         if not state.get("error"):
+            if subject.adapter == "dbt-trino":  # what the server received, while the cell's tables still exist
+                try:
+                    server_log.save(runner_io._trino_cp(subject), out, secrets)
+                except Exception:  # noqa: BLE001 - evidence: never the cell's outcome, never in the drop's way
+                    pass
             close_session(subject, state)
