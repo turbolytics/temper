@@ -155,5 +155,8 @@ def judge(spec: dict, out: str, reference: Optional[dict], is_reference: bool) -
     finally:
         if not state.get("error"):
             if subject.adapter == "dbt-trino":  # what the server received, while the cell's tables still exist
-                server_log.save(runner_io._trino_cp(subject), out, secrets)
+                try:
+                    server_log.save(runner_io._trino_cp(subject), out, secrets)
+                except Exception:  # noqa: BLE001 - evidence: never the cell's outcome, never in the drop's way
+                    pass
             close_session(subject, state)
