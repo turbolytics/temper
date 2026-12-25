@@ -173,3 +173,40 @@ def test_a_failed_part_names_the_steps_error_line(tmp_path):
     assert cell.runs[0].outputs["part:db-ts"]["difference"] == (
         "expected the command to succeed, and it failed: Error [ERR_MODULE_NOT_FOUND]: Cannot find package "
         "'dotenv' imported from /projects/x/db.ts")
+
+
+def test_each_step_that_ran_writes_its_whole_output_to_a_log_named_by_its_index(tmp_path):
+    """logs/<subject>.<step index>.log, as a dbt cell writes them: the platform shows a log per step."""
+    long_output = "\n".join(f"line {i}" for i in range(200))  # longer than the 40-line tail
+    steps = [step(["node", "a.mjs"]), step(["node", "b.mjs"], part="b"), step(["node", "c.mjs"]),
+             step(["node", "d.mjs"])]
+    script = {"node a.mjs": (0, long_output, {}), "node b.mjs": (1, "b failed", {}), "node c.mjs": (1, "c broke", {})}
+    cell, _ = run(tmp_path, steps, script, {})
+    logs = tmp_path / "out" / "logs"
+    assert (logs / "supabase-3.6.0.0.log").read_text() == long_output
+    assert (logs / "supabase-3.6.0.1.log").read_text() == "b failed"
+    assert (logs / "supabase-3.6.0.2.log").read_text() == "c broke"
+    assert not (logs / "supabase-3.6.0.3.log").exists()  # never reached
+    ev = cell.runs[0].evidence
+    assert [ev[i]["log"] for i in (0, 1, 2)] == ["supabase-3.6.0.0.log", "supabase-3.6.0.1.log",
+                                                 "supabase-3.6.0.2.log"]
+    assert ev[2]["exit_code"] == 1 and ev[2]["tail"] == ["c broke"]
+
+
+def test_a_steps_log_never_carries_the_release_keys(tmp_path):
+    steps = [step(["node", "a.mjs"])]
+    run(tmp_path, steps, {"node a.mjs": (0, "url with eyJanonkey and eyJservicekey and sb_publishable_k", {})}, {})
+    text = (tmp_path / "out" / "logs" / "supabase-3.6.0.0.log").read_text()
+    assert "eyJanonkey" not in text and "eyJservicekey" not in text and "sb_publishable_k" not in text
+
+
+def test_a_serve_step_that_never_answered_logs_why(tmp_path):
+    class NoServer(FakeExec):
+        def start(self, cmd, cwd, env, url, timeout):
+            raise RuntimeError("http://localhost:3000 didn't answer within 120 seconds")
+
+    fake = NoServer({})
+    steps = [step(["npm", "run", "dev"], serve={"url": "http://localhost:3000"})]
+    app_run.app_cell(spec_with(steps), str(tmp_path / "out"), exec_step=fake,
+                     projects_root=project(tmp_path, {}), servers=fake)
+    assert "didn't answer" in (tmp_path / "out" / "logs" / "supabase-3.6.0.0.log").read_text()

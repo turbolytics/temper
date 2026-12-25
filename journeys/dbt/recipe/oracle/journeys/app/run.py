@@ -9,7 +9,9 @@ A part step holds when its exit matches `expect` (succeeds by default, or fails 
 matching `expect_error`) and, where the project commits expected/<part>.json, when what it
 observed equals that. A failing part step stops only its part. A failing step outside any part
 stops the run, as in a dbt journey. A `serve` step starts a server and waits for its URL; the
-server runs until the run ends. The release's keys are redacted from the ledger.
+server runs until the run ends. Each step that ran writes its whole output to
+<out>/logs/<subject>.<step index>.log, as a dbt cell does. The release's keys are redacted from
+the ledger and the logs.
 """
 import json
 import os
@@ -26,7 +28,7 @@ from typing import Callable, Dict, List, Optional
 
 from journeys.app.compare import compare_observed
 from journeys.app.env import app_env
-from journeys.run import CellResult, RunResult, _part_result, write_ledger
+from journeys.run import CellResult, RunResult, _part_result, redact_text, write_ledger
 from journeys.runner_io import output_tail, run_with_timeout
 from journeys.verdict import NOT_REACHED, PASSED, STOPPED, journey_outcome
 
@@ -97,6 +99,14 @@ def error_line(text: str):
     return pick[:300] if pick else None
 
 
+def _write_log(log_dir: str, name: str, text: str, secrets: List[str]) -> str:
+    """A step's whole output, keys redacted, as logs/<name>; returns the name."""
+    os.makedirs(log_dir, exist_ok=True)
+    with open(os.path.join(log_dir, name), "w") as fh:
+        fh.write(redact_text(text, secrets))
+    return name
+
+
 def _expected(project_dir: str, part: str):
     path = os.path.join(project_dir, "expected", f"{part}.json")
     if not os.path.exists(path):
@@ -129,6 +139,7 @@ def app_cell(spec: dict, out: str, exec_step: Callable = None, projects_root: st
     base = {**os.environ, **app_env(binding["connect"]["connect"]), "TEMPER_OBSERVED": observed_dir}
     outcomes: List[Optional[str]] = []
     evidence: Dict = {}
+    log_dir, secrets = os.path.join(out, "logs"), _secrets(spec)
     parts: Dict[str, dict] = {}
     running = []
     stopped = False
@@ -153,8 +164,9 @@ def app_cell(spec: dict, out: str, exec_step: Callable = None, projects_root: st
                     code, text = 1, str(e)
             else:
                 code, text = exec_step(st["cmd"], cwd, env, st.get("timeout_s", STEP_TIMEOUT))
+            evidence[idx] = {"log": _write_log(log_dir, f"{cell.subject}.{idx}.log", text, secrets)}
             if code != 0:
-                evidence[idx] = {"exit_code": code, "tail": output_tail(text)}
+                evidence[idx].update({"exit_code": code, "tail": output_tail(text)})
             if part:
                 result = _part_result(code, st.get("expect", "succeeds"), error_line(text) if code else None,
                                       st.get("expect_error"), output_tail(text))
