@@ -8,7 +8,8 @@
 // TRINO_SCHEMA over plain HTTP, as the runner sets them for the Starburst drivers matrix.
 //
 // It does what a user's code does with the driver and nothing more: values are rendered from
-// exactly what ResultSet.getObject returns. The protocol is in
+// exactly what ResultSet.getObject returns (a zoned timestamp by getObject(i, ZonedDateTime.class), the JDBC
+// 4.2 way to keep its zone). The protocol is in
 // docs/superpowers/plans/2026-12-12-snowflake-driver-parity.md. Credentials come from the
 // environment and are never written anywhere. JSON is read and written by hand so the client
 // needs no library beyond the driver.
@@ -102,6 +103,9 @@ public class Client {
         if (v == null) return null;
         if (v instanceof java.sql.Array || v instanceof Map || v instanceof List || v instanceof Object[]
                 || "io.trino.jdbc.Row".equals(v.getClass().getName())) return json(v);
+        // A zoned timestamp as its offset, e.g. 2024-07-01T08:00:00-04:00 (toString() would add [America/New_York]).
+        if (v instanceof java.time.ZonedDateTime)
+            return ((java.time.ZonedDateTime) v).format(java.time.format.DateTimeFormatter.ISO_OFFSET_DATE_TIME);
         if (v instanceof java.time.temporal.TemporalAccessor) return v.toString();
         if (v instanceof Boolean) return ((Boolean) v) ? "true" : "false";
         if (v instanceof byte[]) {
@@ -154,6 +158,15 @@ public class Client {
         if (params != null) for (int i = 0; i < params.size(); i++) st.setString(i + 1, params.get(i));
     }
 
+    // trino-jdbc's getObject gives a TIMESTAMP WITH TIME ZONE as a java.sql.Timestamp, as the JDBC spec says,
+    // and a Timestamp has no zone: the session's or the value's offset is gone. A user who wants the zone asks
+    // for it the JDBC 4.2 way, getObject(i, ZonedDateTime.class), which trino-jdbc supports; so does this client.
+    static Object value(ResultSet rs, int i, String type) throws SQLException {
+        if (trino && type != null && type.toLowerCase().startsWith("timestamp") && type.toLowerCase().contains("with time zone"))
+            return rs.getObject(i, java.time.ZonedDateTime.class);
+        return rs.getObject(i);
+    }
+
     static void fetch(ResultSet rs, Map<String, Object> r) throws SQLException {
         ResultSetMetaData md = rs.getMetaData();
         List<String> cols = new ArrayList<>(), types = new ArrayList<>();
@@ -161,7 +174,7 @@ public class Client {
         List<List<String>> rows = new ArrayList<>();
         while (rs.next()) {
             List<String> row = new ArrayList<>();
-            for (int i = 1; i <= cols.size(); i++) row.add(render(rs.getObject(i), types.get(i - 1)));
+            for (int i = 1; i <= cols.size(); i++) row.add(render(value(rs, i, types.get(i - 1)), types.get(i - 1)));
             rows.add(row);
         }
         r.put("columns", cols); r.put("types", types); r.put("rows", rows);
