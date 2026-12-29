@@ -54,7 +54,7 @@ def prepare(spec: dict, out: str) -> int:
         env, state = open_session(subject)
     except Exception as e:  # noqa: BLE001 - recorded for judge, redacted
         _write_json(os.path.join(out, "prepare.json"),
-                    {"error": _redact(f"{type(e).__name__}: {e}"[:500], secrets)})
+                    {"error": _redact(f"{type(e).__name__}: {e}", secrets)[:500]})
         return 0
     # A secret's value reaches the toolchain by name from the worker, never through a file it can read.
     env = {k: v for k, v in env.items() if v not in secrets}
@@ -139,13 +139,13 @@ def judge(spec: dict, out: str, reference: Optional[dict], is_reference: bool) -
                 judged = (reference_from_results(spec, actions, results, crash) if is_reference
                           else results_cell(spec, actions, results, reference, subject, crash))
             except Exception as e:  # noqa: BLE001
-                failure = _redact(f"malformed results: {type(e).__name__}: {e}"[:300], secrets)
+                failure = _redact(f"malformed results: {type(e).__name__}: {e}", secrets)[:300]
         if is_reference:
             saved = {"ending": f"stopped: {failure}", "tables": {}} if failure else judged
             with gzip.open(os.path.join(out, "reference.json.gz"), "wt") as fh:
                 json.dump(_redact(saved, secrets), fh)
             return 0
-        cell = (crashed_cell(spec, subject, reference, failure, {"client": {"log": _redact(log[-2000:], secrets)}})
+        cell = (crashed_cell(spec, subject, reference, failure, {"client": {"log": _redact(log, secrets)[-2000:]}})
                 if failure else judged)
         ledger = os.path.join(out, "ledger.jsonl")
         if os.path.exists(ledger):

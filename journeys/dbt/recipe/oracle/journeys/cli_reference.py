@@ -22,7 +22,7 @@ import os
 
 from journeys.cli_cell import journey_from, subject_from
 from journeys.cli_run import _default_io, _secrets
-from journeys.run import _redact
+from journeys.run import _redact, first_line
 
 
 def main(argv, io=None) -> int:
@@ -49,12 +49,12 @@ def main(argv, io=None) -> int:
         try:
             ending = io.build_reference(journey) or "completed"
         except Exception as e:
-            ending = f"stopped: {(str(e).splitlines() or [type(e).__name__])[0][:200]}"
+            ending = f"stopped: {first_line(e, _secrets(reference), 200)}"
         try:
             tables = io.reference_snapshot()
         except Exception as e:
             tables = {}
-            ending = f"{ending}; its tables could not be read: {(str(e).splitlines() or [type(e).__name__])[0][:200]}"
+            ending = f"{ending}; its tables could not be read: {first_line(e, _secrets(reference), 200)}"
         # An error from a hosted warehouse may carry its host or account identifier.
         saved = _redact({"ending": ending, "tables": tables}, _secrets(reference))
         with gzip.open(os.path.join(args.out, "reference.json.gz"), "wt") as fh:

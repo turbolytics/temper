@@ -10,7 +10,7 @@ import os
 
 from journeys.load import load_journey
 from journeys.reports import load_report  # noqa: F401  (kept for CLI symmetry)
-from journeys.run import run_cell, write_ledger
+from journeys.run import first_line, run_cell, write_ledger
 from journeys.subjects import load_subject
 
 DEFAULT_ROOT = os.path.normpath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
@@ -32,13 +32,16 @@ def project_dir_for(journey) -> str:
 
 
 def _secrets(*subjects):
-    """Every credential a run could echo: secret values, and the value of the
-    environment variable a subject reads its token from."""
+    """Every credential a run could echo: secret values, and the values of the
+    environment variables a subject reads its token, its host and its path from.
+    A path can carry a token. A user, role, warehouse or database name is no
+    credential: it is a word like admin, and redacting it would garble other text."""
     out = []
     for subj in subjects:
         out.append(subj.connect.get("secret_value"))
         out.append(os.environ.get(subj.connect.get("secret_env", ""), ""))
         out.append(os.environ.get(subj.connect.get("host_env", ""), ""))  # a host kept out of the repo
+        out.append(os.environ.get(subj.connect.get("path_env", ""), ""))
     return [x for x in out if x]
 
 
@@ -95,7 +98,7 @@ def main(argv, io=None) -> int:
         try:
             reference_ending = io.build_reference(journey) or "completed"
         except Exception as e:
-            reference_ending = f"stopped: {(str(e).splitlines() or [type(e).__name__])[0][:200]}"
+            reference_ending = f"stopped: {first_line(e, _secrets(subject, reference), 200)}"
 
     try:
         run_cell(journey, subject, reference, args.k, io, reference_ending=reference_ending,

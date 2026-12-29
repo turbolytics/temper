@@ -47,12 +47,12 @@ def services(root: str, report_id: str):
 
 
 def secret_envs(root: str, report_id: str):
-    """The environment variables a report's subjects read their credential (and,
-    for a host kept out of the repository, their host) from, by name only."""
+    """The environment variables a report's subjects read their login from (the credential,
+    and any host, user, role, warehouse, database or path), by name only."""
     report, subjects, _ = _report(root, report_id)
     out = []
     for sid in report.subjects:
-        for key in ("secret_env", "host_env"):
+        for key in ("secret_env", "host_env", "user_env", "role_env", "warehouse_env", "dbname_env", "path_env"):
             name = subjects[sid].connect.get(key)
             if name and name not in out:
                 out.append(name)
