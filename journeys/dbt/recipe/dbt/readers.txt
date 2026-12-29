@@ -1,0 +1,17 @@
+# What the oracle reads results with, in a dbt image (Dockerfile here): kept apart from dbt's own packages in
+# /opt/dbt, so an adapter's version never changes how its results are read. The versions the runner image had
+# on 2026-12-29. DuckDB isn't here: dbt writes the file the oracle reads, so install.sh gives both one version.
+PyYAML==6.0.3
+psycopg[binary]==3.3.9
+trino==0.341.0
+lz4==4.4.5
+zstandard==0.26.0
+clickhouse-connect==1.14.0
+PyHive==0.7.0
+thrift==0.22.0
+thrift-sasl==0.4.3
+pure-sasl==0.6.2
+snowflake-connector-python==5.4.0
+python-dateutil==2.9.0.post0
+pytz==2026.6
+tzlocal==5.4.5

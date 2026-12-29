@@ -148,34 +148,12 @@ RUN for env in dbt20 dbt21; do \
 RUN python -m venv /opt/autofix && /opt/autofix/bin/pip install --no-cache-dir "dbt-autofix==0.22.6" \
     && ln -s /opt/autofix/bin/dbt-autofix /usr/local/bin/dbt-autofix && dbt-autofix --help >/dev/null
 
-# The journey projects, pinned by commit. One clone per journey source.
+# The journey projects, pinned by commit (projects.sh, which the dbt images run too).
+COPY recipe/overlays /tmp/recipe/overlays
+COPY recipe/features /tmp/recipe/features
+COPY recipe/projects.sh /tmp/projects.sh
+RUN sh /tmp/projects.sh /tmp/recipe && rm -rf /tmp/recipe /tmp/projects.sh
 WORKDIR /projects
-RUN git clone https://github.com/dbt-labs/jaffle-shop-classic.git \
-    && git -C jaffle-shop-classic checkout fd7bfacae4f497ff044a6a0275268676bf1b64c3
-RUN git clone https://github.com/dbt-labs/jaffle-shop.git \
-    && git -C jaffle-shop checkout 7be2c5838dbdeca8e915d4e46db70e910753d7f6
-# The observability journey: jaffle-shop-classic plus Elementary's dbt package,
-# per Elementary's quickstart (packages.yml + the elementary schema). Kept as a
-# separate project dir so the plain first-project journey stays untouched.
-RUN cp -r jaffle-shop-classic jaffle-elementary \
-    && printf 'packages:\n  - package: elementary-data/elementary\n    version: 0.26.1\n' > jaffle-elementary/packages.yml \
-    && python3 - <<'PY'
-import yaml
-p = "/projects/jaffle-elementary/dbt_project.yml"
-d = yaml.safe_load(open(p))
-d.setdefault("models", {})["elementary"] = {"+schema": "elementary"}
-d["flags"] = {"require_explicit_package_overrides_for_builtin_materializations": False}
-yaml.safe_dump(d, open(p, "w"), sort_keys=False)
-PY
-# The incremental-models and snapshots journeys: jaffle-shop-classic plus one
-# added model / snapshot, per dbt's docs.
-COPY recipe/overlays/incremental /tmp/overlay-incremental
-COPY recipe/overlays/snapshots /tmp/overlay-snapshots
-RUN cp -r jaffle-shop-classic jaffle-incremental && cp -r /tmp/overlay-incremental/. jaffle-incremental/ \
-    && cp -r jaffle-shop-classic jaffle-snapshots && cp -r /tmp/overlay-snapshots/. jaffle-snapshots/
-# The warehouse matrix's feature checks (journeys/feature-*.yml): one small dbt project each,
-# with the rows each model should produce committed in its expected/ folder.
-COPY recipe/features /projects/features
 
 # The Snowflake driver parity clients (client.snowflake_drivers): one per column, all speaking the
 # client protocol, each reached through /clients/bin/<column>. The build fails unless every client

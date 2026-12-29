@@ -92,6 +92,9 @@ features:
   - id: runner.dbt_by_version
     description: "The runner image holds three dbt v2 environments, each with the drivers it downloads: 2.0.12 (/opt/dbt2) with adbc_clickhouse 0.1.1, 2.0.19, the 2.0 line's current release (/opt/dbt20), with adbc_clickhouse 0.1.1 and the Snowflake driver, and the 2.1 line's beta 2.1.0b1 (/opt/dbt21) with adbc_clickhouse 0.1.2 and the Snowflake driver. The ledger records the dbt each cell ran, from that binary's own --version. A platform cell runs the binary that matches its dbt version most closely, exact version then major.minor then major, so a 2.1.0b1 track runs 2.1.0b1 and never silently runs 2.0.12, and each binary runs with its own drivers."
     requires: []
+  - id: runner.dbt_images
+    description: "A platform cell whose dbt track pins an image runs that image's dbt, /opt/dbt/bin/dbt, whatever its version. recipe/dbt/build-image.sh builds the image for one exact set of packages (an adapter and its dbt-core, or dbt v2 with the drivers it downloads), fails unless exactly those versions are installed, pushes it and prints it pinned by digest. The packages the oracle reads results with are pinned apart from dbt's (recipe/dbt/readers.txt), so an adapter's version never changes how its results are read. DuckDB is the exception: dbt writes the file the oracle opens, so both get the version asked for. The projects are the runner image's (recipe/projects.sh). A cell whose track pins no image runs in the runner image, as before."
+    requires: []
   - id: runner.home_exists
     description: "Every oracle command first creates the folder HOME names when it is missing. The platform runs the runner on a read-only filesystem with HOME on a tmpfs, and dbt v2's Snowflake driver crashes (a nil pointer, reported as AuthenticationFailed) when HOME does not exist."
     requires: []

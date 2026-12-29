@@ -27,18 +27,25 @@ from journeys.run import first_line, run_cell, write_ledger
 from journeys.subjects import Subject
 
 
+IMAGE_DBT = "/opt/dbt/bin/dbt"  # where a dbt image keeps its dbt (recipe/dbt/install.sh)
+
+
 def subject_from(bindings, subject_id: str) -> Subject:
-    """A runner Subject from a cell's bindings: the warehouse's definition, and
-    the dbt binary for the bound dbt version's major release."""
+    """A runner Subject from a cell's bindings: the warehouse's definition, and the dbt to run: the one in the
+    image the dbt binding pins, or the runner image's binary closest to the bound version."""
     dbt = next(b for b in bindings if b["role"] == "dbt")
     warehouse = next(b for b in bindings if b["role"] != "dbt")
-    version = dbt["version"] or "1"
-    bins = dbt["connect"].get("bin", {"1": "dbt"})
-    # The closest match: the exact version, then major.minor (2.1 for the 2.1 beta), then the major.
-    parts = version.split(".")
-    key = next((k for k in (version, ".".join(parts[:2]), parts[0]) if k in bins), None)
-    if key is None:
-        raise ValueError(f"dbt {version} has no binary in the runner (known: {', '.join(sorted(bins))})")
+    if dbt.get("image"):
+        dbt_bin = IMAGE_DBT  # its track pins an image, which holds one dbt: the version it names
+    else:
+        version = dbt["version"] or "1"
+        bins = dbt["connect"].get("bin", {"1": "dbt"})
+        # The closest match: the exact version, then major.minor (2.1 for the 2.1 beta), then the major.
+        parts = version.split(".")
+        key = next((k for k in (version, ".".join(parts[:2]), parts[0]) if k in bins), None)
+        if key is None:
+            raise ValueError(f"dbt {version} has no binary in the runner (known: {', '.join(sorted(bins))})")
+        dbt_bin = bins[key]
     c = warehouse["connect"]
     connect = dict(c.get("connect", {}))
     # A hosted warehouse's host and password are named beside its definition; the
@@ -48,7 +55,7 @@ def subject_from(bindings, subject_id: str) -> Subject:
     if warehouse.get("secret_env"):
         connect.setdefault("secret_env", warehouse["secret_env"][0])
     return Subject(id=subject_id, adapter=c["adapter"], label=warehouse["component"], connect=connect,
-                   fresh=dict(c.get("fresh", {})), teardown=c.get("teardown"), dbt_bin=bins[key])
+                   fresh=dict(c.get("fresh", {})), teardown=c.get("teardown"), dbt_bin=dbt_bin)
 
 
 def journey_from(spec) -> Journey:
