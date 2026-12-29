@@ -191,7 +191,7 @@ def run_actions(client: str, actions: list, subject: Subject, out: str, timeout:
             fh.write(_redact(f"{stdout or ''}\n{stderr or ''}", secrets))
         if code != 0 or not os.path.exists(results_path):
             raise ClientFailed(f"client exited {code} without results" if code else "client wrote no results",
-                               _redact((stderr or "")[-2000:], secrets))
+                               _redact(stderr or "", secrets)[-2000:])
         with open(results_path) as fh:
             return _redact(json.load(fh), secrets)
 
@@ -231,7 +231,7 @@ def client_cell(spec: dict, out: str, reference: Optional[dict]) -> CellResult:
     except ClientFailed as e:
         return crashed_cell(spec, subject, reference, str(e), {"client": {"stderr": e.stderr}})
     except Exception as e:  # noqa: BLE001 - setup, a misshapen results file: a crash, redacted, not a traceback
-        message = _redact(f"{type(e).__name__}: {e}"[:500], _secrets(subject))
+        message = _redact(f"{type(e).__name__}: {e}", _secrets(subject))[:500]
         return crashed_cell(spec, subject, reference, message, {"runner": {"error": message}})
     return results_cell(spec, actions, results, reference, subject)
 
@@ -309,8 +309,8 @@ def client_reference(spec: dict, out: str) -> dict:
         saved = reference_from_results(spec, actions, results)
     except ClientFailed as e:
         saved = {"ending": f"stopped: {e}", "tables": {}}
-    except Exception as e:  # noqa: BLE001 - redacted below, like every saved field
-        saved = {"ending": f"stopped: {type(e).__name__}: {e}"[:500], "tables": {}}
+    except Exception as e:  # noqa: BLE001 - redacted before the cut, which could leave part of a secret
+        saved = {"ending": _redact(f"stopped: {type(e).__name__}: {e}", _secrets(subject))[:500], "tables": {}}
     saved = _redact(saved, _secrets(subject))
     with gzip.open(os.path.join(out, "reference.json.gz"), "wt") as fh:
         json.dump(saved, fh)

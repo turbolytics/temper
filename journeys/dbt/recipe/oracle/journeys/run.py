@@ -65,12 +65,15 @@ def _flat_steps(journey):
     return [st for ph in journey.phases for st in ph.steps]
 
 
-def _first_line(e: Exception) -> str:
-    return (str(e).splitlines() or [type(e).__name__])[0][:300]
+def first_line(e: Exception, secrets: Optional[List[str]] = None, limit: int = 300) -> str:
+    """An error's first line, at most ``limit`` characters. Secrets are redacted before the cut: a cut
+    through one would leave part of it, which no later redaction finds."""
+    return _redact((str(e).splitlines() or [type(e).__name__])[0], secrets)[:limit]
 
 
 def _one_run(journey, subject, reference, io) -> RunResult:
     steps = _flat_steps(journey)
+    secrets = getattr(io, "secrets", None)
     try:
         try:
             io.fresh(subject)
@@ -78,7 +81,7 @@ def _one_run(journey, subject, reference, io) -> RunResult:
             return RunResult(
                 step_outcomes=[STOPPED] + [NOT_REACHED] * (len(steps) - 1),
                 ending="stopped at step 1",
-                evidence={0: {"error": f"could not start a fresh run: {_first_line(e)}"}},
+                evidence={0: {"error": f"could not start a fresh run: {first_line(e, secrets)}"}},
             )
         outcomes: List[Optional[str]] = []
         evidence: Dict = {}
@@ -102,7 +105,7 @@ def _one_run(journey, subject, reference, io) -> RunResult:
             try:
                 ex = io.exec_step(subject, st, idx)
             except Exception as e:
-                ex = StepExec(exit_code=-1, evidence={"error": _first_line(e)})
+                ex = StepExec(exit_code=-1, evidence={"error": first_line(e, secrets)})
             crash_count += ex.crash_count
             if ex.evidence:
                 evidence[idx] = ex.evidence
@@ -134,7 +137,7 @@ def _one_run(journey, subject, reference, io) -> RunResult:
                             normalize.RULE_NAMES,
                         )
                     except Exception as e:
-                        comparison = Comparison(equal=False, difference=f"could not read: {_first_line(e)}")
+                        comparison = Comparison(equal=False, difference=f"could not read: {first_line(e, secrets)}")
                     if not comparison.equal:
                         break
             outcome = step_outcome(ex.exit_code, comparison)
@@ -147,7 +150,7 @@ def _one_run(journey, subject, reference, io) -> RunResult:
             try:
                 outputs = io.compare_outputs(subject)
             except Exception as e:
-                evidence["compare"] = {"error": f"could not compare outputs: {_first_line(e)}"}
+                evidence["compare"] = {"error": f"could not compare outputs: {first_line(e, secrets)}"}
         if jr.ending.startswith("completed"):
             from journeys.expected import status_result
 

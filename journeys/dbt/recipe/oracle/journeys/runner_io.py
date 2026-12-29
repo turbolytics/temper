@@ -200,11 +200,25 @@ def _conn(cp, dbname):
     return psycopg.connect(**kw)
 
 
+def _named(c, field, default=None):
+    """A connection field: the value of the variable ``<field>_env`` names when it is set, else the
+    literal ``<field>``. A named variable with no value is an error: falling back to the literal
+    would run as another login."""
+    name = c.get(f"{field}_env")
+    if not name:
+        return c.get(field, default)
+    value = os.environ.get(name, "")
+    if not value:
+        raise ValueError(f"{field}_env names {name}, which has no value")
+    return value
+
+
 def _cp(subj):
     """A subject's PostgreSQL connection parameters, with local defaults.
 
     A Compose subject is reached by service name; a hosted one by ``host``. A
-    credential comes from the environment variable ``secret_env`` names.
+    credential comes from the environment variable ``secret_env`` names, and the
+    user and database from ``user_env`` and ``dbname_env`` when they are set.
     """
     c = subj.connect
     secret_env = c.get("secret_env")
@@ -213,12 +227,14 @@ def _cp(subj):
         "host": (os.environ.get(c["host_env"], "") if c.get("host_env") else None)
         or c.get("host") or c.get("service", subj.id),
         "port": int(c.get("port", 5432)),
-        "user": c.get("user", "postgres"),
+        "user": _named(c, "user", "postgres"),
+        "user_env": c.get("user_env"),
         "password": os.environ.get(secret_env, "") if secret_env else c.get("password", "postgres"),
         "password_env": secret_env,
         "sslmode": c.get("sslmode"),
         "sslrootcert": c.get("sslrootcert"),
-        "maintdb": c.get("dbname", "postgres"),  # the database to connect to
+        "maintdb": _named(c, "dbname", "postgres"),  # the database to connect to
+        "maintdb_env": c.get("dbname_env"),
         "shared": bool(c.get("shared")),         # one database for every run: a fresh schema each
     }
 
@@ -232,7 +248,8 @@ def _ch_cp(subj):
         "host": (os.environ.get(c["host_env"], "") if c.get("host_env") else None)
         or c.get("host") or c.get("service", subj.id),
         "port": int(c.get("port", 8123)),
-        "user": c.get("user", "default"),
+        "user": _named(c, "user", "default"),
+        "user_env": c.get("user_env"),
         "password": os.environ.get(secret_env, "") if secret_env else c.get("password", ""),
         "password_env": secret_env,
         "secure": bool(c.get("secure")),  # TLS: a hosted service such as ClickHouse Cloud (HTTPS on 8443)
@@ -242,15 +259,17 @@ def _ch_cp(subj):
 def _sf_cp(subj):
     """A Snowflake subject's connection parameters. The account identifier and the
     token come from the environment variables ``host_env`` and ``secret_env`` name;
-    user, role and warehouse from the subject's definition."""
+    user, role and warehouse from the subject's definition, or from the variables
+    ``user_env``, ``role_env`` and ``warehouse_env`` name."""
     c = subj.connect
     account_env, secret_env = c.get("host_env"), c.get("secret_env")
     return {
         "account": os.environ.get(account_env, "") if account_env else c.get("account", ""),
         "account_env": account_env,
-        "user": c.get("user", ""),
-        "role": c.get("role", ""),
-        "warehouse": c.get("warehouse", ""),
+        "user": _named(c, "user", ""),
+        "role": _named(c, "role", ""),
+        "warehouse": _named(c, "warehouse", ""),
+        **{f"{field}_env": c.get(f"{field}_env") for field in ("user", "role", "warehouse")},
         "password": os.environ.get(secret_env, "") if secret_env else c.get("password", ""),
         "password_env": secret_env,
     }
@@ -385,7 +404,7 @@ def trino_value(v, comparison_type: str) -> str:
 def _trino_cp(subj):
     c = subj.connect
     return {"host": c.get("host") or c.get("service", subj.id), "port": int(c.get("port", 8080)),
-            "user": c.get("user", "temper"), "catalog": c.get("catalog", "lake")}
+            "user": _named(c, "user", "temper"), "user_env": c.get("user_env"), "catalog": c.get("catalog", "lake")}
 
 
 def _trino_conn(cp):
@@ -487,34 +506,34 @@ def canonical_key(rel: str, target_schema: str, fold_case: bool = False) -> str:
 
 def profile_yaml(name: str, adapter: str, threads: int, **f) -> str:
     """profiles.yml for one target. A credential never appears here: a password
-    is written as dbt's env_var() of the variable that holds it."""
+    is written as dbt's env_var() of the variable that holds it, and so is any
+    other field given with its ``<field>_env``."""
     import yaml
 
+    env = lambda name, value: "{{ env_var('%s') }}" % name if name else value  # noqa: E731
+    field = lambda key: env(f.get(key + "_env"), f[key])  # noqa: E731
     if adapter == "dbt-duckdb":
-        out = {"type": "duckdb", "path": f["path"], "schema": f["schema"], "threads": threads}
+        out = {"type": "duckdb", "path": field("path"), "schema": f["schema"], "threads": threads}
     elif adapter == "dbt-clickhouse":
-        password = "{{ env_var('%s') }}" % f["password_env"] if f.get("password_env") else f["password"]
-        out = {"type": "clickhouse", "host": f["host"], "port": f["port"], "user": f["user"],
-               "password": password, "schema": f["schema"], "secure": bool(f.get("secure")), "threads": threads}
+        out = {"type": "clickhouse", "host": f["host"], "port": f["port"], "user": field("user"),
+               "password": field("password"), "schema": f["schema"], "secure": bool(f.get("secure")),
+               "threads": threads}
     elif adapter == "dbt-snowflake":
-        env = lambda name, value: "{{ env_var('%s') }}" % name if name else value  # noqa: E731
-        out = {"type": "snowflake", "account": env(f.get("account_env"), f["account"]), "user": f["user"],
-               "password": env(f.get("password_env"), f["password"]), "role": f["role"],
-               "warehouse": f["warehouse"], "database": f["database"], "schema": f["schema"], "threads": threads}
+        out = {"type": "snowflake", "account": field("account"), "user": field("user"),
+               "password": field("password"), "role": field("role"),
+               "warehouse": field("warehouse"), "database": f["database"], "schema": f["schema"], "threads": threads}
     elif adapter == "dbt-trino":
         out = {"type": "trino", "method": "none", "host": f["host"], "port": f["port"], "http_scheme": "http",
-               "user": f["user"], "database": f["catalog"], "schema": f["schema"], "threads": threads}
+               "user": field("user"), "database": f["catalog"], "schema": f["schema"], "threads": threads}
     elif adapter == "dbt-spark":
         out = {"type": "spark", "method": "thrift", "host": f["host"], "port": f["port"], "schema": f["schema"],
                "threads": threads}
     elif adapter == "dbt-redshift":
-        password = "{{ env_var('%s') }}" % f["password_env"] if f.get("password_env") else f["password"]
-        out = {"type": "redshift", "host": f["host"], "port": f["port"], "user": f["user"],
-               "password": password, "dbname": f["dbname"], "schema": f["schema"], "threads": threads}
+        out = {"type": "redshift", "host": f["host"], "port": f["port"], "user": field("user"),
+               "password": field("password"), "dbname": field("dbname"), "schema": f["schema"], "threads": threads}
     else:
-        password = "{{ env_var('%s') }}" % f["password_env"] if f.get("password_env") else f["password"]
-        out = {"type": "postgres", "host": f["host"], "port": f["port"], "user": f["user"],
-               "password": password, "dbname": f["dbname"], "schema": f["schema"], "threads": threads}
+        out = {"type": "postgres", "host": f["host"], "port": f["port"], "user": field("user"),
+               "password": field("password"), "dbname": field("dbname"), "schema": f["schema"], "threads": threads}
         for opt in ("sslmode", "sslrootcert"):
             if f.get(opt):
                 out[opt] = f[opt]
@@ -573,8 +592,9 @@ class LocalRunnerIO:
     # -- where a run lives -------------------------------------------------
     def _loc(self, subj, run) -> dict:
         if subj.adapter == "dbt-duckdb":
-            if subj.connect.get("path"):
-                return {"kind": "duck", "path": subj.connect["path"], "schema": run,
+            path = _named(subj.connect, "path")
+            if path:
+                return {"kind": "duck", "path": path, "path_env": subj.connect.get("path_env"), "schema": run,
                         "shared": subj.connect.get("shared", True)}
             # One directory per run with a fixed file name: DuckDB names the catalog after
             # the file, and a catalog named like the schema makes "run.table" ambiguous.
@@ -608,12 +628,13 @@ class LocalRunnerIO:
         if loc["kind"] == "ch":
             cp = loc["cp"]
             text = profile_yaml(self._profile_name(), subj.adapter, self.threads, host=cp["host"], port=cp["port"],
-                                user=cp["user"], password=cp["password"], password_env=cp["password_env"],
-                                schema=loc["schema"], secure=cp["secure"])
+                                user=cp["user"], user_env=cp["user_env"], password=cp["password"],
+                                password_env=cp["password_env"], schema=loc["schema"], secure=cp["secure"])
         elif loc["kind"] == "trino":  # dbt creates the run's schema itself
             cp = loc["cp"]
             text = profile_yaml(self._profile_name(), subj.adapter, self.threads, host=cp["host"], port=cp["port"],
-                                user=cp["user"], catalog=cp["catalog"], schema=loc["schema"])
+                                user=cp["user"], user_env=cp["user_env"], catalog=cp["catalog"],
+                                schema=loc["schema"])
         elif loc["kind"] == "spark":
             cp = loc["cp"]
             text = profile_yaml(self._profile_name(), subj.adapter, self.threads, host=cp["host"], port=cp["port"],
@@ -623,8 +644,10 @@ class LocalRunnerIO:
             with _sf_conn(cp) as c:
                 c.cursor().execute(f'CREATE DATABASE "{loc["database"]}"')
             text = profile_yaml(self._profile_name(), subj.adapter, self.threads, account=cp["account"],
-                                account_env=cp["account_env"], user=cp["user"], role=cp["role"],
-                                warehouse=cp["warehouse"], password=cp["password"], password_env=cp["password_env"],
+                                account_env=cp["account_env"], user=cp["user"], user_env=cp["user_env"],
+                                role=cp["role"], role_env=cp["role_env"], warehouse=cp["warehouse"],
+                                warehouse_env=cp["warehouse_env"], password=cp["password"],
+                                password_env=cp["password_env"],
                                 database=loc["database"], schema=loc["schema"])
         elif loc["kind"] == "pg":
             cp = loc["cp"]
@@ -632,14 +655,16 @@ class LocalRunnerIO:
                 with _conn(cp, cp["maintdb"]) as c:
                     c.execute(f'CREATE DATABASE "{run}"')
             text = profile_yaml(self._profile_name(), subj.adapter, self.threads, host=cp["host"],
-                                port=cp["port"], user=cp["user"], password=cp["password"],
+                                port=cp["port"], user=cp["user"], user_env=cp["user_env"], password=cp["password"],
                                 password_env=cp["password_env"], sslmode=cp["sslmode"],
-                                sslrootcert=cp["sslrootcert"], dbname=loc["dbname"], schema=loc["schema"])
+                                sslrootcert=cp["sslrootcert"], dbname=loc["dbname"],
+                                # a run with a database of its own is profiled in that one
+                                dbname_env=cp["maintdb_env"] if loc["shared"] else None, schema=loc["schema"])
         else:
             if not loc["shared"]:
                 os.makedirs(os.path.dirname(loc["path"]), exist_ok=True)
             text = profile_yaml(self._profile_name(), subj.adapter, self.threads,
-                                path=loc["path"], schema=loc["schema"])
+                                path=loc["path"], path_env=loc.get("path_env"), schema=loc["schema"])
         os.makedirs(self.profiles_dir, exist_ok=True)
         with open(os.path.join(self.profiles_dir, "profiles.yml"), "w") as fh:
             fh.write(text)
@@ -775,8 +800,11 @@ class LocalRunnerIO:
 
     def _nodes(self, subject):
         """The nodes this step's dbt command ran (journeys.parts), or None when it wrote
-        no run_results.json. exec_step removes any older one first, so a file here is fresh."""
+        no run_results.json. exec_step removes any older one first, so a file here is fresh.
+        Its messages are redacted here, before anything cuts them."""
         import json
+
+        from journeys.run import _redact
 
         target = os.path.join(self.project_dir, "target")
         try:
@@ -790,7 +818,8 @@ class LocalRunnerIO:
         except (OSError, ValueError):
             manifest = None
         loc = self._loc(subject, self._db)
-        return node_results(results, manifest, loc["schema"], fold_case=loc["kind"] == "sf")
+        nodes = node_results(results, manifest, loc["schema"], fold_case=loc["kind"] == "sf")
+        return {key: {**node, "message": _redact(node["message"], self.secrets)} for key, node in nodes.items()}
 
     # -- reading tables ----------------------------------------------------
     def _duck(self, loc):
@@ -909,6 +938,7 @@ class LocalRunnerIO:
         """Compare every table this run built with the reference build's, under the declared rules."""
         from journeys import normalize
         from journeys.compare import compare_tables
+        from journeys.run import first_line
 
         out, cons = {}, {}
         try:
@@ -927,7 +957,8 @@ class LocalRunnerIO:
                     out[key] = {"equal": c.equal, "difference": c.difference, "rule": c.rule_applied,
                                 "types": c.types}
                 except Exception as e:  # a table we cannot read is not equal
-                    out[key] = {"equal": False, "difference": f"could not read: {str(e).splitlines()[0][:200]}", "rule": None}
+                    out[key] = {"equal": False, "rule": None,
+                                "difference": f"could not read: {first_line(e, self.secrets, 200)}"}
         finally:
             for con in cons.values():
                 con.close()

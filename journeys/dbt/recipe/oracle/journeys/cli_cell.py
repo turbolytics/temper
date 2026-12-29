@@ -23,7 +23,7 @@ import os
 from journeys.cli_run import _default_io, _secrets, project_dir_for
 from journeys.expected import use_expected
 from journeys.load import Journey, Phase, _step
-from journeys.run import run_cell, write_ledger
+from journeys.run import first_line, run_cell, write_ledger
 from journeys.subjects import Subject
 
 
@@ -119,7 +119,7 @@ def main(argv, io=None) -> int:
         try:
             reference_ending = io.build_reference(journey) or "completed"
         except Exception as e:
-            reference_ending = f"stopped: {(str(e).splitlines() or [type(e).__name__])[0][:200]}"
+            reference_ending = f"stopped: {first_line(e, redact, 200)}"
     try:
         run_cell(journey, subject, reference, 1, io, reference_ending=reference_ending,
                  on_run=lambda cell: write_ledger(cell, ledger, redact=redact))
