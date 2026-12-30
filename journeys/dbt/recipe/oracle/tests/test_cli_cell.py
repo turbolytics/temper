@@ -48,6 +48,20 @@ def test_dbt_v2_gets_its_own_binary():
     assert cli_cell.subject_from(b, "redshift").dbt_bin == "/opt/dbt2/bin/dbt"
 
 
+DBT_IMAGE = "localhost:5000/temper-dbt-trino@sha256:" + "a" * 64
+
+
+@pytest.mark.parametrize("component, version, connect", [
+    ("dbt-trino", "1.12.1", {"python_dist": "dbt-trino"}),  # an adapter is the column
+    ("dbt", "1.12.8", DBT),
+    ("dbt", "2.0.12", DBT),  # not the runner image's /opt/dbt2
+    ("dbt", "3.0.0", DBT),   # a version the runner image never had
+])
+def test_a_dbt_binding_with_an_image_runs_that_images_dbt(component, version, connect):
+    b = {**binding("dbt", component, version, connect, "runner-tool"), "image": DBT_IMAGE}
+    assert cli_cell.subject_from([b, binding("warehouse", "trino", connect=PG)], "trino").dbt_bin == "/opt/dbt/bin/dbt"
+
+
 def test_a_hosted_warehouse_gets_its_host_and_secret_names_from_the_binding():
     cloud = {"adapter": "dbt-clickhouse", "connect": {"via": "hosted", "port": 8443, "secure": True},
              "fresh": {"new_database": True}}

@@ -766,7 +766,9 @@ class LocalRunnerIO:
         from journeys.run import StepExec
 
         cmd = dbt_cmd(step.cmd, self.profiles_dir, self.project_dir, getattr(subject, "dbt_bin", "dbt"))
-        dbt2 = step.cmd[:1] == ["dbt"] and cmd[0] != "dbt"  # the subject runs dbt v2
+        # Any dbt but the runner image's own v1. A v1 in a dbt image comes here too: it has no drivers folder, so
+        # dbt2_env leaves its environment alone.
+        dbt2 = step.cmd[:1] == ["dbt"] and cmd[0] != "dbt"
         # Not every command writes run_results.json (debug, deps); never read a stale one.
         try:
             os.remove(os.path.join(self.project_dir, "target", "run_results.json"))

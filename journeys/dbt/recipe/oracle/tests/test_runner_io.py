@@ -865,3 +865,15 @@ def test_a_failing_steps_last_lines_are_kept():
 
     out = "\n".join(f"line {i}" for i in range(60)) + "\n\n"
     assert output_tail(out) == [f"line {i}" for i in range(20, 60)]
+
+
+def test_a_dbt_images_v2_finds_its_drivers_beside_it_and_its_v1_has_none(tmp_path):
+    """A dbt image has one dbt, /opt/dbt/bin/dbt. exec_step takes any binary not called `dbt` for v2: a v1 image
+    has no drivers folder, so its environment is left alone."""
+    from journeys.runner_io import dbt2_env, drivers_for
+
+    assert drivers_for("/opt/dbt/bin/dbt") == "/opt/dbt-drivers"
+    v1, v2 = tmp_path / "v1" / "dbt-drivers", tmp_path / "v2" / "dbt-drivers"
+    v2.mkdir(parents=True)
+    assert dbt2_env({"HOME": "/h"}, str(v1)) == {"HOME": "/h"}
+    assert dbt2_env({"HOME": "/h"}, str(v2)) == {"HOME": "/h", "XDG_CACHE_HOME": str(v2)}
